@@ -906,6 +906,8 @@ html, body { font-size: 13.5px; background: var(--bg); }
   background: #dce6f0;
   position: relative;
   z-index: 0;
+  /* النص في الخانة المحددة بيتوسط المربع؛ باقي الخانات زي ما هي */
+  text-align: center;
 }
 .inv-table tbody tr.sel-row td.picked::before {
   content: '';
@@ -916,6 +918,15 @@ html, body { font-size: 13.5px; background: var(--bg); }
   z-index: -1;
 }
 .inv-table td.pickable { cursor: pointer; }
+
+/* أطراف السطر المحدد مدورة زي النسخة القديمة — على السطر المحدد بس.
+   الجداول border-collapse، فبنستخدم clip-path عشان الزوايا تبان */
+.inv-table tbody tr.sel-row > td:first-child {
+  clip-path: inset(0 round 0 5px 5px 0);
+}
+.inv-table tbody tr.sel-row > td:last-child {
+  clip-path: inset(0 round 5px 0 0 5px);
+}
 
 /* اختيار الشخص المرتبط بالحساب الفرعي */
 .subs-add select.person-pick {
