@@ -783,3 +783,22 @@ html, body { font-size: 13.5px; background: var(--bg); }
 /* فاصل يخلّي صف الإضافة سطرين زي النسخة القديمة */
 .brk { flex-basis: 100%; height: 0; }
 .inv-add .fld.grow { flex: 1 1 auto; min-width: 240px; }
+
+/* ---------- ترتيب حقول رأس الفاتورة زي الصورة القديمة ---------- */
+/* من اليمين: رقم الفاتورة، التاريخ، الخزينة، ثم الحساب والحساب الفرعي */
+.inv-fields .f-no { order: 1; }
+.inv-fields .f-date { order: 2; }
+.inv-fields .f-treasury { order: 3; }
+.inv-fields .f-acc { order: 4; }
+.inv-fields .f-sub { order: 5; }
+
+/* الرصيد الختامي وملخص المخزن: آخر الشريط من الشمال، مش بين أزرار المرجع */
+#st-summary, #sk-summary { order: 9; }
+/* عدّاد «فاتورة س من ص» في آخر الشريط من الشمال زي المرجع */
+.inv-nav #inv-pos { order: 9; }
+
+/* أزرار الخزينة: تحويل قبل تصدير زي المرجع، والزائد في أقصى الشمال */
+#view-treasury .inv-nav #tx-transfer { order: 1; }
+#view-treasury .inv-nav #st-export { order: 2; }
+#view-treasury .inv-nav #tx-add { order: 3; }
+#view-stock .inv-nav #sk-export { order: 1; }
