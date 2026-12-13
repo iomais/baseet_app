@@ -906,8 +906,10 @@ html, body { font-size: 13.5px; background: var(--bg); }
   background: #dce6f0;
   position: relative;
   z-index: 0;
-  /* النص في الخانة المحددة بيتوسط المربع؛ باقي الخانات زي ما هي */
+  /* النص في الخانة المحددة بيتوسط المربع أفقي ورأسي: الحشو اتوزّع فوق وتحت من غير تغيير ارتفاع السطر */
   text-align: center;
+  padding-top: 9px;
+  padding-bottom: 5px;
 }
 .inv-table tbody tr.sel-row td.picked::before {
   content: '';
@@ -918,6 +920,10 @@ html, body { font-size: 13.5px; background: var(--bg); }
   z-index: -1;
 }
 .inv-table td.pickable { cursor: pointer; }
+
+/* عناوين الأعمدة في الجدولين تتوسّط فوق مركز مربع التحديد اللي تحتها — من غير أي تغيير في عرض الأعمدة */
+#view-stock .inv-table thead th,
+#view-treasury .inv-table thead th { text-align: center; }
 
 /* أطراف السطر المحدد مدورة زي النسخة القديمة — على السطر المحدد بس.
    الجداول border-collapse، فبنستخدم clip-path عشان الزوايا تبان */
