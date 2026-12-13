@@ -673,8 +673,8 @@ html, body { font-size: 13.5px; background: var(--bg); }
 .fld input[readonly] { background: #fff; color: var(--ink); }
 
 /* رقم الفاتورة: رقم كبير بلون أخضر زي النسخة القديمة */
-.inv-fields > .fld:first-child { min-width: 70px; }
-.inv-fields > .fld:first-child input {
+#view-invoice .inv-fields > .fld:first-child { min-width: 70px; }
+#view-invoice .inv-fields > .fld:first-child input {
   border: 0;
   background: transparent;
   font-size: 22px;
