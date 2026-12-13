@@ -209,7 +209,8 @@ async function remove(kind, index) {
 // ====================== نافذة التعديل ======================
 
 function openDialog(kind, index) {
-  const list = state.lists[kind === 'items' ? 'items' : kind === 'accounts' ? 'accounts' : 'persons'];
+  // كل نوع بيقرأ من قائمته هو: الخزينة من الخزائن والشخص من الأشخاص… إلخ
+  const list = state.lists[kind] || [];
   const item = list[index];
   if (!item) return;
   if (kind === 'treasuries') {
