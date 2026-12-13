@@ -879,3 +879,21 @@ html, body { font-size: 13.5px; background: var(--bg); }
   font-weight: 400;
 }
 #view-treasury .inv-nav #tx-add:hover { background: #f4f2e9; }
+
+/* ================= الجولة الثالثة: هندسة أدق على صور Rust ================= */
+
+/* قائمة الأصناف في صف الإدخال: صغيرة على اليمين مش بعرض الشريط */
+.inv-add .fld.grow { flex: 0 0 330px; min-width: 330px; }
+
+/* جدول الفاتورة أقصر، وصندوق الملاحظات ياخد المساحة، وأزرار الحفظ تحت الملاحظات */
+#view-invoice .inv-body { flex: 0 0 auto; height: 200px; }
+#view-invoice .inv-notes { flex: 1 1 auto; display: flex; flex-direction: column; }
+#view-invoice .inv-notes .fld { flex: 1 1 auto; }
+#view-invoice .inv-notes input { height: 100%; min-height: 58px; }
+.inv-actions { display: flex; gap: 8px; justify-content: flex-end; padding: 0 2px; }
+
+/* أزرار الخزينة بقت جوه صف الحقول، فمفيش داعي لترتيبها في شريط الأزرار */
+#view-treasury .inv-nav #tx-transfer,
+#view-treasury .inv-nav #tx-add { order: 0; }
+#view-treasury .inv-fields #tx-transfer,
+#view-treasury .inv-fields #tx-add { height: 30px; }

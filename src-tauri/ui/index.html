@@ -77,12 +77,15 @@
         <span class="total-value" id="inv-total">0</span>
         <span class="spacer"></span>
         <button class="btn-ghost" id="inv-undo">تراجع</button>
-        <button class="btn-danger" id="inv-delete">حذف الفاتورة</button>
-        <button class="btn-primary" id="inv-save">حفظ الفاتورة</button>
       </div>
 
       <div class="inv-notes">
         <label class="fld"><span>ملاحظات</span><input id="inv-notes" placeholder="ملاحظات الفاتورة" /></label>
+      </div>
+
+      <div class="inv-actions">
+        <button class="btn-danger" id="inv-delete">حذف الفاتورة</button>
+        <button class="btn-primary" id="inv-save">حفظ الفاتورة</button>
       </div>
     </section>
 
@@ -93,12 +96,12 @@
           <label class="fld w-sm"><span>من تاريخ</span><input id="st-from" /></label>
           <label class="fld w-sm"><span>إلى تاريخ</span><input id="st-to" /></label>
           <button class="btn-primary tall" id="st-show">عرض</button>
+          <button class="btn-ghost" id="tx-transfer">تحويل</button>
+          <button class="btn-ghost" id="tx-add">إضافة للبنك</button>
         </div>
         <div class="inv-nav">
           <span class="spacer"></span>
           <button class="btn-ghost" id="st-export">تصدير Excel</button>
-          <button class="btn-ghost" id="tx-transfer">تحويل</button>
-          <button class="btn-primary" id="tx-add">إضافة للبنك</button>
         </div>
       </div>
 
