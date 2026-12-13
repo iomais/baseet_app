@@ -312,8 +312,7 @@ function openTreasuryDialog(item, index) {
 
   actions.append(
     button('حذف الخزينة', 'danger', async () => {
-      const ok = await confirmDialog('حذف الخزينة', 'حذف «' + item.name + '»؟', 'حذف');
-      if (!ok) return;
+      if (!confirm('حذف «' + item.name + '»؟')) return;
       await remove('treasuries', index);
       closeDialog();
     }),
@@ -351,8 +350,7 @@ function openPersonDialog(item, index) {
 
   actions.append(
     button('حذف الشخص', 'danger', async () => {
-      const ok = await confirmDialog('حذف الشخص', 'حذف «' + item.name + '»؟', 'حذف');
-      if (!ok) return;
+      if (!confirm('حذف «' + item.name + '»؟')) return;
       await remove('persons', index);
       closeDialog();
     }),
@@ -406,8 +404,7 @@ function openItemDialog(item, index) {
     }),
     button('إلغاء', '', closeDialog),
     button('حذف الصنف', 'danger', async () => {
-      const ok = await confirmDialog('حذف الصنف', 'حذف «' + item.name + '»؟', 'حذف');
-      if (!ok) return;
+      if (!confirm('حذف «' + item.name + '»؟')) return;
       await remove('items', index);
       closeDialog();
     })
@@ -507,8 +504,7 @@ function openAccountDialog(item, index) {
         nm2.input.select();
       });
       const del = button('حذف', 'danger', async () => {
-        const ok = await confirmDialog('حذف الحساب الفرعي', 'حذف «' + sub.name + '»؟', 'حذف');
-        if (!ok) return;
+        if (!confirm('حذف «' + sub.name + '»؟')) return;
         await subOp('delete_sub', { account: index, sub: i });
         renderSubs();
       });
