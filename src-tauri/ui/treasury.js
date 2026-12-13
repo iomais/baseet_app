@@ -104,8 +104,10 @@ function renderStatement(dto) {
       tr.classList.add('clickable');
       tr.addEventListener('click', () => openTxRow(r.tx));
     } else if (typeof r.inv === 'number' && r.inv >= 0 && typeof openInvoiceAt === 'function') {
+      // ضغطة واحدة تحدد الخانة، وضغطتان تفتحان الفاتورة المرتبطة بالحركة
       tr.classList.add('clickable');
-      tr.addEventListener('click', () => openInvoiceAt(r.inv));
+      tr.title = 'ضغطة تحدد الخانة • ضغطتان تفتحان الفاتورة';
+      tr.addEventListener('dblclick', () => openInvoiceAt(r.inv));
     }
     body.appendChild(tr);
   });
