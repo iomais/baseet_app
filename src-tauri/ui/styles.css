@@ -897,3 +897,28 @@ html, body { font-size: 13.5px; background: var(--bg); }
 #view-treasury .inv-nav #tx-add { order: 0; }
 #view-treasury .inv-fields #tx-transfer,
 #view-treasury .inv-fields #tx-add { height: 30px; }
+
+
+/* التحديد في «حركة المخزن» و«الخزينة» زي النسخة القديمة: السطر أزرق فاتح، والخانة اللي اتحددت أزرق أغمق جواه */
+.inv-table tbody tr.sel-row td { background: #dce6f0; }
+.inv-table tbody tr.sel-row:hover td { background: #dce6f0; }
+.inv-table tbody tr.sel-row td.picked { background: #b7cde4; }
+.inv-table td.pickable { cursor: pointer; }
+
+/* اختيار الشخص المرتبط بالحساب الفرعي */
+.subs-add select.person-pick {
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #fff;
+  max-width: 150px;
+}
+.sub .badge {
+  font-size: 11px;
+  background: var(--green-soft);
+  color: var(--green-dark);
+  border-radius: 3px;
+  padding: 1px 6px;
+}

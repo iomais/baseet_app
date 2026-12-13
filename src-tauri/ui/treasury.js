@@ -17,10 +17,6 @@ function stFill() {
     o.textContent = t.name;
     sel.appendChild(o);
   });
-  const other = document.createElement('option');
-  other.value = '4294967295';
-  other.textContent = 'أخرى (حسابات وموظفين)';
-  sel.appendChild(other);
   if (keep) sel.value = keep;
 }
 
@@ -94,11 +90,22 @@ function renderStatement(dto) {
       else if (i === 2) td.className = 'c-date';
       else if (i === 6) td.className = 'c-acc';
       else if (i === 7) td.className = 'c-notes';
+      // التحديد زي حركة المخزن: السطر أزرق فاتح والخانة اللي اتحددت أزرق أغمق
+      td.classList.add('pickable');
+      td.addEventListener('click', () => {
+        body.querySelectorAll('td.picked').forEach((x) => x.classList.remove('picked'));
+        body.querySelectorAll('tr.sel-row').forEach((x) => x.classList.remove('sel-row'));
+        td.classList.add('picked');
+        tr.classList.add('sel-row');
+      });
       tr.appendChild(td);
     });
     if (r.tx !== -1) {
       tr.classList.add('clickable');
       tr.addEventListener('click', () => openTxRow(r.tx));
+    } else if (typeof r.inv === 'number' && r.inv >= 0 && typeof openInvoiceAt === 'function') {
+      tr.classList.add('clickable');
+      tr.addEventListener('click', () => openInvoiceAt(r.inv));
     }
     body.appendChild(tr);
   });
@@ -154,7 +161,7 @@ async function openTxRow(no) {
 async function txAddDialog(existing) {
   const def = existing || (await invoke('tx_defaults'));
   const { box, err, actions } = dialogShell(existing ? 'تعديل إضافة للبنك' : 'إضافة مبلغ للبنك');
-  const date = field('التاريخ', existing ? existing.date : def.date);
+  const date = dateField('التاريخ', existing ? existing.date : def.date);
   const amount = field('المبلغ', existing ? existing.amount_text : '');
   const notes = field('ملاحظات', existing ? existing.notes : '');
   const note = document.createElement('div');
@@ -204,7 +211,7 @@ async function txTransferDialog(existing) {
   const { box, err, actions } = dialogShell(existing ? 'تعديل تحويل' : 'تحويل');
   const from = txFieldSelect('من', options, existing ? existing.from_key : options[0] && options[0].key);
   const to = txFieldSelect('إلى', options, existing ? existing.to_key : options[1] && options[1].key);
-  const date = field('التاريخ', existing ? existing.date : def.date);
+  const date = dateField('التاريخ', existing ? existing.date : def.date);
   const amount = field('المبلغ', existing ? existing.amount_text : '');
   const notes = field('ملاحظات', existing ? existing.notes : '');
   const frag = document.createDocumentFragment();
@@ -251,3 +258,21 @@ async function txTransferDialog(existing) {
 
 el('tx-add').addEventListener('click', () => txAddDialog(null).catch(showError));
 el('tx-transfer').addEventListener('click', () => txTransferDialog(null).catch(showError));
+
+
+// عرض حركات صنف واحد جوه تبويب الخزينة (النقطة ١٢)
+function showItemMoves(dto) {
+  document.querySelectorAll('.tab').forEach((b) => {
+    if (b.dataset.tab !== undefined) b.classList.toggle('active', b.dataset.tab === '2');
+  });
+  el('columns').hidden = true;
+  el('view-invoice').hidden = true;
+  el('view-treasury').hidden = false;
+  el('view-stock').hidden = true;
+  el('view-recon').hidden = true;
+  el('st-treasury').value = String(dto.tid);
+  renderStatement(dto);
+  el('hint').textContent =
+    'دي حركات الفواتير اللي كوّنت الرقم • اضغط على أي سطر تفتح الفاتورة نفسها • «عرض» يرجّعك لكشف الخزينة';
+  setStatus('');
+}

@@ -75,8 +75,23 @@ fn save_person(
 }
 
 #[tauri::command]
-fn add_sub(state: State<AppState>, account: usize, name: String) -> Result<ListsDto, String> {
-    lock(&state)?.add_sub(account, &name)
+fn add_sub(
+    state: State<AppState>,
+    account: usize,
+    name: String,
+    person: Option<u32>,
+) -> Result<ListsDto, String> {
+    lock(&state)?.add_sub(account, &name, person)
+}
+
+#[tauri::command]
+fn set_sub_person(
+    state: State<AppState>,
+    account: usize,
+    sub: i32,
+    person: Option<u32>,
+) -> Result<ListsDto, String> {
+    lock(&state)?.set_sub_person(account, sub, person)
 }
 
 #[tauri::command]
@@ -179,6 +194,11 @@ fn inv_go(state: State<AppState>, dir: i32) -> Result<InvoiceView, String> {
 }
 
 #[tauri::command]
+fn inv_seek(state: State<AppState>, pos: i32) -> Result<InvoiceView, String> {
+    lock(&state)?.inv_seek(pos)
+}
+
+#[tauri::command]
 fn inv_switch_kind(state: State<AppState>, kind: u8) -> Result<InvoiceView, String> {
     lock(&state)?.inv_switch_kind(kind)
 }
@@ -193,6 +213,17 @@ fn statement(
     to: String,
 ) -> Result<StatementDto, String> {
     lock(&state)?.statement(tid, &from, &to)
+}
+
+#[tauri::command]
+fn item_statement(
+    state: State<AppState>,
+    item: u32,
+    dir: u8,
+    from: String,
+    to: String,
+) -> Result<StatementDto, String> {
+    lock(&state)?.item_statement(item, dir, &from, &to)
 }
 
 // ---------- حركات الخزينة ----------
@@ -530,10 +561,10 @@ fn main() {
         .manage(AppState(Mutex::new(store)))
         .invoke_handler(tauri::generate_handler![
             lists, add_entry, rename_entry, reorder_entry, delete_entry, save_item, save_person,
-            add_sub, rename_sub, reorder_sub, delete_sub,
+            add_sub, set_sub_person, rename_sub, reorder_sub, delete_sub,
             inv_view, item_info, inv_set_header, inv_add_line, inv_edit_line, inv_delete_line,
-            inv_undo, inv_save, inv_delete, inv_go, inv_switch_kind,
-            statement, tx_options, tx_detail, tx_defaults, tx_save_add, tx_save_transfer, tx_delete,
+            inv_undo, inv_save, inv_delete, inv_go, inv_switch_kind, inv_seek,
+            statement, item_statement, tx_options, tx_detail, tx_defaults, tx_save_add, tx_save_transfer, tx_delete,
             stock_view, recon_view, recon_toggle, recon_set_name, recon_set_amount,
             recon_set_field, recon_add, recon_remove,
             export_stock_xlsx, export_statement_xlsx, db_export, db_import,

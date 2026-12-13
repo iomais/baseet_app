@@ -225,10 +225,25 @@ pub fn sub_used(db: &Db, acc: u32, sid: u32) -> bool {
             .any(|t| (t.from_acc == acc && t.from_sub == sid) || (t.to_acc == acc && t.to_sub == sid))
 }
 
-pub fn add_sub(db: &mut Db, acc_pos: usize, name: &str) -> Result<(), String> {
+pub fn add_sub(db: &mut Db, acc_pos: usize, name: &str, person: Option<u32>) -> Result<(), String> {
     let acc = db.accounts.get_mut(acc_pos).ok_or("الحساب غير موجود")?;
     let mut next_sub_id = acc.subs.iter().map(|x| x.id).max().unwrap_or(0).saturating_add(1).max(1);
-    add_named(&mut acc.subs, name, &mut next_sub_id)
+    add_named(&mut acc.subs, name, &mut next_sub_id)?;
+    if let Some(last) = acc.subs.last_mut() {
+        last.person = person;
+    }
+    Ok(())
+}
+
+// ربط الحساب الفرعي بشخص من قائمة الأشخاص (أو فك الربط)
+pub fn set_sub_person(db: &mut Db, acc_pos: usize, idx: i32, person: Option<u32>) -> Result<(), String> {
+    let acc = db.accounts.get_mut(acc_pos).ok_or("الحساب غير موجود")?;
+    let subs = &mut acc.subs;
+    let Some(real) = reg_pos(subs, idx) else {
+        return Ok(());
+    };
+    subs[real].person = person;
+    Ok(())
 }
 
 pub fn rename_sub(db: &mut Db, acc_pos: usize, idx: i32, text: &str) -> Result<(), String> {

@@ -14,9 +14,9 @@
     <nav class="tabs">
       <button class="tab active" data-tab="0">الأصناف والحسابات والخزائن</button>
       <button class="tab" data-tab="1">فاتورة الشراء</button>
+      <button class="tab" data-tab="4">فاتورة البيع</button>
       <button class="tab" data-tab="2">الخزينة</button>
       <button class="tab" data-tab="3">حركة المخزن</button>
-      <button class="tab" data-tab="4">فاتورة البيع</button>
       <button class="tab" data-tab="5">المركز المالي</button>
     </nav>
     <button class="btn-ghost sm gear" id="settings" title="إعدادات">⚙</button>
@@ -26,11 +26,11 @@
     <section class="columns" id="columns"></section>
 
     <section class="invoice" id="view-invoice" hidden>
-      <div class="mode-banner">وضع الإدخال</div>
+      <div class="mode-banner" id="mode-banner">وضع الإدخال</div>
       <div class="inv-head">
         <div class="inv-fields">
           <label class="fld w-sm f-no"><span>رقم الفاتورة</span><input id="inv-no" readonly /></label>
-          <label class="fld w-sm f-date"><span>التاريخ</span><input id="inv-date" /></label>
+          <label class="fld w-sm f-date"><span>التاريخ</span><input id="inv-date" type="date" /></label>
           <label class="fld f-acc"><span>الحساب</span><select id="inv-account"></select></label>
           <label class="fld f-sub"><span>الحساب الفرعي</span><select id="inv-sub"></select></label>
           <label class="fld f-treasury"><span>الخزينة</span><select id="inv-treasury"></select></label>
@@ -93,8 +93,8 @@
       <div class="inv-head">
         <div class="inv-fields">
           <label class="fld"><span>الخزينة</span><select id="st-treasury"></select></label>
-          <label class="fld w-sm"><span>من تاريخ</span><input id="st-from" /></label>
-          <label class="fld w-sm"><span>إلى تاريخ</span><input id="st-to" /></label>
+          <label class="fld w-sm"><span>من تاريخ</span><input id="st-from" type="date" /></label>
+          <label class="fld w-sm"><span>إلى تاريخ</span><input id="st-to" type="date" /></label>
           <button class="btn-primary tall" id="st-show">عرض</button>
           <button class="btn-ghost" id="tx-transfer">تحويل</button>
           <button class="btn-ghost" id="tx-add">إضافة للبنك</button>
@@ -129,8 +129,8 @@
     <section class="invoice" id="view-stock" hidden>
       <div class="inv-head">
         <div class="inv-fields">
-          <label class="fld w-sm"><span>من تاريخ</span><input id="sk-from" /></label>
-          <label class="fld w-sm"><span>إلى تاريخ</span><input id="sk-to" /></label>
+          <label class="fld w-sm"><span>من تاريخ</span><input id="sk-from" type="date" /></label>
+          <label class="fld w-sm"><span>إلى تاريخ</span><input id="sk-to" type="date" /></label>
           <button class="btn-primary tall" id="sk-show">عرض</button>
         </div>
         <div class="inv-nav">

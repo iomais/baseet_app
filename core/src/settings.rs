@@ -2,7 +2,6 @@ use std::fs;
 
 use serde::{Deserialize, Serialize};
 
-use crate::lists::add_named;
 use crate::model::*;
 use crate::paths::settings_path;
 
@@ -94,18 +93,8 @@ impl Db {
                 }
             }
         }
-        if self.version < 4 {
-            // حسابات وخزائن افتراضية (المستخدم يقدر يعدّلها أو يحذفها)
-            if !self.accounts.iter().any(|a| a.name.trim() == "الرئيس") {
-                let _ = add_named(&mut self.accounts, "الرئيس", &mut self.next_account_id);
-            }
-            if !self.treasuries.iter().any(|t| t.name.trim() == DEFAULT_TREASURY) {
-                let _ = add_named(&mut self.treasuries, DEFAULT_TREASURY, &mut self.next_treasury_id);
-            }
-            if !self.treasuries.iter().any(|t| BANK_NAMES.iter().any(|n| *n == t.name.trim())) {
-                let _ = add_named(&mut self.treasuries, "البنك", &mut self.next_treasury_id);
-            }
-        }
+        // مفيش أي بيانات افتراضية: قاعدة البيانات الجديدة بتبدأ فاضية تمامًا،
+        // والمستخدم هو اللي بيعمل حساباته وخزائنه من التبويب الأول.
         if self.version < 5 && self.main_account.is_none() {
             self.main_account = self
                 .accounts

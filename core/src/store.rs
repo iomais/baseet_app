@@ -13,7 +13,7 @@ use crate::treasury::{
 };
 use crate::lists::{self, kind_from_str};
 use crate::model::*;
-use crate::paths::{db_path, legacy_json_path};
+use crate::paths::db_path;
 use crate::settings::{load_settings, NameAccount, NameItem, NamePerson, NamesFile, Settings};
 
 pub struct Store {
@@ -33,6 +33,8 @@ pub struct SubDto {
     pub index: usize,
     pub id: u32,
     pub name: String,
+    pub person: Option<u32>,
+    pub person_name: String,
 }
 
 #[derive(Serialize, Clone)]
@@ -89,14 +91,12 @@ impl Store {
                 e
             )
         })?;
+        // قاعدة بيانات جديدة ومعزولة: مش بنقرا ولا بنستورد أي ملف من نسخة قديمة.
+        // لو الملف الجديد مش موجود، بنبدأ بقاعدة فاضية (الحسابات الافتراضية بس).
         let mut db: Db = if db_has_data(&conn).unwrap_or(false) {
             load_db(&conn).unwrap_or_default()
         } else {
-            // أول تشغيل بعد التحويل لـ SQLite: انقل بيانات JSON القديمة (لو موجودة)
-            fs::read_to_string(legacy_json_path())
-                .ok()
-                .and_then(|s| serde_json::from_str(&s).ok())
-                .unwrap_or_default()
+            Db::default()
         };
         db.migrate();
         let settings = load_settings();
@@ -196,6 +196,12 @@ impl Store {
                             index,
                             id: s.id,
                             name: s.name.clone(),
+                            person: s.person,
+                            person_name: s
+                                .person
+                                .and_then(|p| self.db.persons.iter().find(|x| x.id == p))
+                                .map(|x| x.name.clone())
+                                .unwrap_or_default(),
                         })
                         .collect(),
                 })
@@ -287,8 +293,24 @@ impl Store {
         Ok(self.lists())
     }
 
-    pub fn add_sub(&mut self, account_index: usize, name: &str) -> Result<ListsDto, String> {
-        lists::add_sub(&mut self.db, account_index, name)?;
+    pub fn add_sub(
+        &mut self,
+        account_index: usize,
+        name: &str,
+        person: Option<u32>,
+    ) -> Result<ListsDto, String> {
+        lists::add_sub(&mut self.db, account_index, name, person)?;
+        self.persist()?;
+        Ok(self.lists())
+    }
+
+    pub fn set_sub_person(
+        &mut self,
+        account_index: usize,
+        sub: i32,
+        person: Option<u32>,
+    ) -> Result<ListsDto, String> {
+        lists::set_sub_person(&mut self.db, account_index, sub, person)?;
         self.persist()?;
         Ok(self.lists())
     }
@@ -478,6 +500,23 @@ impl Store {
         Ok(self.sess.view(&self.db))
     }
 
+    // فتح فاتورة محددة بالموقع (من كشف الخزينة)
+    pub fn inv_seek(&mut self, pos: i32) -> Result<InvoiceView, String> {
+        if pos < 0 {
+            return Err("الفاتورة غير موجودة".to_string());
+        }
+        let pos = pos as usize;
+        let kind = self
+            .db
+            .invoices
+            .get(pos)
+            .map(|i| i.kind)
+            .ok_or_else(|| "الفاتورة غير موجودة".to_string())?;
+        self.sess.kind = kind;
+        self.sess.cur = pos;
+        Ok(self.sess.view(&self.db))
+    }
+
     pub fn inv_switch_kind(&mut self, kind: u8) -> Result<InvoiceView, String> {
         self.sess.switch_kind(&mut self.db, kind);
         self.persist()?;
@@ -499,6 +538,57 @@ pub struct StatementDto {
 }
 
 impl Store {
+    // حركات الفواتير اللي كوّنت رقم صنف في تقرير المخزن (بيع أو شراء) — من كل الخزائن
+    pub fn item_statement(
+        &self,
+        item: u32,
+        dir: u8,
+        from: &str,
+        to: &str,
+    ) -> Result<StatementDto, String> {
+        let base = self.statement(ALL_TR, from, to)?;
+        let want_kind: u8 = if dir == 1 { 1 } else { 0 };
+        let name = self
+            .db
+            .items
+            .iter()
+            .find(|i| i.id == item)
+            .map(|i| i.name.clone())
+            .unwrap_or_default();
+        let mut rows: Vec<StmtRow> = Vec::new();
+        for r in base.rows {
+            if r.inv < 0 {
+                continue;
+            }
+            let Some(inv) = self.db.invoices.get(r.inv as usize) else { continue };
+            if inv.kind != want_kind || !inv.lines.iter().any(|l| l.item == item) {
+                continue;
+            }
+            let mut row = r;
+            row.serial = rows.len();
+            row.balance = String::new();
+            rows.push(row);
+        }
+        let label = if want_kind == 1 { "بيع" } else { "شراء" };
+        let summary = format!(
+            "حركات {} — {} من {} إلى {} ({} حركة)",
+            name,
+            label,
+            base.from,
+            base.to,
+            rows.len()
+        );
+        Ok(StatementDto {
+            rows,
+            summary,
+            tid: ALL_TR,
+            from: base.from,
+            to: base.to,
+            all_tr: ALL_TR,
+            other_tr: OTHER_TR,
+        })
+    }
+
     pub fn statement(&self, tid: u32, from: &str, to: &str) -> Result<StatementDto, String> {
         let f = crate::text::parse_date(from).ok_or("تاريخ البداية لازم يكون بالشكل 2026-11-11")?;
         let t = crate::text::parse_date(to).ok_or("تاريخ النهاية لازم يكون بالشكل 2026-11-11")?;

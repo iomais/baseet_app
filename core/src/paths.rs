@@ -1,11 +1,9 @@
 use std::path::PathBuf;
 
 // قاعدة البيانات الأساسية (SQLite). ملف JSON القديم بيتقري مرة واحدة ويتنقل لها.
-pub const DB_FILE: &str = "accounting.db";
+pub const DB_FILE: &str = "sahl_v2.db";
 
-pub const DATA_FILE: &str = "accounting_data.json";
-
-pub const SETTINGS_FILE: &str = "accounting_settings.json";
+pub const SETTINGS_FILE: &str = "sahl_v2_settings.json";
 
 // مجلد البرنامج = مجلد ملف التشغيل نفسه. المسارات بقت مبنية عليه، مش على مجلد التشغيل،
 // عشان اختصار على سطح المكتب بـ"بدء التشغيل" مختلف ما يفتحش دفتر تاني فاضي.
@@ -19,10 +17,6 @@ pub fn app_dir() -> PathBuf {
 
 pub fn db_path() -> PathBuf {
     app_dir().join(DB_FILE)
-}
-
-pub fn legacy_json_path() -> PathBuf {
-    app_dir().join(DATA_FILE)
 }
 
 pub fn settings_path() -> PathBuf {

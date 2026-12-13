@@ -126,11 +126,21 @@ function renderRow(cfg, item, index) {
 
   row.addEventListener('click', () => openDialog(cfg.kind, index));
   row.addEventListener('dragstart', (e) => {
-    state.dragging = { kind: cfg.kind, index };
+    state.dragging = { kind: cfg.kind, index, startY: e.clientY || 0 };
     row.classList.add('dragging');
-    el('trash').hidden = false;
+    const tr = el('trash');
+    tr.hidden = false;
+    tr.style.transform = '';
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', cfg.kind + ':' + index);
+    // بدل مؤشر المنع: نسخة من السطر نفسه بتتحرك مع الماوس
+    const ghost = row.cloneNode(true);
+    ghost.style.cssText =
+      'position:fixed;top:-1000px;left:-1000px;width:' + row.offsetWidth +
+      'px;background:#fff;border:1px solid #14664a;border-radius:4px;padding:5px 8px;opacity:.95;box-shadow:0 4px 12px rgba(0,0,0,.15);';
+    document.body.appendChild(ghost);
+    if (e.dataTransfer.setDragImage) e.dataTransfer.setDragImage(ghost, 24, 16);
+    setTimeout(() => ghost.remove(), 0);
   });
   row.addEventListener('dragend', () => {
     row.classList.remove('dragging');
@@ -248,6 +258,33 @@ function field(labelText, value) {
   return { wrap, input };
 }
 
+function dateField(labelText, value) {
+  const f = field(labelText, value);
+  f.input.type = 'date';
+  return f;
+}
+
+// تأكيد جوه البرنامج بدل نافذة المتصفح (نقطة ٩)
+function confirmDialog(title, text, okLabel) {
+  return new Promise((resolve) => {
+    const { box, err, actions } = dialogShell(title);
+    const note = document.createElement('div');
+    note.className = 'dialog-note';
+    note.textContent = text;
+    box.insertBefore(note, err.nextSibling);
+    actions.append(
+      button('إلغاء', '', () => {
+        closeDialog();
+        resolve(false);
+      }),
+      button(okLabel || 'تأكيد', 'danger', () => {
+        closeDialog();
+        resolve(true);
+      })
+    );
+  });
+}
+
 function check(labelText, checked) {
   const wrap = document.createElement('label');
   const box = document.createElement('input');
@@ -275,7 +312,8 @@ function openTreasuryDialog(item, index) {
 
   actions.append(
     button('حذف الخزينة', 'danger', async () => {
-      if (!confirm('حذف «' + item.name + '»؟')) return;
+      const ok = await confirmDialog('حذف الخزينة', 'حذف «' + item.name + '»؟', 'حذف');
+      if (!ok) return;
       await remove('treasuries', index);
       closeDialog();
     }),
@@ -313,7 +351,8 @@ function openPersonDialog(item, index) {
 
   actions.append(
     button('حذف الشخص', 'danger', async () => {
-      if (!confirm('حذف «' + item.name + '»؟')) return;
+      const ok = await confirmDialog('حذف الشخص', 'حذف «' + item.name + '»؟', 'حذف');
+      if (!ok) return;
       await remove('persons', index);
       closeDialog();
     }),
@@ -350,7 +389,8 @@ function openItemDialog(item, index) {
 
   actions.append(
     button('حذف الصنف', 'danger', async () => {
-      if (!confirm('حذف «' + item.name + '»؟')) return;
+      const ok = await confirmDialog('حذف الصنف', 'حذف «' + item.name + '»؟', 'حذف');
+      if (!ok) return;
       await remove('items', index);
       closeDialog();
     }),
@@ -373,6 +413,22 @@ function openItemDialog(item, index) {
   name.input.focus();
 }
 
+function personOptions(selected) {
+  const sel = document.createElement('select');
+  const none = document.createElement('option');
+  none.value = '0';
+  none.textContent = 'بدون ربط بشخص';
+  sel.appendChild(none);
+  ((state.lists && state.lists.persons) || []).forEach((p) => {
+    const o = document.createElement('option');
+    o.value = String(p.id);
+    o.textContent = p.name;
+    sel.appendChild(o);
+  });
+  sel.value = selected ? String(selected) : '0';
+  return sel;
+}
+
 function openAccountDialog(item, index) {
   const { box, err, actions } = dialogShell('بيانات الحساب');
   const name = field('اسم الحساب', item.name);
@@ -393,6 +449,14 @@ function openAccountDialog(item, index) {
       const nm = document.createElement('span');
       nm.className = 'name';
       nm.textContent = sub.name;
+      if (sub.person_name) {
+        const badge = document.createElement('span');
+        badge.className = 'badge';
+        badge.textContent = sub.person_name;
+        badge.style.marginInlineStart = '6px';
+        nm.appendChild(document.createTextNode(' '));
+        nm.appendChild(badge);
+      }
       const up = button('▲', '', async () => {
         if (i === 0) return;
         await subOp('reorder_sub', { account: index, from: i, to: i - 1 });
@@ -405,13 +469,44 @@ function openAccountDialog(item, index) {
         renderSubs();
       });
       const ren = button('تعديل', '', async () => {
-        const next = prompt('الاسم الجديد', sub.name);
-        if (next === null) return;
-        await subOp('rename_sub', { account: index, sub: i, name: next });
-        renderSubs();
+        const d = dialogShell('تعديل الحساب الفرعي');
+        const nm2 = field('اسم الحساب الفرعي', sub.name);
+        const pf = document.createElement('div');
+        pf.className = 'field';
+        const pl = document.createElement('label');
+        pl.textContent = 'الشخص المرتبط';
+        const ps = personOptions(sub.person);
+        pf.append(pl, ps);
+        d.box.insertBefore(nm2.wrap, d.err.nextSibling);
+        d.box.insertBefore(pf, d.err.nextSibling);
+        d.actions.append(
+          button('إلغاء', '', closeDialog),
+          button('حفظ', 'primary', async () => {
+            try {
+              state.lists = await invoke('rename_sub', {
+                account: index,
+                sub: i,
+                name: nm2.input.value,
+              });
+              state.lists = await invoke('set_sub_person', {
+                account: index,
+                sub: i,
+                person: Number(ps.value) || null,
+              });
+              setStatus('تم الحفظ');
+              closeDialog();
+              openAccountDialog(state.lists.accounts[index], index);
+            } catch (e) {
+              d.err.textContent = typeof e === 'string' ? e : e.message;
+            }
+          })
+        );
+        nm2.input.focus();
+        nm2.input.select();
       });
       const del = button('حذف', 'danger', async () => {
-        if (!confirm('حذف «' + sub.name + '»؟')) return;
+        const ok = await confirmDialog('حذف الحساب الفرعي', 'حذف «' + sub.name + '»؟', 'حذف');
+        if (!ok) return;
         await subOp('delete_sub', { account: index, sub: i });
         renderSubs();
       });
@@ -423,17 +518,24 @@ function openAccountDialog(item, index) {
     const input = document.createElement('input');
     input.type = 'text';
     input.placeholder = 'اسم الحساب الفرعي';
+    const pick = personOptions(null);
+    pick.className = 'person-pick';
     const btn = button('إضافة', '', async () => {
       const v = input.value.trim();
       if (!v) return;
-      await subOp('add_sub', { account: index, name: v });
+      await subOp('add_sub', {
+        account: index,
+        name: v,
+        person: Number(pick.value) || null,
+      });
       input.value = '';
+      pick.value = '0';
       renderSubs();
     });
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') btn.click();
     });
-    add.append(input, btn);
+    add.append(pick, input, btn);
     subsBox.appendChild(add);
   };
   renderSubs();
@@ -476,6 +578,7 @@ function resetDrag() {
   state.dragging = null;
   const tr = el('trash');
   tr.hidden = true;
+  tr.style.transform = '';
   tr.classList.remove('hot');
   el('trash-text').textContent = 'اسحب العنصر إلى هنا للحذف';
   document.querySelectorAll('.row.dragging, .row.drop-target').forEach((r) => {
@@ -483,6 +586,20 @@ function resetDrag() {
     r.classList.remove('drop-target');
   });
 }
+
+// الماوس بينزل ناحية السلة: السلة بتطلع تقابله بمسافة أقل من حركة الماوس
+document.addEventListener(
+  'dragover',
+  (e) => {
+    if (!state.dragging) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+    const dy = Math.max(0, (e.clientY || 0) - (state.dragging.startY || 0));
+    const lift = Math.min(96, dy * 0.35);
+    el('trash').style.transform = lift > 0 ? 'translateY(-' + lift + 'px)' : '';
+  },
+  true
+);
 
 (function wireTrash() {
   const trash = el('trash');
@@ -570,3 +687,16 @@ document.addEventListener('contextmenu', (e) => {
 
 
 refresh();
+
+
+// حقول التاريخ: الضغط في أي مكان في الحقل يفتح التقويم، والتاريخ المختار بيظهر في نفس الحقل
+document.addEventListener('click', (e) => {
+  const t = e.target;
+  if (!(t instanceof HTMLInputElement) || t.type !== 'date') return;
+  if (typeof t.showPicker !== 'function') return;
+  try {
+    t.showPicker();
+  } catch (_) {
+    /* المتصفح بيرفض لو الحقل مش في حالة تسمح — بنسيب السلوك الافتراضي */
+  }
+});

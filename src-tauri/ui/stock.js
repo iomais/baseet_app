@@ -43,6 +43,19 @@ function renderStock(dto) {
       if (k === 0 || k >= 2) td.className = 'c-num';
       if (k === 1) td.className = 'c-item';
       if (String(value || '').indexOf('-') >= 0) td.className += ' neg';
+      // ضغطة واحدة تحدد السطر كله والخانة اللي ضغطت عليها (زي النسخة القديمة)
+      td.classList.add('pickable');
+      td.addEventListener('click', () => {
+        body.querySelectorAll('td.picked').forEach((x) => x.classList.remove('picked'));
+        body.querySelectorAll('tr.sel-row').forEach((x) => x.classList.remove('sel-row'));
+        td.classList.add('picked');
+        tr.classList.add('sel-row');
+      });
+      if (k === 3 || k === 4) {
+        // ضغطتين على رقم البيع أو الشراء تعرض الحركات اللي كوّنت الرقم
+        td.title = 'ضغطة تحدد الخانة • ضغطتان تعرضان حركات الفواتير';
+        td.addEventListener('dblclick', () => drillItem(r.uid, k === 3 ? 1 : 0));
+      }
       tr.appendChild(td);
     });
     body.appendChild(tr);
@@ -63,3 +76,19 @@ el('sk-export').addEventListener('click', async () => {
   }
 });
 ['sk-from', 'sk-to'].forEach((id) => el(id).addEventListener('change', loadStock));
+
+
+// كشف حركات الفواتير اللي كوّنت رقم البيع أو الشراء (النقطة ١٢)
+async function drillItem(item, dir) {
+  try {
+    const dto = await invoke('item_statement', {
+      item,
+      dir,
+      from: el('sk-from').value.trim(),
+      to: el('sk-to').value.trim(),
+    });
+    showItemMoves(dto);
+  } catch (e) {
+    showError(e);
+  }
+}

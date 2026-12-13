@@ -12,6 +12,8 @@ pub struct Named {
     pub last_price: Option<f64>, // آخر سعر شراء (لكل الأصناف ما عدا الخدمية) لملء السعر تلقائي في فاتورة الشراء
     #[serde(default)]
     pub subs: Vec<Named>, // للحسابات فقط: الحسابات الفرعية (معرّفها فريد داخل الحساب الأساسي)
+    #[serde(default)]
+    pub person: Option<u32>, // للحسابات الفرعية فقط: الشخص المرتبط من قائمة الأشخاص
 }
 
 #[derive(Clone, Serialize, Deserialize)]
