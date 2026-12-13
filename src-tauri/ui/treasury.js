@@ -208,11 +208,19 @@ async function txAddDialog(existing) {
   amount.input.focus();
 }
 
-async function txTransferDialog(existing) {
+async function txTransferDialog(existing, preset) {
   const [options, def] = await Promise.all([invoke('tx_options'), invoke('tx_defaults')]);
   const { box, err, actions } = dialogShell(existing ? 'تعديل تحويل' : 'تحويل');
-  const from = txFieldSelect('من', options, existing ? existing.from_key : options[0] && options[0].key);
-  const to = txFieldSelect('إلى', options, existing ? existing.to_key : options[1] && options[1].key);
+  const from = txFieldSelect(
+    'من',
+    options,
+    existing ? existing.from_key : (preset && preset.fromKey) || (options[0] && options[0].key)
+  );
+  const to = txFieldSelect(
+    'إلى',
+    options,
+    existing ? existing.to_key : (preset && preset.toKey) || (options[1] && options[1].key)
+  );
   const date = dateField('التاريخ', existing ? existing.date : def.date);
   const amount = field('المبلغ', existing ? existing.amount_text : '');
   const notes = field('ملاحظات', existing ? existing.notes : '');
@@ -249,6 +257,7 @@ async function txTransferDialog(existing) {
         });
         closeDialog();
         await loadStatement();
+        if (preset && typeof preset.after === 'function') await preset.after();
         setStatus(msg);
       } catch (e) {
         err.textContent = typeof e === 'string' ? e : e.message;
@@ -272,6 +281,7 @@ function showItemMoves(dto) {
   el('view-treasury').hidden = false;
   el('view-stock').hidden = true;
   el('view-recon').hidden = true;
+  el('view-accounts').hidden = true;
   el('st-treasury').value = String(dto.tid);
   renderStatement(dto);
   el('hint').textContent =

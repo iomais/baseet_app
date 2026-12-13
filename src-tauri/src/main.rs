@@ -7,6 +7,7 @@ use std::sync::Mutex;
 
 use sahl_core::invoice::InvoiceView;
 use sahl_core::recon::ReconView;
+use sahl_core::accounts::{AccountStmt, AccountView};
 use sahl_core::store::{ItemInfoDto, ListsDto, StatementDto, StockViewDto, Store, TxDefaults};
 use sahl_core::treasury::{EpOption, TxDto};
 use tauri::State;
@@ -140,12 +141,41 @@ fn inv_set_header(
     sub: u32,
     treasury: u32,
     notes: String,
+    credit: Option<bool>,
 ) -> Result<InvoiceView, String> {
     let acc = if account == 0 { Some(None) } else { Some(Some(account)) };
     let sb = if sub == 0 { Some(None) } else { Some(Some(sub)) };
     let tr = if treasury == 0 { Some(None) } else { Some(Some(treasury)) };
     let d = if date.trim().is_empty() { None } else { Some(date) };
-    lock(&state)?.inv_set_header(d, acc, sb, tr, Some(notes))
+    lock(&state)?.inv_set_header(d, acc, sb, tr, Some(notes), credit)
+}
+
+// ---------- تاب الحسابات ----------
+
+#[tauri::command]
+fn accounts_view(state: State<AppState>) -> Result<AccountView, String> {
+    Ok(lock(&state)?.accounts_view())
+}
+
+#[tauri::command]
+fn account_statement(
+    state: State<AppState>,
+    acc: u32,
+    sub: u32,
+    from: String,
+    to: String,
+) -> Result<AccountStmt, String> {
+    lock(&state)?.account_statement(acc, sub, &from, &to)
+}
+
+#[tauri::command]
+fn set_sub_opening(
+    state: State<AppState>,
+    account: usize,
+    sub: i32,
+    amount: String,
+) -> Result<ListsDto, String> {
+    lock(&state)?.set_sub_opening(account, sub, amount)
 }
 
 #[tauri::command]
@@ -564,6 +594,7 @@ fn main() {
             add_sub, set_sub_person, rename_sub, reorder_sub, delete_sub,
             inv_view, item_info, inv_set_header, inv_add_line, inv_edit_line, inv_delete_line,
             inv_undo, inv_save, inv_delete, inv_go, inv_switch_kind, inv_seek,
+            accounts_view, account_statement, set_sub_opening,
             statement, item_statement, tx_options, tx_detail, tx_defaults, tx_save_add, tx_save_transfer, tx_delete,
             stock_view, recon_view, recon_toggle, recon_set_name, recon_set_amount,
             recon_set_field, recon_add, recon_remove,

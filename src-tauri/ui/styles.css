@@ -112,6 +112,20 @@ body {
 .row:nth-child(even) { background: #f6f5ef; }
 .row:hover { border-color: #cfd9d2; }
 .row.dragging { opacity: .45; }
+/* السحب بالمؤشر: مؤشر grab/grabbing وشبح بيتحرك مع الماوس */
+.row, .sub { cursor: grab; }
+body.ptr-dragging, body.ptr-dragging * { cursor: grabbing !important; user-select: none !important; }
+.drag-ghost {
+  position: fixed;
+  pointer-events: none;
+  z-index: 9999;
+  opacity: .95;
+  background: #fff;
+  border: 1px solid var(--green);
+  border-radius: 5px;
+  padding: 5px 8px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .18);
+}
 .row.drop-target { border-color: var(--green); background: var(--green-soft); }
 .row .num {
   font-size: 12px;
@@ -169,27 +183,39 @@ body {
 .status.error { color: var(--danger); }
 .hint { color: var(--muted); margin-inline-start: auto; }
 
+/* سلة الحذف: دايرة كبيرة بأيقونة السلة بس، من غير أي نص.
+   بتظهر بتلاشي في مكانها (من غير ما تطلع من تحت)، وحجمها وميلها بيتبعوا الماوس،
+   وبتتوهج أحمر لما عنصر يتمرر عليها. */
 .trash {
   position: fixed;
   inset-inline: 0;
-  bottom: 46px;
+  bottom: 34px;
   margin: 0 auto;
-  width: 320px;
+  width: 104px;
+  height: 104px;
+  border-radius: 52px;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: 12px;
-  border-radius: 12px;
-  border: 2px dashed var(--border);
-  background: #efece2;
+  background: #fff;
+  border: 2px solid var(--border);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .10);
   color: var(--muted);
-  font-weight: 600;
   z-index: 20;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(var(--tx, 0px), var(--ty, 0px)) rotate(var(--rot, 0deg)) scale(var(--s, .5));
+  transition: opacity .3s ease, transform .1s linear, box-shadow .15s ease,
+    background .15s ease, border-color .15s ease, color .15s ease;
 }
-.trash[hidden] { display: none; }
-.trash.hot { border-color: var(--danger); background: var(--danger-soft); color: var(--danger); }
-.trash-icon { font-size: 20px; }
+.trash.on { opacity: 1; }
+.trash-icon { width: 54px; height: 54px; fill: currentColor; }
+.trash.hot {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+  box-shadow: 0 0 0 10px rgba(179, 38, 30, .12), 0 10px 26px rgba(179, 38, 30, .28);
+}
 
 .backdrop {
   position: fixed;
@@ -646,6 +672,13 @@ html, body { font-size: 13.5px; background: var(--bg); }
   padding: 7px 12px;
   border-radius: 4px;
 }
+/* شريط «وضع التعديل» بلون النسخة القديمة: كريمي بحد بني فاتح ونص بني غامق،
+   و«وضع الإدخال» بيفضل زي ما هو بالأخضر */
+.mode-banner.is-edit {
+  background: #fbead0;
+  border-color: #c2a583;
+  color: #75550c;
+}
 
 .invoice { gap: 10px; }
 
@@ -947,6 +980,14 @@ html, body { font-size: 13.5px; background: var(--bg); }
   padding-bottom: 5px;
 }
 
+/* الجداول اللي فيها تحديد بالضغط (حركة المخزن والخزينة): الحشو الرأسي متساوي ٧ و٧
+   عشان الرقم يبقى في نص مربع التحديد بالظبط. مجموع الحشو زي الأول (١٤) فطول السطر ما اتغيّرش،
+   والنص ما بيتنقلش لما تحدد الخانة */
+.inv-table.selectable tbody td {
+  padding-top: 7px;
+  padding-bottom: 7px;
+}
+
 /* أطراف السطر المحدد مدورة زي النسخة القديمة — على السطر المحدد بس.
    الجداول border-collapse، فبنستخدم clip-path عشان الزوايا تبان */
 .inv-table tbody tr.sel-row > td:first-child {
@@ -973,3 +1014,111 @@ html, body { font-size: 13.5px; background: var(--bg); }
   border-radius: 3px;
   padding: 1px 6px;
 }
+
+/* ================= الجولة الرابعة: تاب الحسابات + نقدي/آجل ================= */
+
+/* راديو نقدي / آجل في رأس الفاتورة */
+.f-credit { min-width: 132px; }
+.credit-note.wide { flex: 1 1 100%; margin-top: 2px; white-space: normal; }
+.radios { display: flex; gap: 12px; align-items: center; height: 30px; }
+.radios label.radio,
+.radios label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  color: #33332f;
+  cursor: pointer;
+}
+.radios input[type="radio"] { accent-color: var(--green); width: 14px; height: 14px; }
+.credit-note {
+  font-size: 11px;
+  color: #8a6a1f;
+  background: #fbead0;
+  border: 1px solid #e2cda6;
+  border-radius: 3px;
+  padding: 1px 6px;
+  margin-top: 3px;
+  white-space: nowrap;
+}
+#inv-treasury:disabled { background: #f2efe6; color: var(--muted); }
+
+/* تاب الحسابات: كومبو الحساب الرئيسي + تاجات الحسابات الفرعية + كشف الحساب */
+#view-accounts { gap: 10px; }
+.acc-bar { align-items: flex-end; }
+.acc-main-fld { min-width: 210px; }
+.acc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 8px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px 12px;
+  min-height: 56px;
+}
+/* التاج (الشكل المختار ج): الأيقونة والاسم مجموعة واحدة في منتصف التاج أفقيًا ورأسيًا */
+.tag-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 18px;
+  border: 1px solid var(--green);
+  border-radius: 17px;
+  background: #fff;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tag-chip:hover { background: var(--green-soft); }
+.tag-chip .tag-name { display: inline; }
+/* علامة + / ×: في منتصف ارتفاع الاسم بالظبط */
+.tag-chip .sign {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--green);
+  transform: translateY(2px);
+}
+.tag-chip.on { background: var(--green); border-color: var(--green); color: #fff; }
+.tag-chip.on:hover { background: var(--green-dark); }
+.tag-chip.on .sign { color: #fff; transform: translateY(3px); }
+#view-accounts .inv-body { flex: 1 1 auto; min-height: 220px; overflow: auto; }
+#view-accounts .inv-foot { margin-top: 6px; }
+/* فوتر الكشف: إجمالي المدين + إجمالي الدائن + الرصيد */
+.acc-stmt-foot { display: flex; align-items: baseline; justify-content: flex-start; gap: 28px; }
+.acc-stmt-foot .acc-tot { display: flex; align-items: baseline; gap: 8px; }
+.acc-stmt-foot .acc-tot-lbl { font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.acc-stmt-foot .acc-tot b { font-size: 15px; font-weight: 800; color: var(--ink); }
+.acc-stmt-foot .acc-tot.bal .acc-tot-lbl { color: var(--green-dark); }
+.acc-stmt-foot .acc-tot.bal b { font-size: 18px; }
+.acc-stmt-head { display: flex; align-items: center; justify-content: space-between; padding: 0 2px; }
+.acc-stmt-title { font-size: 15px; font-weight: 700; color: var(--green-dark); }
+.acc-stmt-tools { display: flex; gap: 8px; align-items: center; }
+.bal-cell { font-weight: 700; }
+.bal-cell.pos { color: var(--ink); }
+.bal-cell.neg { color: var(--danger); }
+.total-value.pos { color: var(--green-dark); }
+.total-value.neg { color: var(--danger); }
+.side-tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 3px;
+  padding: 0 5px;
+  margin-inline-start: 6px;
+  vertical-align: middle;
+}
+.side-tag.side-credit { background: var(--danger-soft); color: var(--danger); }
+.side-tag.side-debit { background: var(--green-soft); color: var(--green-dark); }

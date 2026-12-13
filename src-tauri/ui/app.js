@@ -11,7 +11,6 @@ const KINDS = [
 ];
 
 const state = { lists: null, dragging: null };
-const subDrag = { from: null };
 
 const el = (id) => document.getElementById(id);
 
@@ -86,7 +85,6 @@ function renderColumn(cfg) {
 function renderRow(cfg, item, index) {
   const row = document.createElement('div');
   row.className = 'row';
-  row.draggable = true;
   row.dataset.kind = cfg.kind;
   row.dataset.index = String(index);
 
@@ -125,40 +123,16 @@ function renderRow(cfg, item, index) {
     }
   }
 
-  row.addEventListener('click', () => openDialog(cfg.kind, index));
-  row.addEventListener('dragstart', (e) => {
-    state.dragging = { kind: cfg.kind, index, startY: e.clientY || 0 };
-    row.classList.add('dragging');
-    const tr = el('trash');
-    tr.hidden = false;
-    tr.style.transform = '';
-    e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('text/plain', cfg.kind + ':' + index);
-    // بدل مؤشر المنع: نسخة من السطر نفسه بتتحرك مع الماوس
-    const ghost = row.cloneNode(true);
-    ghost.style.cssText =
-      'position:fixed;top:-1000px;left:-1000px;width:' + row.offsetWidth +
-      'px;background:#fff;border:1px solid #14664a;border-radius:4px;padding:5px 8px;opacity:.95;box-shadow:0 4px 12px rgba(0,0,0,.15);';
-    document.body.appendChild(ghost);
-    if (e.dataTransfer.setDragImage) e.dataTransfer.setDragImage(ghost, 24, 16);
-    setTimeout(() => ghost.remove(), 0);
+  row.addEventListener('click', () => {
+    if (ptrJustDragged) return;
+    openDialog(cfg.kind, index);
   });
-  row.addEventListener('dragend', () => {
-    row.classList.remove('dragging');
-    resetDrag();
-  });
-  row.addEventListener('dragover', (e) => {
-    if (!state.dragging || state.dragging.kind !== cfg.kind) return;
-    e.preventDefault();
-    row.classList.add('drop-target');
-  });
-  row.addEventListener('dragleave', () => row.classList.remove('drop-target'));
-  row.addEventListener('drop', (e) => {
-    e.preventDefault();
-    row.classList.remove('drop-target');
-    if (!state.dragging || state.dragging.kind !== cfg.kind) return;
-    const from = state.dragging.index;
-    if (from !== index) reorder(cfg.kind, from, index);
+  makeDraggable(row, {
+    selector: '.row',
+    accept: (t) => t.dataset.kind === cfg.kind,
+    trash: true,
+    onDrop: (t) => reorder(cfg.kind, index, Number(t.dataset.index)),
+    onTrash: () => remove(cfg.kind, index),
   });
 
   return row;
@@ -333,22 +307,46 @@ function openTreasuryDialog(item, index) {
   name.input.focus();
 }
 
+// النوع: راديو واحد بس (مورد / عميل). الشخص المسجل الاتنين في الداتا القديمة
+// بيتعرض بنوع واحد مشتق (role) من غير ما نغيّر الداتا، والكتابة بتحصل وقت الحفظ بس
+function radio(labelText, value, name, checked) {
+  const wrap = document.createElement('label');
+  wrap.className = 'radio';
+  const input = document.createElement('input');
+  input.type = 'radio';
+  input.name = name;
+  input.value = value;
+  input.checked = !!checked;
+  const span = document.createElement('span');
+  span.textContent = labelText;
+  wrap.append(input, span);
+  return { wrap, input };
+}
+
 function openPersonDialog(item, index) {
   const { box, err, actions } = dialogShell('بيانات الشخص');
   const name = field('اسم الشخص', item.name);
+  const roleNow = item.role || (item.customer && !item.supplier ? 'customer' : 'supplier');
   const roles = document.createElement('div');
-  roles.className = 'checks';
-  const supplier = check('مورد', item.supplier);
-  const customer = check('عميل', item.customer);
+  roles.className = 'radios';
+  const supplier = radio('مورد', 'supplier', 'person-role', roleNow === 'supplier');
+  const customer = radio('عميل', 'customer', 'person-role', roleNow === 'customer');
   const employee = check('موظف', item.employee);
-  roles.append(supplier.wrap, customer.wrap, employee.wrap);
+  const employeeWrap = document.createElement('div');
+  employeeWrap.className = 'checks';
+  employeeWrap.append(employee.wrap);
+  roles.append(supplier.wrap, customer.wrap);
   const rolesField = document.createElement('div');
   rolesField.className = 'field';
   const rolesLabel = document.createElement('label');
-  rolesLabel.textContent = 'الصفات';
+  rolesLabel.textContent = 'النوع';
   rolesField.append(rolesLabel, roles);
+  const empField = document.createElement('div');
+  empField.className = 'field';
+  empField.append(employeeWrap);
   box.insertBefore(name.wrap, err.nextSibling);
   box.insertBefore(rolesField, err.nextSibling);
+  box.insertBefore(empField, err.nextSibling);
 
   actions.append(
     button('حذف الشخص', 'danger', async () => {
@@ -362,8 +360,8 @@ function openPersonDialog(item, index) {
         state.lists = await invoke('save_person', {
           id: item.id,
           name: name.input.value,
-          supplier: supplier.box.checked,
-          customer: customer.box.checked,
+          supplier: customer.input.checked ? false : true,
+          customer: customer.input.checked,
           employee: employee.box.checked,
         });
         setStatus('تم الحفظ');
@@ -446,8 +444,7 @@ function openAccountDialog(item, index) {
     ((acc && acc.subs) || []).forEach((sub, i) => {
       const row = document.createElement('div');
       row.className = 'sub';
-      row.draggable = true;
-      row.dataset.index = String(i);
+          row.dataset.index = String(i);
       const nm = document.createElement('span');
       nm.className = 'name';
       nm.textContent = sub.name;
@@ -460,33 +457,15 @@ function openAccountDialog(item, index) {
         nm.appendChild(badge);
       }
       // السحب والإفلات بدل الأسهم: الترتيب الجديد بيتحفظ فورًا
-      row.addEventListener('dragstart', (e) => {
-        subDrag.from = i;
-        row.classList.add('dragging');
-        if (e.dataTransfer) {
-          e.dataTransfer.effectAllowed = 'move';
-          e.dataTransfer.setData('text/plain', 'sub:' + i);
-        }
-      });
-      row.addEventListener('dragend', () => {
-        subDrag.from = null;
-        row.classList.remove('dragging');
-        subsBox.querySelectorAll('.sub.drop-over').forEach((x) => x.classList.remove('drop-over'));
-      });
-      row.addEventListener('dragover', (e) => {
-        if (subDrag.from === null || subDrag.from === i) return;
-        e.preventDefault();
-        row.classList.add('drop-over');
-      });
-      row.addEventListener('dragleave', () => row.classList.remove('drop-over'));
-      row.addEventListener('drop', async (e) => {
-        e.preventDefault();
-        row.classList.remove('drop-over');
-        const from = subDrag.from;
-        subDrag.from = null;
-        if (from === null || from === i) return;
-        await subOp('reorder_sub', { account: index, from, to: i });
-        renderSubs();
+      makeDraggable(row, {
+        selector: '.sub',
+        accept: (t) => t.parentElement === subsBox,
+        onDrop: async (t) => {
+          const to = Number(t.dataset.index);
+          if (to === i) return;
+          await subOp('reorder_sub', { account: index, from: i, to });
+          renderSubs();
+        },
       });
       const ren = button('تعديل', '', async () => {
         const d = dialogShell('تعديل الحساب الفرعي');
@@ -497,8 +476,11 @@ function openAccountDialog(item, index) {
         pl.textContent = 'الشخص المرتبط';
         const ps = personOptions(sub.person);
         pf.append(pl, ps);
+        // الرصيد الافتتاحي: موجب = عليه (مدين لينا)، سالب = له (داين لينا)
+        const of = field('رصيد افتتاحي (موجب = عليه، سالب = له)', sub.opening_text || '');
         d.box.insertBefore(nm2.wrap, d.err.nextSibling);
         d.box.insertBefore(pf, d.err.nextSibling);
+        d.box.insertBefore(of.wrap, d.err.nextSibling);
         d.actions.append(
           button('إلغاء', '', closeDialog),
           button('حفظ', 'primary', async () => {
@@ -512,6 +494,11 @@ function openAccountDialog(item, index) {
                 account: index,
                 sub: i,
                 person: Number(ps.value) || null,
+              });
+              state.lists = await invoke('set_sub_opening', {
+                account: index,
+                sub: i,
+                amount: of.input.value,
               });
               setStatus('تم الحفظ');
               closeDialog();
@@ -597,51 +584,200 @@ async function subOp(cmd, args) {
 function resetDrag() {
   state.dragging = null;
   const tr = el('trash');
-  tr.hidden = true;
-  tr.style.transform = '';
+  tr.classList.remove('on');
   tr.classList.remove('hot');
-  el('trash-text').textContent = 'اسحب العنصر إلى هنا للحذف';
+  tr.style.removeProperty('--tx');
+  tr.style.removeProperty('--ty');
+  tr.style.removeProperty('--s');
+  tr.style.removeProperty('--rot');
+  // أمان: أي شبح سحب فاضل من جولة سابقة يتشال (مثلاً لو الماوس طلع بره النافذة)
+  document.querySelectorAll('.drag-ghost').forEach((g) => g.remove());
   document.querySelectorAll('.row.dragging, .row.drop-target').forEach((r) => {
     r.classList.remove('dragging');
     r.classList.remove('drop-target');
   });
 }
 
-// الماوس بينزل ناحية السلة: السلة بتطلع تقابله بمسافة أقل من حركة الماوس
-document.addEventListener(
-  'dragover',
-  (e) => {
-    if (!state.dragging) return;
-    e.preventDefault();
-    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-    const dy = Math.max(0, (e.clientY || 0) - (state.dragging.startY || 0));
-    const lift = Math.min(96, dy * 0.35);
-    el('trash').style.transform = lift > 0 ? 'translateY(-' + lift + 'px)' : '';
-  },
-  true
-);
+// ====================== السحب بالمؤشر ======================
+// WebView2 على ويندوز بيعترض أحداث HTML5 drag & drop طالما Tauri شغالة بـ dragDropEnabled،
+// فالسحب هنا بيتم بأحداث الماوس مباشرة: mousedown ← mousemove (بعد 5px) ← mouseup.
+let ptrJustDragged = false;
 
-(function wireTrash() {
-  const trash = el('trash');
-  trash.addEventListener('dragover', (e) => {
-    if (!state.dragging) return;
-    e.preventDefault();
-    trash.classList.add('hot');
-    el('trash-text').textContent = 'اترك العنصر ليتم حذفه';
+// سلة الحذف: بتبدأ في مكانها الطبيعي وبتتحرك هي كمان ناحية الماوس، لكن أبطأ منه:
+// خطوة الماوس أوسع من خطوتها، فالماوس بيفضل أسرع منها والاتنين بيتقابلوا في الآخر.
+const TRASH_R = 52;        // نص قطرها بالحجم الكامل
+const TRASH_FAR = 440;     // أبعد مسافة بتظهر عندها بنص حجمها
+const TRASH_FOLLOW = 0.45; // نسبة المسافة اللي بتتحركها ناحية الماوس
+const TRASH_MAX = 150;     // أقصى مسافة تتحركها من مكانها الطبيعي (بكسل)
+const TRASH_TAU = 420;     // ثابت الزمن للحركة البطيئة (ملي ثانية)
+
+function clampNum(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+function makeDraggable(row, opts) {
+  row.classList.add('draggable-row');
+  row.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    if (e.target.closest && e.target.closest('button, input, select, textarea')) return;
+    const sx = e.clientX;
+    const sy = e.clientY;
+    let active = false;
+    let ghost = null;
+    let over = null;
+    const trash = opts.trash ? el('trash') : null;
+    let anchor = null;            // مكانها الطبيعي (مركزها من غير إزاحة)
+    let off = { x: 0, y: 0 };     // إزاحتها الحالية
+    let tgt = { x: 0, y: 0 };     // الإزاحة اللي بتتحرك ناحيتها
+    let ptr = { x: 0, y: 0 };     // آخر مكان للماوس
+    let reach = 0;                // أقصى مسافة وصلتها من مكانها في السحب الحالي
+    let raf = 0;
+    let lastT = 0;
+
+    // حالة السلة حسب مكان المؤشر الحقيقي (clientX/clientY) مقابل دايرة السلة: مركز + نص قطر.
+    // الولوع (والحذف) بس لما المؤشر نفسه يبقى جوّا الدايرة، مش لما حرف الكارت يلمسها.
+    const trashState = (px, py) => {
+      const cx = anchor.x + off.x;
+      const cy = anchor.y + off.y;
+      const dx = px - cx;
+      const dy = py - cy;
+      const dist = Math.hypot(dx, dy);
+      const near = clampNum(1 - (dist - TRASH_R) / (TRASH_FAR - TRASH_R), 0, 1);
+      const scale = 0.5 + 0.5 * near;
+      const radius = TRASH_R * scale; // نص قطر الدايرة اللي مرسومة دلوقتي
+      return { dx: dx, dy: dy, dist: dist, scale: scale, radius: radius, hot: dist <= radius };
+    };
+
+    // بترسم الحجم والميل والولوع حسب المسافة بينها وبين المؤشر
+    const paintTrash = () => {
+      if (!trash || !anchor) return;
+      const st = trashState(ptr.x, ptr.y);
+      trash.style.setProperty('--tx', off.x.toFixed(1) + 'px');
+      trash.style.setProperty('--ty', off.y.toFixed(1) + 'px');
+      trash.style.setProperty('--s', (st.hot ? st.scale * 1.06 : st.scale).toFixed(3));
+      trash.style.setProperty('--rot', clampNum(st.dx / 12, -14, 14).toFixed(2) + 'deg');
+      trash.classList.toggle('hot', st.hot);
+    };
+
+    // هدفها: جزء من المسافة ناحية الماوس (فالماوس بيفضل أسرع منها) فالاتنين بيتقابلوا.
+    // المسافة اللي بتتحركها مبتنقصش وهي في نص السحب، فمبتتراجعش وتبعد عن المؤشر،
+    // وبكده المسافة بينهم بتنقص على طول لحد ما المؤشر يدخل الدايرة.
+    const aimTrash = () => {
+      if (!trash || !anchor) return;
+      const vx = ptr.x - anchor.x;
+      const vy = ptr.y - anchor.y;
+      const len = Math.hypot(vx, vy) || 1;
+      const want = Math.min(TRASH_MAX, TRASH_FOLLOW * len);
+      if (want > reach) reach = want;
+      tgt.x = (vx / len) * reach;
+      tgt.y = (vy / len) * reach;
+    };
+
+    // لحاق بطيء وناعم (easing) مستقل عن سرعة الإطارات
+    const step = (t) => {
+      if (!active) return;
+      const dt = lastT ? Math.min(80, t - lastT) : 16;
+      lastT = t;
+      const k = 1 - Math.exp(-dt / TRASH_TAU);
+      off.x += (tgt.x - off.x) * k;
+      off.y += (tgt.y - off.y) * k;
+      paintTrash();
+      raf = requestAnimationFrame(step);
+    };
+
+    const stopTrash = () => {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      lastT = 0;
+    };
+
+    const onMove = (ev) => {
+      const dx = ev.clientX - sx;
+      const dy = ev.clientY - sy;
+      if (!active) {
+        if (Math.abs(dx) < 5 && Math.abs(dy) < 5) return;
+        active = true;
+        document.body.classList.add('ptr-dragging');
+        row.classList.add('dragging');
+        ptr = { x: ev.clientX, y: ev.clientY };
+        if (trash) {
+          // مكانها الطبيعي: مركزها وقت بداية السحب (الإزاحة لسه صفر)
+          const r = trash.getBoundingClientRect();
+          anchor = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+          off = { x: 0, y: 0 };
+          reach = 0;
+          aimTrash();
+          trash.classList.add('on');
+          paintTrash();
+          stopTrash();
+          raf = requestAnimationFrame(step);
+        }
+        ghost = row.cloneNode(true);
+        ghost.classList.add('drag-ghost');
+        ghost.style.width = row.offsetWidth + 'px';
+        document.body.appendChild(ghost);
+      }
+      ptr = { x: ev.clientX, y: ev.clientY };
+      if (ghost) {
+        ghost.style.left = ev.clientX - 18 + 'px';
+        ghost.style.top = ev.clientY - 16 + 'px';
+      }
+      const under = document.elementFromPoint(ev.clientX, ev.clientY);
+      const hit = under && under.closest ? under.closest(opts.selector) : null;
+      const target = hit && hit !== row && (!opts.accept || opts.accept(hit)) ? hit : null;
+      if (over && over !== target) over.classList.remove('drop-target');
+      over = target;
+      if (over) over.classList.add('drop-target');
+      if (trash) {
+        aimTrash();
+        paintTrash();
+      }
+    };
+
+    const onUp = async (ev) => {
+      document.removeEventListener('mousemove', onMove, true);
+      document.removeEventListener('mouseup', onUp, true);
+      if (!active) return;
+      ptrJustDragged = true;
+      setTimeout(() => {
+        ptrJustDragged = false;
+      }, 0);
+      // لازم نحسب اللي تحت المؤشر قبل ما نخفي السلة، وإلا مش هنلاقيها
+      const under = document.elementFromPoint(ev.clientX, ev.clientY);
+      let onTrash = false;
+      if (trash && anchor && trash.classList.contains('on')) {
+        // نفس شرط الولوع بالظبط: المؤشر جوّا الدايرة
+        onTrash = trashState(ev.clientX, ev.clientY).hot;
+      }
+      if (ghost) ghost.remove();
+      row.classList.remove('dragging');
+      document.body.classList.remove('ptr-dragging');
+      if (over) over.classList.remove('drop-target');
+      if (trash) {
+        stopTrash();
+        trash.classList.remove('on');
+        trash.classList.remove('hot');
+        // بترجع لمكانها الطبيعي وبتعدل وهي بتختفي
+        trash.style.setProperty('--tx', '0px');
+        trash.style.setProperty('--ty', '0px');
+        trash.style.setProperty('--s', '0.5');
+        trash.style.setProperty('--rot', '0deg');
+        off = { x: 0, y: 0 };
+        tgt = { x: 0, y: 0 };
+      }
+      if (onTrash) {
+        await opts.onTrash();
+        return;
+      }
+      const hit = under && under.closest ? under.closest(opts.selector) : null;
+      if (hit && hit !== row && (!opts.accept || opts.accept(hit))) await opts.onDrop(hit);
+    };
+
+    document.addEventListener('mousemove', onMove, true);
+    document.addEventListener('mouseup', onUp, true);
   });
-  trash.addEventListener('dragleave', () => {
-    trash.classList.remove('hot');
-    el('trash-text').textContent = 'اسحب العنصر إلى هنا للحذف';
-  });
-  trash.addEventListener('drop', async (e) => {
-    e.preventDefault();
-    trash.classList.remove('hot');
-    el('trash-text').textContent = 'اسحب العنصر إلى هنا للحذف';
-    if (!state.dragging) return;
-    const { kind, index } = state.dragging;
-    await remove(kind, index);
-  });
-})();
+}
+
+// لو النافذة فقدت التركيز في نص سحب، ننضّف السحب والشبح
+window.addEventListener('blur', () => resetDrag());
 
 el('backdrop').addEventListener('click', (e) => {
   if (e.target === el('backdrop')) closeDialog();

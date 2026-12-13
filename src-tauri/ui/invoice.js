@@ -72,13 +72,18 @@ function fillHeaderSelects() {
 function renderInvoice(v) {
   invState.view = v;
   const banner = el('mode-banner');
-  if (banner) banner.textContent = v.saved ? 'وضع التعديل' : 'وضع الإدخال';
+  if (banner) {
+    banner.textContent = v.saved ? 'وضع التعديل' : 'وضع الإدخال';
+    // وضع التعديل بلون كريمي مميّز زي النسخة القديمة، ووضع الإدخال بيفضل أخضر
+    banner.classList.toggle('is-edit', !!v.saved);
+  }
   el('inv-no').value = String(v.no);
   el('inv-date').value = v.date;
   el('inv-account').value = v.account ? String(v.account) : '0';
   fillSubs();
   el('inv-sub').value = v.sub ? String(v.sub) : '0';
   el('inv-treasury').value = v.treasury ? String(v.treasury) : '0';
+  setCredit(!!v.credit);
   el('inv-notes').value = v.notes || '';
   el('inv-pos').textContent = v.count ? v.pos + ' / ' + v.count : '—';
   el('inv-saved').hidden = !v.saved;
@@ -118,6 +123,22 @@ function renderInvoice(v) {
 
 // ====================== الترويسة ======================
 
+// نقدي / آجل: الآجل مش بيحرّك الخزينة، فخانة الخزينة بتتعطل مع ملاحظة
+function setCredit(on) {
+  document.querySelectorAll('input[name="inv-credit"]').forEach((r) => {
+    r.checked = r.value === (on ? 'credit' : 'cash');
+  });
+  const tr = el('inv-treasury');
+  if (tr) tr.disabled = !!on;
+  const note = el('inv-credit-note');
+  if (note) note.hidden = !on;
+}
+
+function creditOn() {
+  const r = document.querySelector('input[name="inv-credit"]:checked');
+  return !!r && r.value === 'credit';
+}
+
 async function saveHeader() {
   if (!invState.view) return;
   try {
@@ -127,6 +148,7 @@ async function saveHeader() {
       sub: Number(el('inv-sub').value),
       treasury: Number(el('inv-treasury').value),
       notes: el('inv-notes').value,
+      credit: creditOn(),
     });
     renderInvoice(v);
     setStatus('تم الحفظ');
@@ -317,6 +339,7 @@ async function openInvoiceAt(pos) {
     el('view-treasury').hidden = true;
     el('view-stock').hidden = true;
     el('view-recon').hidden = true;
+    el('view-accounts').hidden = true;
     el('hint').textContent =
       'اضغط على أي صنف في الجدول لتعديل كميته أو سعره • الكود = ترتيب الصنف في تبويب الأصناف';
     setStatus('تم فتح الفاتورة رقم ' + v.no);
@@ -335,6 +358,7 @@ async function showTab(n) {
   el('view-treasury').hidden = n !== 2;
   el('view-stock').hidden = n !== 3;
   el('view-recon').hidden = n !== 5;
+  el('view-accounts').hidden = n !== 6;
   el('hint').textContent = isInvoice
     ? 'اضغط على أي صنف في الجدول لتعديل كميته أو سعره • الكود = ترتيب الصنف في تبويب الأصناف'
     : n === 2
@@ -343,12 +367,15 @@ async function showTab(n) {
         ? 'اختار الفترة: الرصيد السابق + مشتريات − مبيعات = الرصيد الحالي (من الفواتير المحفوظة)'
         : n === 5
           ? 'علّم الحسابات اللي تدخل في المطابقة • اكتب البنوك والنقدية الفعلية • الصافي لازم يكون صفر'
-          : 'اسحب العنصر لتغيير ترتيبه أو إلى السلة لحذفه • اضغط على صنف أو حساب أو شخص لتعديله';
+          : n === 6
+            ? 'اختار الحساب الرئيسي من الكومبو • اضغط على تاج الحساب الفرعي يفتح كشفه • «سداد» و«تحصيل» بيسجلوا الحركة من وإلى الخزينة'
+            : 'اسحب العنصر لتغيير ترتيبه أو إلى السلة لحذفه • اضغط على صنف أو حساب أو شخص لتعديله';
   setStatus('');
   if (isInvoice) await openInvoice(n === 4 ? 1 : 0);
   if (n === 2) await openTreasury();
   if (n === 3) await openStock();
   if (n === 5) await openRecon();
+  if (n === 6) await openAccounts();
 }
 
 // ====================== الربط ======================
@@ -365,6 +392,7 @@ el('inv-account').addEventListener('change', () => {
   saveHeader();
 });
 ['inv-sub', 'inv-treasury'].forEach((id) => el(id).addEventListener('change', saveHeader));
+document.querySelectorAll('input[name="inv-credit"]').forEach((r) => r.addEventListener('change', saveHeader));
 el('inv-date').addEventListener('change', saveHeader);
 el('inv-notes').addEventListener('change', saveHeader);
 
