@@ -917,9 +917,12 @@ html, body { font-size: 13.5px; background: var(--bg); }
 }
 .inv-table td.pickable { cursor: pointer; }
 
-/* نوافذ التعديل (بيانات الصنف / بيانات الحساب): «حفظ» و«إلغاء» تحت يمين، وزر الحذف تحت شمال */
-.dialog-actions.split-actions { justify-content: flex-start; }
-.dialog-actions.split-actions .danger { margin-inline-start: auto; }
+/* تنسيق ثابت لكل نوافذ سهل: «حفظ» أقصى اليمين، «إلغاء» على شماله، و«حذف» أقصى الشمال.
+   الترتيب بصري بالـ order، فترتيب الأزرار في الكود ووظائفها ما اتغيّرتش */
+.dialog-actions { justify-content: flex-start; }
+.dialog-actions > .primary { order: 1; }
+.dialog-actions > button:not(.primary):not(.danger) { order: 2; }
+.dialog-actions > .danger { order: 3; margin-inline-start: auto; }
 
 /* التنسيق الثابت لكل جداول سهل (الفواتير وحركة المخزن والخزينة وأي جدول جديد):
    العناوين والقيم في نص الخانة أفقي ورأسي، والتحديد بيغيّر اللون بس من غير ما يحرّك النص */

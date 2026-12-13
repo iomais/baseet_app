@@ -387,7 +387,6 @@ function openItemDialog(item, index) {
   box.insertBefore(name.wrap, err.nextSibling);
 
   // زي الصورة: «حفظ» و«إلغاء» تحت يمين، و«حذف الصنف» تحت شمال
-  actions.classList.add('split-actions');
   actions.append(
     button('حفظ', 'primary', async () => {
       try {
@@ -540,7 +539,6 @@ function openAccountDialog(item, index) {
   renderSubs();
   box.insertBefore(subsBox, err.nextSibling);
 
-  actions.classList.add('split-actions');
   actions.append(
     button('حفظ', 'primary', async () => {
       try {
