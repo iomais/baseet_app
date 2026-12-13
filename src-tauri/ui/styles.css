@@ -906,10 +906,6 @@ html, body { font-size: 13.5px; background: var(--bg); }
   background: #dce6f0;
   position: relative;
   z-index: 0;
-  /* النص في الخانة المحددة بيتوسط المربع أفقي ورأسي: الحشو اتوزّع فوق وتحت من غير تغيير ارتفاع السطر */
-  text-align: center;
-  padding-top: 9px;
-  padding-bottom: 5px;
 }
 .inv-table tbody tr.sel-row td.picked::before {
   content: '';
@@ -921,9 +917,24 @@ html, body { font-size: 13.5px; background: var(--bg); }
 }
 .inv-table td.pickable { cursor: pointer; }
 
-/* عناوين الأعمدة في الجدولين تتوسّط فوق مركز مربع التحديد اللي تحتها — من غير أي تغيير في عرض الأعمدة */
-#view-stock .inv-table thead th,
-#view-treasury .inv-table thead th { text-align: center; }
+/* التنسيق الثابت لكل جداول سهل (الفواتير وحركة المخزن والخزينة وأي جدول جديد):
+   العناوين والقيم في نص الخانة أفقي ورأسي، والتحديد بيغيّر اللون بس من غير ما يحرّك النص */
+.inv-table thead th,
+.inv-table thead th.c-num,
+.inv-table tbody td,
+.inv-table tbody td.c-num,
+.inv-table tbody td.c-item,
+.inv-table tbody td.c-date,
+.inv-table tbody td.c-acc,
+.inv-table tbody td.c-notes {
+  text-align: center;
+  vertical-align: middle;
+}
+/* نفس مجموع الحشو الرأسي اللي كان (٧+٧)، بس متوزّع ٩ فوق و٥ تحت عشان الأرقام تتوسّط بصريًا */
+.inv-table tbody td {
+  padding-top: 9px;
+  padding-bottom: 5px;
+}
 
 /* أطراف السطر المحدد مدورة زي النسخة القديمة — على السطر المحدد بس.
    الجداول border-collapse، فبنستخدم clip-path عشان الزوايا تبان */
