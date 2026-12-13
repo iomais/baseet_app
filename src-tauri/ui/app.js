@@ -11,6 +11,7 @@ const KINDS = [
 ];
 
 const state = { lists: null, dragging: null };
+const subDrag = { from: null };
 
 const el = (id) => document.getElementById(id);
 
@@ -445,6 +446,8 @@ function openAccountDialog(item, index) {
     ((acc && acc.subs) || []).forEach((sub, i) => {
       const row = document.createElement('div');
       row.className = 'sub';
+      row.draggable = true;
+      row.dataset.index = String(i);
       const nm = document.createElement('span');
       nm.className = 'name';
       nm.textContent = sub.name;
@@ -456,15 +459,33 @@ function openAccountDialog(item, index) {
         nm.appendChild(document.createTextNode(' '));
         nm.appendChild(badge);
       }
-      const up = button('▲', '', async () => {
-        if (i === 0) return;
-        await subOp('reorder_sub', { account: index, from: i, to: i - 1 });
-        renderSubs();
+      // السحب والإفلات بدل الأسهم: الترتيب الجديد بيتحفظ فورًا
+      row.addEventListener('dragstart', (e) => {
+        subDrag.from = i;
+        row.classList.add('dragging');
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', 'sub:' + i);
+        }
       });
-      const down = button('▼', '', async () => {
-        const acc2 = state.lists.accounts[index];
-        if (i >= acc2.subs.length - 1) return;
-        await subOp('reorder_sub', { account: index, from: i, to: i + 1 });
+      row.addEventListener('dragend', () => {
+        subDrag.from = null;
+        row.classList.remove('dragging');
+        subsBox.querySelectorAll('.sub.drop-over').forEach((x) => x.classList.remove('drop-over'));
+      });
+      row.addEventListener('dragover', (e) => {
+        if (subDrag.from === null || subDrag.from === i) return;
+        e.preventDefault();
+        row.classList.add('drop-over');
+      });
+      row.addEventListener('dragleave', () => row.classList.remove('drop-over'));
+      row.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        row.classList.remove('drop-over');
+        const from = subDrag.from;
+        subDrag.from = null;
+        if (from === null || from === i) return;
+        await subOp('reorder_sub', { account: index, from, to: i });
         renderSubs();
       });
       const ren = button('تعديل', '', async () => {
@@ -508,7 +529,7 @@ function openAccountDialog(item, index) {
         await subOp('delete_sub', { account: index, sub: i });
         renderSubs();
       });
-      row.append(nm, up, down, ren, del);
+      row.append(nm, ren, del);
       subsBox.appendChild(row);
     });
     const add = document.createElement('div');

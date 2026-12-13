@@ -14,6 +14,7 @@ pub fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
              pos INTEGER NOT NULL, id INTEGER PRIMARY KEY, name TEXT NOT NULL);
          CREATE TABLE IF NOT EXISTS sub_accounts (
              account_id INTEGER NOT NULL, pos INTEGER NOT NULL, id INTEGER NOT NULL, name TEXT NOT NULL,
+             person INTEGER,
              PRIMARY KEY (account_id, id));
          CREATE TABLE IF NOT EXISTS treasuries (
              pos INTEGER NOT NULL, id INTEGER PRIMARY KEY, name TEXT NOT NULL);
@@ -36,6 +37,8 @@ pub fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
              from_tr INTEGER, to_tr INTEGER);",
     )?;
     // قواعد قديمة: أضف طرف الخزينة لتحويلات الأشخاص
+    // قواعد قديمة: عمود ربط الحساب الفرعي بشخص
+    let _ = conn.execute("ALTER TABLE sub_accounts ADD COLUMN person INTEGER", []);
     let _ = conn.execute("ALTER TABLE person_tx ADD COLUMN from_tr INTEGER", []);
     let _ = conn.execute("ALTER TABLE person_tx ADD COLUMN to_tr INTEGER", []);
     Ok(())
@@ -78,11 +81,11 @@ pub fn save_db(conn: &Connection, db: &Db) -> rusqlite::Result<()> {
             st.execute(params![p as i64, n.id, n.name, n.service, n.last_price])?;
         }
         let mut sa = tx.prepare("INSERT INTO accounts (pos, id, name) VALUES (?1, ?2, ?3)")?;
-        let mut ss = tx.prepare("INSERT INTO sub_accounts (account_id, pos, id, name) VALUES (?1, ?2, ?3, ?4)")?;
+        let mut ss = tx.prepare("INSERT INTO sub_accounts (account_id, pos, id, name, person) VALUES (?1, ?2, ?3, ?4, ?5)")?;
         for (p, a) in db.accounts.iter().enumerate() {
             sa.execute(params![p as i64, a.id, a.name])?;
             for (q, s) in a.subs.iter().enumerate() {
-                ss.execute(params![a.id, q as i64, s.id, s.name])?;
+                ss.execute(params![a.id, q as i64, s.id, s.name, s.person])?;
             }
         }
         let mut stt = tx.prepare("INSERT INTO treasuries (pos, id, name) VALUES (?1, ?2, ?3)")?;
@@ -124,7 +127,7 @@ pub fn save_db(conn: &Connection, db: &Db) -> rusqlite::Result<()> {
 }
 
 pub fn row_named(r: &rusqlite::Row<'_>) -> rusqlite::Result<Named> {
-    Ok(Named { id: r.get(0)?, name: r.get(1)?, service: false, last_price: None, subs: vec![] })
+    Ok(Named { id: r.get(0)?, name: r.get(1)?, service: false, last_price: None, subs: vec![], person: None })
 }
 
 pub fn load_db(conn: &Connection) -> rusqlite::Result<Db> {
@@ -149,6 +152,7 @@ pub fn load_db(conn: &Connection) -> rusqlite::Result<Db> {
                 service: r.get(2)?,
                 last_price: r.get(3)?,
                 subs: vec![],
+                person: None,
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;
@@ -158,9 +162,20 @@ pub fn load_db(conn: &Connection) -> rusqlite::Result<Db> {
         .query_map([], row_named)?
         .collect::<Result<Vec<_>, _>>()?;
     {
-        let mut ss = conn.prepare("SELECT id, name FROM sub_accounts WHERE account_id = ?1 ORDER BY pos")?;
+        let mut ss = conn.prepare("SELECT id, name, person FROM sub_accounts WHERE account_id = ?1 ORDER BY pos")?;
         for a in &mut accs {
-            a.subs = ss.query_map(params![a.id], row_named)?.collect::<Result<Vec<_>, _>>()?;
+            a.subs = ss
+                .query_map(params![a.id], |r| {
+                    Ok(Named {
+                        id: r.get(0)?,
+                        name: r.get(1)?,
+                        service: false,
+                        last_price: None,
+                        subs: vec![],
+                        person: r.get(2)?,
+                    })
+                })?
+                .collect::<Result<Vec<_>, _>>()?;
         }
     }
     db.accounts = accs;

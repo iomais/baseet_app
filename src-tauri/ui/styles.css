@@ -239,6 +239,10 @@ body {
   background: var(--surface);
 }
 .sub .name { flex: 1; }
+/* سحب وإفلات ترتيب الحسابات الفرعية */
+.sub[draggable="true"] { cursor: grab; }
+.sub.dragging { opacity: .45; }
+.sub.drop-over { box-shadow: inset 0 2px 0 0 var(--green); background: var(--green-soft); }
 .sub button {
   border: 0;
   background: transparent;
