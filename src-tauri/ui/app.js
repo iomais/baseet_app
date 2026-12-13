@@ -384,17 +384,12 @@ function openItemDialog(item, index) {
   const serviceField = document.createElement('div');
   serviceField.className = 'field';
   serviceField.append(service.wrap);
-  box.insertBefore(name.wrap, err.nextSibling);
   box.insertBefore(serviceField, err.nextSibling);
+  box.insertBefore(name.wrap, err.nextSibling);
 
+  // زي الصورة: «حفظ» و«إلغاء» تحت يمين، و«حذف الصنف» تحت شمال
+  actions.classList.add('split-actions');
   actions.append(
-    button('حذف الصنف', 'danger', async () => {
-      const ok = await confirmDialog('حذف الصنف', 'حذف «' + item.name + '»؟', 'حذف');
-      if (!ok) return;
-      await remove('items', index);
-      closeDialog();
-    }),
-    button('إلغاء', '', closeDialog),
     button('حفظ', 'primary', async () => {
       try {
         state.lists = await invoke('save_item', {
@@ -408,6 +403,13 @@ function openItemDialog(item, index) {
       } catch (e) {
         err.textContent = typeof e === 'string' ? e : e.message;
       }
+    }),
+    button('إلغاء', '', closeDialog),
+    button('حذف الصنف', 'danger', async () => {
+      const ok = await confirmDialog('حذف الصنف', 'حذف «' + item.name + '»؟', 'حذف');
+      if (!ok) return;
+      await remove('items', index);
+      closeDialog();
     })
   );
   name.input.focus();
@@ -541,13 +543,8 @@ function openAccountDialog(item, index) {
   renderSubs();
   box.insertBefore(subsBox, err.nextSibling);
 
+  actions.classList.add('split-actions');
   actions.append(
-    button('حذف الحساب', 'danger', async () => {
-      if (!confirm('حذف «' + item.name + '»؟')) return;
-      await remove('accounts', index);
-      closeDialog();
-    }),
-    button('إلغاء', '', closeDialog),
     button('حفظ', 'primary', async () => {
       try {
         state.lists = await invoke('rename_entry', { kind: 'accounts', index, name: name.input.value });
@@ -557,6 +554,13 @@ function openAccountDialog(item, index) {
       } catch (e) {
         err.textContent = typeof e === 'string' ? e : e.message;
       }
+    }),
+    button('إلغاء', '', closeDialog),
+    button('حذف الحساب', 'danger', async () => {
+      const ok = await confirmDialog('حذف الحساب', 'حذف «' + item.name + '»؟', 'حذف');
+      if (!ok) return;
+      await remove('accounts', index);
+      closeDialog();
     })
   );
   name.input.focus();

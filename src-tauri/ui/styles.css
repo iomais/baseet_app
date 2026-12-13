@@ -917,6 +917,10 @@ html, body { font-size: 13.5px; background: var(--bg); }
 }
 .inv-table td.pickable { cursor: pointer; }
 
+/* نوافذ التعديل (بيانات الصنف / بيانات الحساب): «حفظ» و«إلغاء» تحت يمين، وزر الحذف تحت شمال */
+.dialog-actions.split-actions { justify-content: flex-start; }
+.dialog-actions.split-actions .danger { margin-inline-start: auto; }
+
 /* التنسيق الثابت لكل جداول سهل (الفواتير وحركة المخزن والخزينة وأي جدول جديد):
    العناوين والقيم في نص الخانة أفقي ورأسي، والتحديد بيغيّر اللون بس من غير ما يحرّك النص */
 .inv-table thead th,
