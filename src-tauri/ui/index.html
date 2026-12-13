@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8" />
-  <title>سهل</title>
+  <title>برنامج المحاسبة</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -22,7 +22,7 @@
     <div class="hdr-tools">
       <button class="btn-ghost sm" id="db-export">نسخة احتياطية</button>
       <button class="btn-ghost sm" id="db-import">استعادة نسخة</button>
-      <button class="btn-ghost sm" id="settings">إعدادات</button>
+      <button class="btn-ghost sm gear" id="settings" title="إعدادات">⚙</button>
     </div>
   </header>
 
@@ -30,6 +30,7 @@
     <section class="columns" id="columns"></section>
 
     <section class="invoice" id="view-invoice" hidden>
+      <div class="mode-banner">وضع الإدخال</div>
       <div class="inv-head">
         <div class="inv-fields">
           <label class="fld w-sm"><span>رقم الفاتورة</span><input id="inv-no" readonly /></label>
@@ -37,7 +38,6 @@
           <label class="fld"><span>الحساب</span><select id="inv-account"></select></label>
           <label class="fld"><span>الحساب الفرعي</span><select id="inv-sub"></select></label>
           <label class="fld"><span>الخزينة</span><select id="inv-treasury"></select></label>
-          <label class="fld grow"><span>ملاحظات</span><input id="inv-notes" /></label>
         </div>
         <div class="inv-nav">
           <span id="inv-saved" class="pill" hidden>محفوظة</span>
@@ -54,25 +54,26 @@
         <table class="inv-table">
           <thead>
             <tr>
-              <th class="c-num">#</th>
-              <th class="c-item">الصنف</th>
+              <th class="c-num">رقم الصنف</th>
+              <th class="c-item">اسم الصنف</th>
               <th class="c-num">الكمية</th>
               <th class="c-num">السعر</th>
               <th class="c-num">الإجمالي</th>
-              <th class="c-num">المخزون</th>
+              <th class="c-num">المتاح</th>
             </tr>
           </thead>
           <tbody id="inv-lines"></tbody>
         </table>
-        <div class="inv-empty" id="inv-empty">مفيش أصناف في الفاتورة — اكتب كود الصنف تحت وأضفه</div>
+        <div class="inv-empty" id="inv-empty">لا توجد أصناف في الفاتورة — اكتب كود الصنف ثم أضفه</div>
       </div>
 
       <div class="inv-add">
         <label class="fld w-xs"><span>الكود</span><input id="add-code" inputmode="numeric" /></label>
         <label class="fld grow"><span>الصنف</span><select id="add-pick"></select></label>
+        <span class="brk"></span>
         <label class="fld w-xs"><span>الكمية</span><input id="add-qty" inputmode="decimal" /></label>
         <label class="fld w-sm"><span>السعر</span><input id="add-price" inputmode="decimal" /></label>
-        <button class="btn-primary tall" id="add-line">إضافة</button>
+        <button class="btn-primary tall" id="add-line">إضافة الصنف</button>
       </div>
 
       <div class="inv-foot">
@@ -82,6 +83,10 @@
         <button class="btn-ghost" id="inv-undo">تراجع</button>
         <button class="btn-danger" id="inv-delete">حذف الفاتورة</button>
         <button class="btn-primary" id="inv-save">حفظ الفاتورة</button>
+      </div>
+
+      <div class="inv-notes">
+        <label class="fld"><span>ملاحظات</span><input id="inv-notes" placeholder="ملاحظات الفاتورة" /></label>
       </div>
     </section>
 
@@ -106,19 +111,19 @@
         <table class="inv-table stmt">
           <thead>
             <tr>
-              <th class="c-num">#</th>
-              <th class="c-date">التاريخ</th>
+              <th class="c-num">مسلسل</th>
               <th class="c-item">الحركة</th>
+              <th class="c-date">التاريخ</th>
+              <th class="c-num">وارد</th>
+              <th class="c-num">منصرف</th>
+              <th class="c-num">الرصيد</th>
               <th class="c-acc">الحساب</th>
               <th class="c-notes">ملاحظات</th>
-              <th class="c-num">وارد</th>
-              <th class="c-num">صادر</th>
-              <th class="c-num">الرصيد</th>
             </tr>
           </thead>
           <tbody id="st-rows"></tbody>
         </table>
-        <div class="inv-empty" id="st-empty" hidden>مفيش حركات في الفترة دي</div>
+        <div class="inv-empty" id="st-empty" hidden>لا توجد حركات في هذه الفترة</div>
       </div>
     </section>
 
@@ -140,17 +145,17 @@
         <table class="inv-table stmt">
           <thead>
             <tr>
-              <th class="c-num">#</th>
-              <th class="c-item">الصنف</th>
+              <th class="c-num">رقم الصنف</th>
+              <th class="c-item">اسم الصنف</th>
               <th class="c-num">رصيد سابق</th>
-              <th class="c-num">مشتريات</th>
-              <th class="c-num">مبيعات</th>
+              <th class="c-num">بيع</th>
+              <th class="c-num">شراء</th>
               <th class="c-num">الرصيد</th>
             </tr>
           </thead>
           <tbody id="sk-rows"></tbody>
         </table>
-        <div class="inv-empty" id="sk-empty" hidden>مفيش أصناف</div>
+        <div class="inv-empty" id="sk-empty" hidden>لا توجد أصناف</div>
       </div>
     </section>
 

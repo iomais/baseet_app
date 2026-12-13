@@ -4,10 +4,10 @@
 const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args || {});
 
 const KINDS = [
-  { kind: 'persons', title: 'الأشخاص', list: 'persons', placeholder: 'اسم الشخص' },
-  { kind: 'treasuries', title: 'الخزائن', list: 'treasuries', placeholder: 'اسم الخزينة' },
-  { kind: 'accounts', title: 'الحسابات', list: 'accounts', placeholder: 'اسم الحساب' },
-  { kind: 'items', title: 'الأصناف', list: 'items', placeholder: 'اسم الصنف' },
+  { kind: 'persons', title: 'الأشخاص', list: 'persons', placeholder: 'اكتب الاسم' },
+  { kind: 'treasuries', title: 'الخزائن', list: 'treasuries', placeholder: 'اكتب الاسم' },
+  { kind: 'accounts', title: 'الحسابات', list: 'accounts', placeholder: 'اكتب الاسم' },
+  { kind: 'items', title: 'الأصناف', list: 'items', placeholder: 'اكتب الاسم' },
 ];
 
 const state = { lists: null, dragging: null };

@@ -481,3 +481,305 @@ textarea,
   -moz-user-select: text;
   user-select: text;
 }
+
+/* ==================================================================== */
+/* ============ مظهر نسخة Rust القديمة (مطابقة الصور المرجعية) ======== */
+/* ==================================================================== */
+
+:root {
+  --bg: #f7f5ee;
+  --surface: #ffffff;
+  --surface-alt: #fbfaf5;
+  --border: #ded9cb;
+  --line: #e8e4d8;
+  --ink: #23231f;
+  --muted: #8a8578;
+  --green: #14664a;
+  --green-dark: #0f5239;
+  --green-soft: #e9f0ea;
+  --danger: #b3261e;
+  --radius: 6px;
+}
+
+html, body { font-size: 13.5px; background: var(--bg); }
+
+/* ---------- الشريط العلوي ---------- */
+.topbar {
+  background: #fbfaf5;
+  border-bottom: 1px solid var(--border);
+  padding: 0 8px;
+  gap: 8px;
+  min-height: 44px;
+  align-items: stretch;
+}
+.brand { display: none; }
+
+.tabs { margin-inline-start: auto; gap: 2px; align-items: stretch; }
+.tab {
+  border-radius: 0;
+  padding: 12px 12px 9px;
+  font-size: 13.5px;
+  color: #3d3d38;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+}
+.tab:hover:not(:disabled):not(.active) { background: transparent; color: var(--green); }
+.tab.active,
+.tab.active:hover { background: transparent; color: var(--green-dark); font-weight: 700; border-bottom-color: var(--green); }
+.tab:focus-visible { outline: 2px solid var(--green); outline-offset: -4px; }
+
+.hdr-tools { gap: 2px; align-items: center; }
+.hdr-tools .btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: #4a4a45;
+  padding: 5px 8px;
+  font-size: 12.5px;
+  border-radius: 4px;
+  height: 28px;
+}
+.hdr-tools .btn-ghost:hover { background: #efeee5; }
+.hdr-tools .gear { font-size: 17px; line-height: 1; padding: 2px 9px; color: #3a3a36; }
+
+/* ---------- البطاقات (تبويب الأصناف) ---------- */
+.page { padding: 10px; }
+.columns { gap: 12px; }
+
+.col { border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+
+.col-head {
+  justify-content: center;
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+  padding: 9px 12px;
+}
+.col-title { font-size: 14.5px; font-weight: 700; color: #23231f; }
+.col-count { display: none; }
+
+.addrow {
+  order: 1;
+  border-top: 0;
+  border-bottom: 1px solid var(--line);
+  padding: 8px;
+  gap: 6px;
+  background: #fff;
+}
+.addrow input {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  height: 30px;
+  font-size: 13px;
+  padding: 3px 8px;
+  text-align: right;
+}
+.addrow input:focus { outline: none; border-color: var(--green); box-shadow: none; }
+.addrow button {
+  background: var(--green);
+  border-color: var(--green);
+  border-radius: 4px;
+  height: 30px;
+  padding: 0 16px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.addrow button:hover { background: var(--green-dark); }
+
+.col-body { order: 2; padding: 6px; gap: 4px; background: #fff; }
+
+.row {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 5px 8px;
+  min-height: 29px;
+  gap: 5px;
+  font-size: 13.5px;
+}
+.row:nth-child(even) { background: #fff; }
+.row:hover { border-color: #bccfc3; }
+.row .num { color: var(--muted); font-size: 12.5px; min-width: 12px; text-align: right; }
+.row .num::after { content: " -"; }
+.row .name { flex: 0 0 auto; }
+.row::after { content: "☰"; margin-inline-start: auto; color: #b6b1a1; font-size: 11px; line-height: 1; }
+.row .badge { font-size: 11px; background: var(--green-soft); color: var(--green-dark); border-radius: 3px; }
+
+/* ---------- شريط الحالة ---------- */
+.statusbar {
+  background: #fbfaf5;
+  border-top: 1px solid var(--border);
+  min-height: 34px;
+  font-size: 12.5px;
+  padding: 6px 12px;
+  justify-content: center;
+  gap: 14px;
+}
+.hint { margin-inline-start: 0; flex: 1; text-align: center; color: var(--muted); }
+.status { flex: 0 0 auto; font-weight: 600; }
+
+/* ---------- أزرار عامة ---------- */
+.btn-primary, .btn-ghost, .btn-danger {
+  font-size: 13px;
+  padding: 5px 12px;
+  border-radius: 4px;
+  height: 30px;
+}
+.btn-primary { background: var(--green); border-color: var(--green); font-weight: 600; }
+.btn-ghost { background: #fff; border-color: var(--border); color: #33332f; }
+.btn-ghost:hover:not(:disabled) { background: #f4f2e9; }
+.btn-danger { background: #fff; border-color: #d9a9a3; color: var(--danger); }
+.btn-danger:hover { background: var(--danger-soft); }
+.tall { padding: 5px 18px; }
+
+/* ---------- شاشة الفاتورة ---------- */
+.mode-banner {
+  background: var(--green-soft);
+  border: 1px solid #b9cfc0;
+  color: var(--green-dark);
+  font-weight: 700;
+  font-size: 14px;
+  text-align: center;
+  padding: 7px 12px;
+  border-radius: 4px;
+}
+
+.invoice { gap: 10px; }
+
+.inv-head {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px 12px;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 14px;
+}
+.inv-fields { flex: 1 1 520px; gap: 10px 14px; align-items: flex-end; }
+.inv-nav { flex: 0 0 auto; gap: 6px; padding-bottom: 1px; }
+.pos { font-size: 13px; color: #3d3d38; }
+.pill { background: var(--green-soft); color: var(--green-dark); border-radius: 3px; font-size: 11.5px; padding: 2px 8px; }
+
+.fld span { font-size: 11.5px; color: var(--muted); }
+.fld input, .fld select {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  height: 30px;
+  font-size: 13px;
+  padding: 3px 8px;
+}
+.fld input:focus, .fld select:focus { outline: none; border-color: var(--green); box-shadow: none; }
+.fld input[readonly] { background: #fff; color: var(--ink); }
+
+/* رقم الفاتورة: رقم كبير بلون أخضر زي النسخة القديمة */
+.inv-fields > .fld:first-child { min-width: 70px; }
+.inv-fields > .fld:first-child input {
+  border: 0;
+  background: transparent;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--green-dark);
+  height: 26px;
+  padding: 0;
+  text-align: right;
+}
+
+.inv-body { background: #fff; border: 1px solid var(--border); border-radius: 6px; }
+.inv-table thead th {
+  background: var(--green-soft);
+  color: #33513f;
+  font-weight: 700;
+  font-size: 12.5px;
+  padding: 8px 10px;
+  border-bottom: 1px solid #cfdcd3;
+}
+.inv-table tbody tr { border-bottom: 1px solid var(--line); }
+.inv-table tbody tr:nth-child(even) { background: #fcfcf8; }
+.inv-table tbody tr:hover { background: var(--green-soft); }
+.inv-table td { padding: 7px 10px; font-size: 13px; }
+.inv-table td.c-item { font-weight: 600; }
+
+.inv-add {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 2px 4px;
+  gap: 10px;
+}
+.inv-add .btn-primary { align-self: flex-end; }
+
+.inv-foot {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 12px;
+  gap: 8px;
+}
+.inv-foot > * { order: 1; }
+.inv-foot .spacer { order: 2; }
+.inv-foot .total-label { order: 3; font-size: 13px; font-weight: 700; color: var(--green-dark); }
+.inv-foot .total-value { order: 3; font-size: 18px; font-weight: 800; color: var(--green-dark); }
+
+.inv-notes { background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; }
+.inv-notes .fld { width: 100%; min-width: 0; }
+.inv-notes input { width: 100%; height: 32px; }
+
+/* ---------- المركز المالي ---------- */
+.recon-head {
+  background: var(--green-soft);
+  color: #33513f;
+  font-weight: 700;
+  border: 1px solid #cfdcd3;
+  border-radius: 4px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+}
+.recon-total { border-radius: 4px; background: #f4f2e9; }
+.recon-line { border-radius: 4px; }
+.rc-sub { border-radius: 4px; border: 1px solid var(--line); background: #fff; }
+.rc-item input { border-radius: 4px; height: 30px; background: #fff; }
+
+/* ---------- ضبط دقيق بعد المراجعة البصرية ---------- */
+.columns { flex-direction: row-reverse; }
+
+.inv-fields { flex: 1 1 0; min-width: 0; }
+.inv-fields .fld { min-width: 118px; }
+.inv-fields .fld.w-sm { min-width: 118px; width: 130px; }
+
+.inv-table th.c-num, .inv-table td.c-num { width: auto; }
+.inv-table th.c-num { text-align: right; }
+.inv-table td.c-num { text-align: right; }
+
+.inv-add { flex-wrap: wrap; }
+.inv-add .fld.grow { flex: 1 1 430px; min-width: 430px; }
+
+.inv-notes input { height: 58px; }
+.inv-add .fld.grow { flex: 1 1 820px; min-width: 820px; }
+
+/* ---------- المركز المالي: ترتيب الأعمدة زي النسخة القديمة ---------- */
+.recon-col:nth-child(1) { order: 2; }
+.recon-col:nth-child(2) { order: 1; }
+.recon-col::before {
+  display: block;
+  background: var(--green-soft);
+  border: 1px solid #cfdcd3;
+  border-radius: 4px;
+  padding: 7px 10px;
+  text-align: center;
+  font-weight: 700;
+  color: #33513f;
+  font-size: 13px;
+}
+.recon-col:nth-child(1)::before { content: "إجمالي المستحقات"; }
+.recon-col:nth-child(2)::before { content: "المطابقة"; }
+.rc-sub input[type="checkbox"] { order: 3; margin: 0; }
+.rc-sub-name { order: 2; }
+.rc-sub-val { order: 1; font-size: 13.5px; }
+.inv-add .fld.grow { flex: 1 1 800px; min-width: 800px; }
+.inv-add .fld.w-xs { width: 70px; min-width: 70px; }
+.inv-add .fld.w-sm { width: 100px; min-width: 100px; }
+.inv-add .btn-primary { padding: 5px 14px; }
+/* فاصل يخلّي صف الإضافة سطرين زي النسخة القديمة */
+.brk { flex-basis: 100%; height: 0; }
+.inv-add .fld.grow { flex: 1 1 auto; min-width: 240px; }

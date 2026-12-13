@@ -106,7 +106,7 @@ function renderRecon(v) {
   el('rc-total').textContent = v.total_text;
   el('rc-prog').textContent = v.prog_text;
   el('rc-net').textContent = v.net_text;
-  el('rc-net-label').textContent = v.ok ? 'الصافي (لازم = 0) — مطابق' : 'الصافي (لازم = 0) — فيه فرق';
+  el('rc-net-label').textContent = v.ok ? 'الصافي (لازم = 0) — مطابق' : 'الصافي (لازم = 0) — يوجد فرق';
   el('rc-net-box').className = 'recon-total ' + (v.ok ? 'ok' : 'bad');
 
   if (document.activeElement !== el('rc-cash')) el('rc-cash').value = v.cash_text;

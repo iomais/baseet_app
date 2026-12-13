@@ -82,17 +82,18 @@ function renderStatement(dto) {
     const tr = document.createElement('tr');
     const isOpening = r.inv === -1 && r.tx === -1;
     if (isOpening) tr.className = 'opening';
-    const cells = [String(r.serial), r.date, r.movement, r.account, r.notes, r.income, r.outgo, r.balance];
+    const cells = [String(r.serial), r.movement, r.date, r.income, r.outgo, r.balance, r.account, r.notes];
     cells.forEach((value, i) => {
       const td = document.createElement('td');
       td.textContent = value || '';
-      if (i === 0 || i >= 5) {
+      if (i === 0 || (i >= 3 && i <= 5)) {
         td.className = 'c-num';
         if (String(value || '').indexOf('-') >= 0) td.className = 'c-num neg';
       }
-      else if (i === 1) td.className = 'c-date';
-      else if (i === 2) td.className = 'c-item';
-      else if (i === 4) td.className = 'c-notes';
+      else if (i === 1) td.className = 'c-item';
+      else if (i === 2) td.className = 'c-date';
+      else if (i === 6) td.className = 'c-acc';
+      else if (i === 7) td.className = 'c-notes';
       tr.appendChild(td);
     });
     if (r.tx !== -1) {

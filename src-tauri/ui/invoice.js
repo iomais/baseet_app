@@ -186,7 +186,7 @@ async function codeTyped() {
   if (!code) return;
   const item = (invState.lists.items || []).find((i) => i.index === code - 1);
   if (!item) {
-    setStatus('مفيش صنف بالكود ده', true);
+    setStatus('لا يوجد صنف بهذا الكود', true);
     return;
   }
   if (String(el('add-pick').value) !== String(item.id)) await pickItem(item.id);
@@ -200,7 +200,7 @@ function openLineDialog(l) {
   const price = field('السعر', l.price_text);
   const note = document.createElement('div');
   note.className = 'dialog-note';
-  note.textContent = l.service ? 'صنف خدمي (مش بيتحسب في المخزن)' : 'المخزون الحالي: ' + fmtQty(l.stock);
+  note.textContent = l.service ? 'صنف خدمي (لا يُحسب في المخزون)' : 'المخزون الحالي: ' + fmtQty(l.stock);
   const frag = document.createDocumentFragment();
   frag.append(qty.wrap, price.wrap, note);
   box.insertBefore(frag, err.nextSibling);

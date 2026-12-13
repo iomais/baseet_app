@@ -36,7 +36,7 @@ function renderStock(dto) {
   body.textContent = '';
   dto.rows.forEach((r, i) => {
     const tr = document.createElement('tr');
-    const cells = [String(i + 1), r.name, r.opening, r.purchases, r.sales, r.balance];
+    const cells = [String(i + 1), r.name, r.opening, r.sales, r.purchases, r.balance];
     cells.forEach((value, k) => {
       const td = document.createElement('td');
       td.textContent = value || '0';
