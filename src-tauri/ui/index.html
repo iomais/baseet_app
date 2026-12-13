@@ -19,11 +19,7 @@
       <button class="tab" data-tab="4">فاتورة البيع</button>
       <button class="tab" data-tab="5">المركز المالي</button>
     </nav>
-    <div class="hdr-tools">
-      <button class="btn-ghost sm" id="db-export">نسخة احتياطية</button>
-      <button class="btn-ghost sm" id="db-import">استعادة نسخة</button>
-      <button class="btn-ghost sm gear" id="settings" title="إعدادات">⚙</button>
-    </div>
+    <button class="btn-ghost sm gear" id="settings" title="إعدادات">⚙</button>
   </header>
 
   <main class="page">
@@ -50,6 +46,15 @@
         </div>
       </div>
 
+      <div class="inv-add">
+        <label class="fld w-xs"><span>الكود</span><input id="add-code" inputmode="numeric" /></label>
+        <label class="fld grow"><span>الصنف</span><select id="add-pick"></select></label>
+        <span class="brk"></span>
+        <label class="fld w-xs"><span>الكمية</span><input id="add-qty" inputmode="decimal" /></label>
+        <label class="fld w-sm"><span>السعر</span><input id="add-price" inputmode="decimal" /></label>
+        <button class="btn-primary tall" id="add-line">إضافة الصنف</button>
+      </div>
+
       <div class="inv-body">
         <table class="inv-table">
           <thead>
@@ -65,15 +70,6 @@
           <tbody id="inv-lines"></tbody>
         </table>
         <div class="inv-empty" id="inv-empty">لا توجد أصناف في الفاتورة — اكتب كود الصنف ثم أضفه</div>
-      </div>
-
-      <div class="inv-add">
-        <label class="fld w-xs"><span>الكود</span><input id="add-code" inputmode="numeric" /></label>
-        <label class="fld grow"><span>الصنف</span><select id="add-pick"></select></label>
-        <span class="brk"></span>
-        <label class="fld w-xs"><span>الكمية</span><input id="add-qty" inputmode="decimal" /></label>
-        <label class="fld w-sm"><span>السعر</span><input id="add-price" inputmode="decimal" /></label>
-        <button class="btn-primary tall" id="add-line">إضافة الصنف</button>
       </div>
 
       <div class="inv-foot">
@@ -99,7 +95,6 @@
           <button class="btn-primary tall" id="st-show">عرض</button>
         </div>
         <div class="inv-nav">
-          <span id="st-summary" class="pos"></span>
           <span class="spacer"></span>
           <button class="btn-ghost" id="st-export">تصدير Excel</button>
           <button class="btn-ghost" id="tx-transfer">تحويل</button>
@@ -107,6 +102,7 @@
         </div>
       </div>
 
+      <div class="view-summary"><span id="st-summary" class="pos"></span></div>
       <div class="inv-body">
         <table class="inv-table stmt">
           <thead>
@@ -135,12 +131,12 @@
           <button class="btn-primary tall" id="sk-show">عرض</button>
         </div>
         <div class="inv-nav">
-          <span id="sk-summary" class="pos"></span>
           <span class="spacer"></span>
           <button class="btn-ghost" id="sk-export">تصدير Excel</button>
         </div>
       </div>
 
+      <div class="view-summary"><span id="sk-summary" class="pos"></span></div>
       <div class="inv-body">
         <table class="inv-table stmt">
           <thead>
@@ -193,6 +189,10 @@
   </main>
 
   <footer class="statusbar">
+    <div class="hdr-tools bottom">
+      <button class="btn-ghost sm" id="db-export">نسخة احتياطية</button>
+      <button class="btn-ghost sm" id="db-import">استعادة نسخة</button>
+    </div>
     <span id="status" class="status"></span>
     <span class="hint" id="hint">اسحب العنصر لتغيير ترتيبه أو إلى السلة لحذفه • اضغط على صنف أو حساب أو شخص لتعديله</span>
   </footer>

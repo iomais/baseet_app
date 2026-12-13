@@ -802,3 +802,80 @@ html, body { font-size: 13.5px; background: var(--bg); }
 #view-treasury .inv-nav #st-export { order: 2; }
 #view-treasury .inv-nav #tx-add { order: 3; }
 #view-stock .inv-nav #sk-export { order: 1; }
+
+/* ================= ضبط المواضع على صور Rust (الجولة الثانية) ================= */
+
+/* عنوان البطاقة في تبويب الأصناف: على اليمين مش في النص */
+.col-head { justify-content: flex-start; }
+
+/* الشريط العلوي: التبويبات على اليمين والترس لوحده على الشمال */
+.tabs { margin-inline-start: 0; margin-inline-end: auto; }
+.topbar > .gear {
+  align-self: center;
+  background: transparent;
+  border-color: transparent;
+  color: #3a3a36;
+  font-size: 17px;
+  line-height: 1;
+  padding: 2px 9px;
+  height: 28px;
+  border-radius: 4px;
+}
+.topbar > .gear:hover { background: #efeee5; }
+
+/* أزرار النسخ الاحتياطي: في شريط الحالة على الشمال */
+.statusbar { position: relative; }
+.hdr-tools.bottom {
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.hdr-tools.bottom .btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: #7a7568;
+  font-size: 12px;
+  padding: 3px 6px;
+  height: 24px;
+}
+.hdr-tools.bottom .btn-ghost:hover { background: #efeee5; color: #33332f; }
+
+/* عدّاد الفواتير: على يمين أزرار التنقل زي المرجع */
+.inv-nav #inv-pos { order: -1; }
+
+/* ملخص الخزينة / المخزن: سطر فوق الجدول على اليمين */
+.view-summary { display: flex; justify-content: flex-start; padding: 0 4px; min-height: 0; }
+.view-summary .pos { font-size: 12.5px; color: #4a4a45; }
+
+/* أزرار الخزينة: تحويل جنب عرض، وتصدير في أقصى الشمال */
+#view-treasury .inv-nav #tx-transfer { order: 1; }
+#view-treasury .inv-nav #tx-add { order: 2; }
+#view-treasury .inv-nav #st-export { order: 3; }
+#view-stock .inv-nav #sk-export { order: 1; }
+
+/* المركز المالي: علامة الاختيار على اليمين والمبلغ على الشمال */
+.rc-sub input[type="checkbox"] { order: 1; }
+.rc-sub-name { order: 2; }
+.rc-sub-val { order: 3; }
+
+/* المركز المالي: العنوان على اليمين والقيمة/الحقل في خانة صغيرة على الشمال */
+.recon-sum .fld {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.recon-sum .fld span { order: 1; font-size: 13px; color: #4a4a45; }
+.recon-sum .fld input { order: 2; width: 140px; height: 26px; text-align: left; direction: ltr; }
+.recon-line b { min-width: 90px; text-align: left; }
+
+/* زر «إضافة للبنك» يبقى زي باقي أزرار الشريط، واللون الأخضر لزر «عرض» بس زي المرجع */
+#view-treasury .inv-nav #tx-add {
+  background: #fff;
+  border-color: var(--border);
+  color: #33332f;
+  font-weight: 400;
+}
+#view-treasury .inv-nav #tx-add:hover { background: #f4f2e9; }
