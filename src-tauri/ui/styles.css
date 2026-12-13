@@ -899,10 +899,22 @@ html, body { font-size: 13.5px; background: var(--bg); }
 #view-treasury .inv-fields #tx-add { height: 30px; }
 
 
-/* التحديد في «حركة المخزن» و«الخزينة» زي النسخة القديمة: السطر أزرق فاتح، والخانة اللي اتحددت أزرق أغمق جواه */
+/* التحديد زي النسخة القديمة: السطر أزرق فاتح، والخانة اللي اتحددت مربع أزرق أغمق أصغر من السطر بحوال ٣ بكسل من كل ناحية */
 .inv-table tbody tr.sel-row td { background: #dce6f0; }
 .inv-table tbody tr.sel-row:hover td { background: #dce6f0; }
-.inv-table tbody tr.sel-row td.picked { background: #b7cde4; }
+.inv-table tbody tr.sel-row td.picked {
+  background: #dce6f0;
+  position: relative;
+  z-index: 0;
+}
+.inv-table tbody tr.sel-row td.picked::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  background: #b7cde4;
+  border-radius: 4px;
+  z-index: -1;
+}
 .inv-table td.pickable { cursor: pointer; }
 
 /* اختيار الشخص المرتبط بالحساب الفرعي */
