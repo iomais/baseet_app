@@ -11,6 +11,7 @@ fn named(id: u32, name: &str) -> Named {
         last_price: None,
         subs: vec![],
         person: None,
+        opening: 0.0,
     }
 }
 

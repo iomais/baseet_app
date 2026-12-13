@@ -1,0 +1,384 @@
+// تاب الحسابات: أرصدة الحسابات الفرعية «له / عليه» وكشف حركة كل حساب.
+// الرصيد = رصيد افتتاحي + الفواتير الآجلة + التحويلات (سداد / تحصيل).
+// موجب = عليه (مدين لينا)، سالب = له (داين لينا). النقدي مش بيدخل في الرصيد لأنه مدفوع خلاص.
+
+use chrono::NaiveDate;
+use serde::Serialize;
+
+use crate::lists::account_text;
+use crate::model::*;
+use crate::text::{fmt_money, parse_date, parse_num};
+
+// نوع الشخص المعروض: مورد أو عميل (الاتنين مش مسموحين في الراديو، لكن الداتا القديمة ممكن يكون فيها الاتنين)
+pub fn person_role(db: &Db, p: &Person) -> String {
+    if p.supplier && !p.customer {
+        return "supplier".into();
+    }
+    if p.customer && !p.supplier {
+        return "customer".into();
+    }
+    if !p.supplier && !p.customer {
+        return "supplier".into(); // الافتراضي
+    }
+    // مسجل الاتنين: بنختار من غير ما نغيّر الداتا — عميل لو حساباته عليها فواتير بيع بس
+    let mut sale = false;
+    let mut purchase = false;
+    for a in &db.accounts {
+        for s in &a.subs {
+            if s.person != Some(p.id) {
+                continue;
+            }
+            for inv in db.invoices.iter().filter(|i| i.saved) {
+                if inv.account == Some(a.id) && inv.sub == Some(s.id) {
+                    if inv.kind == 1 {
+                        sale = true;
+                    } else {
+                        purchase = true;
+                    }
+                }
+            }
+        }
+    }
+    if sale && !purchase {
+        "customer".into()
+    } else {
+        "supplier".into()
+    }
+}
+
+pub fn sub_opening(db: &Db, acc: u32, sub: u32) -> f64 {
+    db.accounts
+        .iter()
+        .find(|a| a.id == acc)
+        .and_then(|a| a.subs.iter().find(|s| s.id == sub))
+        .map(|s| s.opening)
+        .unwrap_or(0.0)
+}
+
+// إجمالي المدين (عليه) والدائن (له) للحساب من الفواتير الآجلة والتحويلات
+pub fn sub_totals(db: &Db, acc: u32, sub: u32) -> (f64, f64) {
+    let mut debit = 0.0; // عليه
+    let mut credit = 0.0; // له
+    for inv in db.invoices.iter().filter(|i| i.saved && i.credit) {
+        if inv.account != Some(acc) || inv.sub != Some(sub) {
+            continue;
+        }
+        let total: f64 = inv.lines.iter().map(|l| l.qty * l.price).sum();
+        if inv.kind == 1 {
+            debit += total;
+        } else {
+            credit += total;
+        }
+    }
+    let ep = Ep::Per(acc, sub);
+    for t in &db.person_tx {
+        if t.to_ep() == ep {
+            debit += t.amount; // دفعنا له
+        }
+        if t.from_ep() == ep {
+            credit += t.amount; // دفع لنا
+        }
+    }
+    (debit, credit)
+}
+
+pub fn sub_net(db: &Db, acc: u32, sub: u32) -> f64 {
+    let (debit, credit) = sub_totals(db, acc, sub);
+    debit - credit + sub_opening(db, acc, sub)
+}
+
+fn side_of(balance: f64) -> &'static str {
+    if balance > 0.005 {
+        "عليه"
+    } else if balance < -0.005 {
+        "له"
+    } else {
+        ""
+    }
+}
+
+fn money(x: f64) -> String {
+    if x.abs() < 0.005 {
+        String::new()
+    } else {
+        fmt_money(x)
+    }
+}
+
+#[derive(Serialize, Clone)]
+pub struct AccountRow {
+    pub index: usize,
+    pub acc: u32,
+    pub sub: u32,
+    pub text: String,
+    pub account: String,
+    pub sub_name: String,
+    pub opening_text: String,
+    pub debit_text: String,
+    pub credit_text: String,
+    pub balance: f64,
+    pub balance_text: String,
+    pub side: String,
+}
+
+#[derive(Serialize, Clone)]
+pub struct AccountView {
+    pub rows: Vec<AccountRow>,
+    pub debit_text: String,
+    pub credit_text: String,
+    pub net: f64,
+    pub net_text: String,
+    pub net_side: String,
+}
+
+pub fn view(db: &Db) -> AccountView {
+    let mut rows = Vec::new();
+    let (mut debit, mut credit, mut net) = (0.0, 0.0, 0.0);
+    let mut index = 0;
+    for a in &db.accounts {
+        for s in &a.subs {
+            let (d, c) = sub_totals(db, a.id, s.id);
+            let b = d - c + s.opening;
+            debit += d;
+            credit += c;
+            net += b;
+            rows.push(AccountRow {
+                index,
+                acc: a.id,
+                sub: s.id,
+                text: format!("{} / {}", a.name, s.name),
+                account: a.name.clone(),
+                sub_name: s.name.clone(),
+                opening_text: money(s.opening),
+                debit_text: money(d),
+                credit_text: money(c),
+                balance: b,
+                balance_text: fmt_money(b.abs()),
+                side: side_of(b).to_string(),
+            });
+            index += 1;
+        }
+    }
+    AccountView {
+        rows,
+        debit_text: money(debit),
+        credit_text: money(credit),
+        net,
+        net_text: fmt_money(net.abs()),
+        net_side: side_of(net).to_string(),
+    }
+}
+
+#[derive(Serialize, Clone)]
+pub struct AccountStmtRow {
+    pub serial: usize,
+    pub date: String,
+    pub movement: String,
+    pub debit: String,
+    pub credit: String,
+    pub balance: String,
+    pub neg: bool,
+    pub inv: i32,
+    pub tx: i32,
+}
+
+#[derive(Serialize, Clone)]
+pub struct AccountStmt {
+    pub title: String,
+    pub from: String,
+    pub to: String,
+    pub opening_text: String,
+    pub rows: Vec<AccountStmtRow>,
+    pub balance: f64,
+    pub balance_text: String,
+    pub side: String,
+    // مجاميع الحركة داخل الفترة المختارة بس (الفواتير النقدية المتوازنة داخلة فيهم)
+    pub debit_total: f64,
+    pub debit_total_text: String,
+    pub credit_total: f64,
+    pub credit_total_text: String,
+}
+
+struct Ev {
+    date: NaiveDate,
+    order: u8,
+    no: u32,
+    movement: String,
+    debit: f64,
+    credit: f64,
+    inv: i32,
+    tx: i32,
+}
+
+fn counterpart_text(db: &Db, ep: Ep) -> String {
+    match ep {
+        Ep::Tr(t) => format!(
+            "خزينة {}",
+            db.treasuries
+                .iter()
+                .find(|x| x.id == t)
+                .map(|x| x.name.clone())
+                .unwrap_or_default()
+        ),
+        Ep::Per(a, s) => account_text(&db.accounts, Some(a), Some(s)),
+    }
+}
+
+pub fn account_statement(db: &Db, acc: u32, sub: u32, from: &str, to: &str) -> Result<AccountStmt, String> {
+    let f = parse_date(from).ok_or("تاريخ البداية غير صحيح")?;
+    let t = parse_date(to).ok_or("تاريخ النهاية غير صحيح")?;
+    let ep = Ep::Per(acc, sub);
+    let mut evs: Vec<Ev> = Vec::new();
+
+    for (pos, inv) in db.invoices.iter().enumerate() {
+        if !inv.saved {
+            continue;
+        }
+        if inv.account != Some(acc) || inv.sub != Some(sub) {
+            continue;
+        }
+        let Some(d) = parse_date(&inv.date) else { continue };
+        let total: f64 = inv.lines.iter().map(|l| l.qty * l.price).sum();
+        let sale = inv.kind == 1;
+        let kind = if sale { "بيع" } else { "شراء" };
+        // الفاتورة الآجلة بتزيد الرصيد (بيع = عليه، شراء = له).
+        // الفاتورة النقدية مدفوعة خلاص فمش بتغيّر الرصيد، بس بتظهر في الكشف
+        // كسطر متوازن: دائن (الاستحقاق) ومدين (الدفع النقدي) بنفس المبلغ.
+        let (debit, credit, movement) = if inv.credit {
+            if sale {
+                (total, 0.0, format!("فاتورة {} رقم {} (آجل)", kind, inv.no))
+            } else {
+                (0.0, total, format!("فاتورة {} رقم {} (آجل)", kind, inv.no))
+            }
+        } else {
+            (
+                total,
+                total,
+                format!("فاتورة {} رقم {} (نقدي — استحقاق ودفع)", kind, inv.no),
+            )
+        };
+        evs.push(Ev {
+            date: d,
+            order: if sale { 1 } else { 2 },
+            no: inv.no,
+            movement,
+            debit,
+            credit,
+            inv: pos as i32,
+            tx: -1,
+        });
+    }
+
+    for tx in &db.person_tx {
+        let Some(d) = parse_date(&tx.date) else { continue };
+        let (fe, te) = (tx.from_ep(), tx.to_ep());
+        if te == ep {
+            evs.push(Ev {
+                date: d,
+                order: 3,
+                no: tx.no,
+                movement: format!("سداد للحساب — من {}", counterpart_text(db, fe)),
+                debit: tx.amount,
+                credit: 0.0,
+                inv: -1,
+                tx: tx.no as i32,
+            });
+        }
+        if fe == ep {
+            evs.push(Ev {
+                date: d,
+                order: 3,
+                no: tx.no,
+                movement: format!("تحصيل من الحساب — إلى {}", counterpart_text(db, te)),
+                debit: 0.0,
+                credit: tx.amount,
+                inv: -1,
+                tx: tx.no as i32,
+            });
+        }
+    }
+
+    evs.sort_by(|a, b| {
+        a.date
+            .cmp(&b.date)
+            .then(a.order.cmp(&b.order))
+            .then(a.no.cmp(&b.no))
+    });
+
+    let opening = sub_opening(db, acc, sub);
+    let before: f64 = evs
+        .iter()
+        .filter(|e| e.date < f)
+        .map(|e| e.debit - e.credit)
+        .sum();
+    let mut balance = opening + before;
+
+    let mut rows = vec![AccountStmtRow {
+        serial: 0,
+        date: f.to_string(),
+        movement: "رصيد افتتاحي".to_string(),
+        debit: if balance > 0.005 { fmt_money(balance) } else { String::new() },
+        credit: if balance < -0.005 { fmt_money(-balance) } else { String::new() },
+        balance: fmt_money(balance.abs()),
+        neg: balance < -0.005,
+        inv: -1,
+        tx: -1,
+    }];
+
+    let mut serial = 1;
+    let (mut sum_debit, mut sum_credit) = (0.0, 0.0);
+    for e in evs.iter().filter(|e| e.date >= f && e.date <= t) {
+        balance += e.debit - e.credit;
+        sum_debit += e.debit;
+        sum_credit += e.credit;
+        rows.push(AccountStmtRow {
+            serial,
+            date: e.date.to_string(),
+            movement: e.movement.clone(),
+            debit: money(e.debit),
+            credit: money(e.credit),
+            balance: fmt_money(balance.abs()),
+            neg: balance < -0.005,
+            inv: e.inv,
+            tx: e.tx,
+        });
+        serial += 1;
+    }
+
+    Ok(AccountStmt {
+        title: account_text(&db.accounts, Some(acc), Some(sub)),
+        from: f.to_string(),
+        to: t.to_string(),
+        opening_text: fmt_money(opening),
+        rows,
+        balance,
+        balance_text: fmt_money(balance.abs()),
+        side: side_of(balance).to_string(),
+        debit_total: sum_debit,
+        debit_total_text: fmt_money(sum_debit.abs()),
+        credit_total: sum_credit,
+        credit_total_text: fmt_money(sum_credit.abs()),
+    })
+}
+
+// ضبط الرصيد الافتتاحي لحساب فرعي (فاضي = صفر)
+pub fn set_opening(db: &mut Db, acc: u32, sub: u32, text: &str) -> Result<(), String> {
+    let t = text.trim();
+    let value = if t.is_empty() {
+        0.0
+    } else {
+        parse_num(t).ok_or("الرصيد الافتتاحي غير صحيح")?
+    };
+    let a = db
+        .accounts
+        .iter_mut()
+        .find(|x| x.id == acc)
+        .ok_or("الحساب غير موجود")?;
+    let s = a
+        .subs
+        .iter_mut()
+        .find(|x| x.id == sub)
+        .ok_or("الحساب الفرعي غير موجود")?;
+    s.opening = value;
+    Ok(())
+}

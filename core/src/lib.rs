@@ -1,4 +1,5 @@
 // سهّل — طبقة المنطق والبيانات (مشتركة بين واجهة Slint القديمة وواجهة Tauri الجديدة)
+pub mod accounts;
 pub mod db;
 pub mod invoice;
 pub mod lists;
@@ -14,6 +15,7 @@ pub mod treasury;
 pub mod update;
 
 pub mod prelude {
+    pub use crate::accounts::*;
     pub use crate::db::*;
     pub use crate::invoice::*;
     pub use crate::lists::*;

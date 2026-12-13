@@ -14,6 +14,8 @@ pub struct Named {
     pub subs: Vec<Named>, // للحسابات فقط: الحسابات الفرعية (معرّفها فريد داخل الحساب الأساسي)
     #[serde(default)]
     pub person: Option<u32>, // للحسابات الفرعية فقط: الشخص المرتبط من قائمة الأشخاص
+    #[serde(default)]
+    pub opening: f64, // للحسابات الفرعية فقط: الرصيد الافتتاحي (موجب = عليه، سالب = له)
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -34,6 +36,8 @@ pub struct Invoice {
     pub sub: Option<u32>,      // المعرّف الثابت للحساب الفرعي (داخل الحساب الأساسي)
     pub treasury: Option<u32>, // المعرّف الثابت للخزينة
     pub notes: String,
+    #[serde(default)]
+    pub credit: bool, // آجل: مش بيحرّك الخزينة، وبيبقى دين على الحساب (نقدي = false)
     pub lines: Vec<Line>,
     pub saved: bool,
 }

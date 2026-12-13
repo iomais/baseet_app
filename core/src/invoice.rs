@@ -163,6 +163,7 @@ pub fn push_draft(db: &mut Db, kind: u8, date: &str) {
         sub: None,
         treasury: default_treasury(db),
         notes: String::new(),
+        credit: false,
         lines: vec![],
         saved: false,
     });
@@ -219,7 +220,8 @@ pub fn save_checks(db: &Db, cur: usize) -> Result<(), String> {
     if inv.account.is_none() {
         return Err("اختر الحساب".into());
     }
-    if inv.treasury.is_none() {
+    // الفاتورة الآجلة مالهاش حركة خزينة، فمش بنطلب خزينة
+    if !inv.credit && inv.treasury.is_none() {
         return Err("اختر الخزينة".into());
     }
     Ok(())
@@ -252,6 +254,7 @@ pub struct InvoiceView {
     pub sub: Option<u32>,
     pub treasury: Option<u32>,
     pub notes: String,
+    pub credit: bool,
     pub saved: bool,
     pub lines: Vec<LineView>,
     pub total: f64,
@@ -306,6 +309,7 @@ impl InvSession {
                 sub: None,
                 treasury: None,
                 notes: String::new(),
+                credit: false,
                 saved: false,
                 lines: vec![],
                 total: 0.0,
@@ -350,6 +354,7 @@ impl InvSession {
             sub: inv.sub,
             treasury: inv.treasury,
             notes: inv.notes.clone(),
+            credit: inv.credit,
             saved: inv.saved,
             lines,
             total,
@@ -370,7 +375,13 @@ impl InvSession {
         sub: Option<Option<u32>>,
         treasury: Option<Option<u32>>,
         notes: Option<String>,
+        credit: Option<bool>,
     ) -> Result<(), String> {
+        if let Some(c) = credit {
+            if let Some(inv) = db.invoices.get_mut(self.cur) {
+                inv.credit = c;
+            }
+        }
         if let Some(d) = date {
             let nd = parse_date(&d).ok_or("التاريخ لازم يكون بالشكل 2026-11-11")?;
             if let Some(inv) = db.invoices.get_mut(self.cur) {

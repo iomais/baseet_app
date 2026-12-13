@@ -73,6 +73,10 @@ pub fn statement_data(db: &Db, tid: u32, from: NaiveDate, to: NaiveDate) -> Vec<
     let mut evs: Vec<Ev> = Vec::new();
 
     for (pos, inv) in db.invoices.iter().enumerate() {
+        // الفاتورة الآجلة مالهاش حركة نقدية، فمش بتظهر في كشف الخزينة
+        if inv.credit {
+            continue;
+        }
         if !(inv.saved && (all || inv.treasury == Some(tid))) {
             continue;
         }

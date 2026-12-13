@@ -35,6 +35,8 @@ pub struct SubDto {
     pub name: String,
     pub person: Option<u32>,
     pub person_name: String,
+    pub opening: f64,
+    pub opening_text: String,
 }
 
 #[derive(Serialize, Clone)]
@@ -68,6 +70,8 @@ pub struct PersonDto {
     pub supplier: bool,
     pub customer: bool,
     pub employee: bool,
+    /// النوع المعروض: "supplier" أو "customer" — لما الشخص مسجل الاتنين بنختار واحد بشكل ثابت
+    pub role: String,
 }
 
 #[derive(Serialize, Clone)]
@@ -202,6 +206,12 @@ impl Store {
                                 .and_then(|p| self.db.persons.iter().find(|x| x.id == p))
                                 .map(|x| x.name.clone())
                                 .unwrap_or_default(),
+                            opening: s.opening,
+                            opening_text: if s.opening.abs() < 0.005 {
+                                String::new()
+                            } else {
+                                crate::text::fmt_money(s.opening)
+                            },
                         })
                         .collect(),
                 })
@@ -229,6 +239,7 @@ impl Store {
                     supplier: p.supplier,
                     customer: p.customer,
                     employee: p.employee,
+                    role: crate::accounts::person_role(&self.db, p),
                 })
                 .collect(),
             db_path: db_path().display().to_string(),
@@ -322,6 +333,29 @@ impl Store {
         name: &str,
     ) -> Result<ListsDto, String> {
         lists::rename_sub(&mut self.db, account_index, sub_index, name)?;
+        self.persist()?;
+        Ok(self.lists())
+    }
+
+    // الرصيد الافتتاحي لحساب فرعي (فاضي = صفر)
+    pub fn set_sub_opening(
+        &mut self,
+        account_index: usize,
+        sub_index: i32,
+        text: String,
+    ) -> Result<ListsDto, String> {
+        let acc = self
+            .db
+            .accounts
+            .get(account_index)
+            .ok_or("الحساب غير موجود")?;
+        let acc_id = acc.id;
+        let sub = acc
+            .subs
+            .get(if sub_index < 0 { usize::MAX } else { sub_index as usize })
+            .ok_or("الحساب الفرعي غير موجود")?;
+        let sub_id = sub.id;
+        crate::accounts::set_opening(&mut self.db, acc_id, sub_id, &text)?;
         self.persist()?;
         Ok(self.lists())
     }
@@ -452,9 +486,10 @@ impl Store {
         sub: Option<Option<u32>>,
         treasury: Option<Option<u32>>,
         notes: Option<String>,
+        credit: Option<bool>,
     ) -> Result<InvoiceView, String> {
         self.sess
-            .set_header(&mut self.db, date, account, sub, treasury, notes)?;
+            .set_header(&mut self.db, date, account, sub, treasury, notes, credit)?;
         self.persist()?;
         Ok(self.sess.view(&self.db))
     }
@@ -699,6 +734,22 @@ impl Store {
 // ====================== المركز المالي (المطابقة) ======================
 
 impl Store {
+    // ---------- تاب الحسابات ----------
+
+    pub fn accounts_view(&self) -> crate::accounts::AccountView {
+        crate::accounts::view(&self.db)
+    }
+
+    pub fn account_statement(
+        &self,
+        acc: u32,
+        sub: u32,
+        from: &str,
+        to: &str,
+    ) -> Result<crate::accounts::AccountStmt, String> {
+        crate::accounts::account_statement(&self.db, acc, sub, from, to)
+    }
+
     pub fn recon_view(&self) -> crate::recon::ReconView {
         crate::recon::recon_view(&self.db)
     }

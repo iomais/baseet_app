@@ -13,7 +13,7 @@ pub fn add_named(list: &mut Vec<Named>, name: &str, next_id: &mut u32) -> Result
     let id = (*next_id).max(minimum);
     *next_id = id.checked_add(1).ok_or("وصل عدد المعرّفات للحد الأقصى")?;
     let service = SERVICE_NAMES.iter().any(|n| *n == name);
-    list.push(Named { id, name: name.to_string(), service, last_price: None, subs: vec![], person: None });
+    list.push(Named { id, name: name.to_string(), service, last_price: None, subs: vec![], person: None, opening: 0.0 });
     Ok(())
 }
 
