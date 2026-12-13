@@ -557,8 +557,8 @@ function openAccountDialog(item, index) {
     }),
     button('إلغاء', '', closeDialog),
     button('حذف الحساب', 'danger', async () => {
-      const ok = await confirmDialog('حذف الحساب', 'حذف «' + item.name + '»؟', 'حذف');
-      if (!ok) return;
+      // تأكيد حذف الحساب زي الأصل: نافذة النظام (النقطة ٩ كانت عن تأكيد حذف الفاتورة بس)
+      if (!confirm('حذف «' + item.name + '»؟')) return;
       await remove('accounts', index);
       closeDialog();
     })
