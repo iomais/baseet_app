@@ -192,10 +192,10 @@ fn dues_equal_matching_to_the_piaster() {
 
 #[test]
 fn each_trader_balance_matches_matching() {
-    // أرصدة التجار عند matching: جيرا −2,123 | عيسي +13,075 | زولا −9,020 | شعبان 0
-    // (بالاتفاقية دي: موجب = له)
+    // أرصدة التجار بنفس اتفاقية دفتر المورد (موجب = عليه): جيرا +2,123 | عيسي −13,075 | زولا +9,020 | شعبان 0
+    // وهي نفس أرقام matching بس بإشارة الدفتر
     let db = db();
-    let expect = [(21u32, -2123.0), (22, 13075.0), (23, -9020.0), (24, 0.0)];
+    let expect = [(21u32, 2123.0), (22, -13075.0), (23, 9020.0), (24, 0.0)];
     for (sub, want) in expect {
         let got = recon::sub_balance(&db, 2, sub);
         assert!((got - want).abs() < 0.005, "حساب {}: {} بدل {}", sub, got, want);

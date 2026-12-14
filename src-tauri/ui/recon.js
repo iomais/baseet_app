@@ -86,7 +86,8 @@ function renderRecon(v) {
     text.textContent = s.text;
     const val = document.createElement('span');
     val.className = 'rc-sub-val';
-    val.textContent = s.balance_text;
+    const side = s.balance > 0.005 ? ' عليه' : s.balance < -0.005 ? ' له' : '';
+    val.textContent = s.balance_text + side;
     if (s.balance < 0) val.className = 'rc-sub-val neg';
     row.append(box, text, val);
     subs.appendChild(row);

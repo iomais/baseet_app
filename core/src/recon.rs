@@ -14,9 +14,9 @@ pub fn recon_subs(db: &Db) -> Vec<(u32, u32)> {
         .collect()
 }
 
-// رصيد الحساب الفرعي باتفاقية matching: المدفوع − الإجمالي (+ التحويلات العادية).
-// موجب = له (إحنا اللي علينا)، سالب = عليه. التحويلات العادية (مش السندات) بتزود الرصيد،
-// والفواتير الآجلة والسندات والسطور المستوردة بتيجي من دفتر المورد.
+// رصيد الحساب الفرعي بنفس اتفاقية دفتر المورد: موجب = عليه (هو اللي علينا فلوس)،
+// سالب = له (إحنا اللي علينا). الفواتير الآجلة والسندات والسطور المستوردة بتيجي من دفتر المورد،
+// والتحويلات العادية (مش السندات) بتتضاف: فلوس دخلت للحساب = بقى عليه.
 pub fn sub_balance(db: &Db, acc: u32, sub: u32) -> f64 {
     let ep = Ep::Per(acc, sub);
     let plain: f64 = db
@@ -34,7 +34,7 @@ pub fn sub_balance(db: &Db, acc: u32, sub: u32) -> f64 {
             d
         })
         .sum();
-    plain - crate::ledger::balance_all(db, acc, sub)
+    plain + crate::ledger::balance_all(db, acc, sub)
 }
 
 #[derive(Clone, Copy)]
@@ -54,7 +54,8 @@ pub fn totals(db: &Db) -> Totals {
         .filter(|k| !r.off.contains(k))
         .map(|(a, s)| sub_balance(db, a, s))
         .sum();
-    let dues = subs + r.extras.iter().map(|x| x.amount).sum::<f64>();
+    // المستحقات باتفاقية matching: مجموع (المدفوع − الإجمالي) = سالب أرصدة الحسابات + البنود
+    let dues = -subs + r.extras.iter().map(|x| x.amount).sum::<f64>();
     let bank: f64 = r.banks.iter().map(|x| x.amount).sum();
     let total = bank + r.cash + dues;
     let prog = r.prog_bank + r.prog_cash;
