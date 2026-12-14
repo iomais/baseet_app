@@ -1134,3 +1134,28 @@ html, body { font-size: 13.5px; background: var(--bg); }
 }
 .side-tag.side-credit { background: var(--danger-soft); color: var(--danger); }
 .side-tag.side-debit { background: var(--green-soft); color: var(--green-dark); }
+
+/* ---------- دفتر المورد ---------- */
+.inv-table.ledger { font-size: 12.5px; }
+.inv-table.ledger th, .inv-table.ledger td { padding: 6px 5px; white-space: nowrap; }
+.inv-table.ledger .c-date { width: 82px; }
+.inv-table.ledger .c-item { min-width: 150px; }
+.inv-table.ledger .c-src { width: 76px; }
+.inv-table.ledger .c-num { width: 60px; }
+.inv-table.ledger .c-notes { min-width: 130px; white-space: normal; }
+.inv-table.ledger .c-bal { width: 94px; font-weight: 700; }
+.inv-table.ledger tr.opening td { background: #f2f6f0; color: #44523f; font-weight: 700; }
+.inv-table.ledger td.c-bal.neg { color: #b03a2e; }
+.inv-table.ledger tr.clickable { cursor: pointer; }
+.inv-table.ledger tr.clickable:hover td { background: #eaf3fb; }
+.inv-table.ledger tfoot td { background: #f2f6f0; font-weight: 700; }
+.inv-table.ledger thead th { position: sticky; top: 0; z-index: 2; }
+.inv-table.ledger tfoot td { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 -1px 0 var(--border); }
+
+/* ---------- الذبح ---------- */
+.inv-table.ledger .c-month { width: 150px; }
+.inv-table.ledger .c-run { width: 190px; text-align: center; color: #6b6a60; }
+.inv-table.ledger .c-del { width: 40px; }
+.inv-table.ledger tr.sl-current td { background: #fdf6e8; color: #75550c; }
+.inv-table.ledger .sl-del { padding: 0 6px; min-width: 0; height: 20px; line-height: 1; font-size: 15px; }
+.inv-table.ledger td.c-notes { text-align: right; color: #6b6a60; font-size: 12px; }

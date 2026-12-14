@@ -31,6 +31,13 @@ pub fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
          CREATE TABLE IF NOT EXISTS persons (
              pos INTEGER NOT NULL, id INTEGER PRIMARY KEY, name TEXT NOT NULL,
              employee INTEGER NOT NULL DEFAULT 0, supplier INTEGER NOT NULL DEFAULT 0, customer INTEGER NOT NULL DEFAULT 0);
+         CREATE TABLE IF NOT EXISTS slaughter_daily (
+             date TEXT PRIMARY KEY, cows REAL NOT NULL DEFAULT 0,
+             goats REAL NOT NULL DEFAULT 0, sheep REAL NOT NULL DEFAULT 0);
+         CREATE TABLE IF NOT EXISTS slaughter_annual (
+             year INTEGER NOT NULL, month INTEGER NOT NULL,
+             cows REAL NOT NULL DEFAULT 0, goats REAL NOT NULL DEFAULT 0, sheep REAL NOT NULL DEFAULT 0,
+             PRIMARY KEY (year, month));
          CREATE TABLE IF NOT EXISTS person_tx (
              no INTEGER PRIMARY KEY, date TEXT NOT NULL, from_acc INTEGER NOT NULL, from_sub INTEGER NOT NULL,
              to_acc INTEGER NOT NULL, to_sub INTEGER NOT NULL, amount REAL NOT NULL, notes TEXT NOT NULL DEFAULT '',
@@ -68,7 +75,7 @@ pub fn save_db(conn: &Connection, db: &Db) -> rusqlite::Result<()> {
     let tx = conn.unchecked_transaction()?;
     for t in [
         "meta", "items", "accounts", "sub_accounts", "treasuries", "invoices", "invoice_lines", "treasury_tx",
-        "persons", "person_tx",
+        "persons", "person_tx", "slaughter_daily", "slaughter_annual",
     ] {
         tx.execute(&format!("DELETE FROM {}", t), [])?;
     }
@@ -78,6 +85,9 @@ pub fn save_db(conn: &Connection, db: &Db) -> rusqlite::Result<()> {
     }
     if let Ok(j) = serde_json::to_string(&db.recon) {
         tx.execute("INSERT INTO meta (key, value) VALUES ('recon', ?1)", params![j])?;
+    }
+    if let Ok(j) = serde_json::to_string(&db.slaughter_opening) {
+        tx.execute("INSERT INTO meta (key, value) VALUES ('slaughter_opening', ?1)", params![j])?;
     }
     tx.execute("INSERT INTO meta (key, value) VALUES ('next_item_id', ?1)", params![db.next_item_id.to_string()])?;
     tx.execute("INSERT INTO meta (key, value) VALUES ('next_account_id', ?1)", params![db.next_account_id.to_string()])?;
@@ -126,6 +136,14 @@ pub fn save_db(conn: &Connection, db: &Db) -> rusqlite::Result<()> {
             "INSERT INTO person_tx (no, date, from_acc, from_sub, to_acc, to_sub, amount, notes, from_tr, to_tr, vkind, vno)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
         )?;
+        let mut sd = tx.prepare("INSERT INTO slaughter_daily (date, cows, goats, sheep) VALUES (?1, ?2, ?3, ?4)")?;
+        for d in &db.slaughter_daily {
+            sd.execute(params![d.date, d.cows, d.goats, d.sheep])?;
+        }
+        let mut sy = tx.prepare("INSERT INTO slaughter_annual (year, month, cows, goats, sheep) VALUES (?1, ?2, ?3, ?4, ?5)")?;
+        for m in &db.slaughter_annual {
+            sy.execute(params![m.year, m.month, m.cows, m.goats, m.sheep])?;
+        }
         for t in &db.person_tx {
             spt.execute(params![t.no, t.date, t.from_acc, t.from_sub, t.to_acc, t.to_sub, t.amount, t.notes, t.from_tr, t.to_tr, t.vkind, t.vno])?;
         }
@@ -149,6 +167,22 @@ pub fn load_db(conn: &Connection) -> rusqlite::Result<Db> {
     db.next_item_id = meta("next_item_id").and_then(|v| v.parse().ok()).unwrap_or(0);
     db.next_account_id = meta("next_account_id").and_then(|v| v.parse().ok()).unwrap_or(0);
     db.next_treasury_id = meta("next_treasury_id").and_then(|v| v.parse().ok()).unwrap_or(0);
+
+    db.slaughter_opening = meta("slaughter_opening")
+        .and_then(|v| serde_json::from_str(&v).ok())
+        .unwrap_or_default();
+    db.slaughter_daily = conn
+        .prepare("SELECT date, cows, goats, sheep FROM slaughter_daily ORDER BY date")?
+        .query_map([], |r| {
+            Ok(SlaughterDay { date: r.get(0)?, cows: r.get(1)?, goats: r.get(2)?, sheep: r.get(3)? })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    db.slaughter_annual = conn
+        .prepare("SELECT year, month, cows, goats, sheep FROM slaughter_annual ORDER BY year, month")?
+        .query_map([], |r| {
+            Ok(SlaughterMonth { year: r.get(0)?, month: r.get(1)?, cows: r.get(2)?, goats: r.get(3)?, sheep: r.get(4)? })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
 
     db.items = conn
         .prepare("SELECT id, name, service, last_price FROM items ORDER BY pos")?

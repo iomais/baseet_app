@@ -42,6 +42,44 @@ pub struct Invoice {
     pub saved: bool,
 }
 
+// عدد حيوانات (أبقار/ماعز/خراف) — للذبح والرصيد الافتتاحي
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub struct SlaughterCount {
+    #[serde(default)]
+    pub cows: f64,
+    #[serde(default)]
+    pub goats: f64,
+    #[serde(default)]
+    pub sheep: f64,
+}
+
+// سطر الذبح اليومي: تاريخ واحد وعدد الحيوانات المذبوحة فيه
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub struct SlaughterDay {
+    pub date: String,
+    #[serde(default)]
+    pub cows: f64,
+    #[serde(default)]
+    pub goats: f64,
+    #[serde(default)]
+    pub sheep: f64,
+}
+
+// إجمالي شهر مستورد من البرنامج القديم (بدون تفاصيل يومية)
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub struct SlaughterMonth {
+    #[serde(default)]
+    pub year: i32,
+    #[serde(default)]
+    pub month: u32,
+    #[serde(default)]
+    pub cows: f64,
+    #[serde(default)]
+    pub goats: f64,
+    #[serde(default)]
+    pub sheep: f64,
+}
+
 // إضافة للبنك (from = None) أو تحويل بين خزينتين
 #[derive(Clone, Serialize, Deserialize)]
 pub struct TreasuryTx {
@@ -157,6 +195,13 @@ pub struct Db {
     pub main_account: Option<u32>, // الحساب الرئيس: الافتراضي في الفواتير
     #[serde(default)]
     pub recon: Recon,
+    // الذبح: سطور يومية، إجماليات شهور مستوردة، ورصيد افتتاحي
+    #[serde(default)]
+    pub slaughter_daily: Vec<SlaughterDay>,
+    #[serde(default)]
+    pub slaughter_annual: Vec<SlaughterMonth>,
+    #[serde(default)]
+    pub slaughter_opening: SlaughterCount,
     // عدادات تصاعدية لا يعاد استخدامها بعد حذف آخر عنصر، حتى لا تتصادم مع سجلات التراجع.
     #[serde(default)]
     pub next_item_id: u32,

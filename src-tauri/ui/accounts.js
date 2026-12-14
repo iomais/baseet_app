@@ -359,12 +359,10 @@ el('acc-next').addEventListener('click', () => {
   acFillMonths();
   acLoad();
 });
-document.querySelectorAll('input[name="acc-view"]').forEach((r) =>
-  r.addEventListener('change', () => {
-    acState.mode = r.value;
-    acLoad();
-  })
-);
+el('acc-view').addEventListener('change', () => {
+  acState.mode = el('acc-view').value === 'stmt' ? 'stmt' : 'ledger';
+  acLoad();
+});
 el('acc-pay').addEventListener('click', () => acSettle('pay'));
 el('acc-collect').addEventListener('click', () => acSettle('collect'));
 ['acc-from', 'acc-to'].forEach((id) =>

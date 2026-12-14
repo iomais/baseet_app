@@ -12,6 +12,7 @@ use crate::treasury::{
     voucher_detail, voucher_options, EpOption, StmtRow, TxDto, VoucherDto, VoucherOptions,
 };
 use crate::ledger::{self, LedgerView};
+use crate::slaughter::{self, SlaughterAnnualView, SlaughterDailyView};
 use crate::lists::{self, kind_from_str};
 use crate::model::*;
 use crate::paths::db_path;
@@ -708,6 +709,52 @@ impl Store {
 
     pub fn trader_ledger(&self, acc: u32, sub: u32, month: &str) -> LedgerView {
         ledger::ledger(&self.db, acc, sub, month)
+    }
+
+    // ---------- الذبح اليومي والسنوي ----------
+
+    pub fn slaughter_daily(&self, month: &str) -> SlaughterDailyView {
+        slaughter::daily_view(&self.db, month)
+    }
+
+    pub fn slaughter_annual(&self, year: i32) -> SlaughterAnnualView {
+        slaughter::annual_view(&self.db, year)
+    }
+
+    // حفظ يوم: لو الأعداد كلها صفر بيتشال السطر
+    pub fn slaughter_save_day(&mut self, date: &str, cows: f64, goats: f64, sheep: f64) -> Result<SlaughterDailyView, String> {
+        let date = crate::text::norm_digits(date.trim());
+        let month = date.get(0..7).unwrap_or("").to_string();
+        if month.len() != 7 {
+            return Err("التاريخ مش مظبوط".into());
+        }
+        let empty = cows.abs() < 0.0005 && goats.abs() < 0.0005 && sheep.abs() < 0.0005;
+        if empty {
+            self.db.slaughter_daily.retain(|d| d.date != date);
+        } else if let Some(d) = self.db.slaughter_daily.iter_mut().find(|d| d.date == date) {
+            d.cows = cows;
+            d.goats = goats;
+            d.sheep = sheep;
+        } else {
+            self.db.slaughter_daily.push(SlaughterDay { date: date.clone(), cows, goats, sheep });
+            self.db.slaughter_daily.sort_by(|a, b| a.date.cmp(&b.date));
+        }
+        self.persist()?;
+        Ok(slaughter::daily_view(&self.db, &month))
+    }
+
+    pub fn slaughter_delete_day(&mut self, date: &str) -> Result<SlaughterDailyView, String> {
+        let date = crate::text::norm_digits(date.trim());
+        let month = date.get(0..7).unwrap_or("").to_string();
+        self.db.slaughter_daily.retain(|d| d.date != date);
+        self.persist()?;
+        Ok(slaughter::daily_view(&self.db, &month))
+    }
+
+    pub fn slaughter_set_opening(&mut self, cows: f64, goats: f64, sheep: f64) -> Result<SlaughterAnnualView, String> {
+        self.db.slaughter_opening = SlaughterCount { cows, goats, sheep };
+        self.persist()?;
+        Ok(slaughter::annual_view(&self.db, chrono::Datelike::year(&chrono::Local::now())))
     }
 
     // ---------- سندات القبض والصرف ----------

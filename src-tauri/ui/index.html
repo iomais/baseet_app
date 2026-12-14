@@ -19,6 +19,7 @@
       <button class="tab" data-tab="3">حركة المخزن</button>
       <button class="tab" data-tab="5">المركز المالي</button>
       <button class="tab" data-tab="6">الحسابات</button>
+      <button class="tab" data-tab="7">الذبح</button>
     </nav>
     <button class="btn-ghost sm gear" id="settings" title="إعدادات">⚙</button>
   </header>
@@ -211,13 +212,7 @@
         <button class="btn-ghost" id="acc-prev">‹ السابق</button>
         <button class="btn-ghost" id="acc-next">التالي ›</button>
         <span class="spacer"></span>
-        <div class="fld">
-          <span>العرض</span>
-          <div class="radios">
-            <label><input type="radio" name="acc-view" value="ledger" checked /><span>دفتر</span></label>
-            <label><input type="radio" name="acc-view" value="stmt" /><span>كشف حساب</span></label>
-          </div>
-        </div>
+        <label class="fld w-sm"><span>العرض</span><select id="acc-view"><option value="ledger">دفتر المورد</option><option value="stmt">كشف حساب</option></select></label>
         <input id="acc-from" type="date" hidden />
         <input id="acc-to" type="date" hidden />
       </div>
@@ -275,6 +270,59 @@
         <div class="acc-tot bal"><span class="acc-tot-lbl" id="acc-stmt-side">الرصيد</span><b class="total-value" id="acc-stmt-total">0</b></div>
       </div>
     </section>
+
+    <section class="invoice" id="view-slaughter" hidden>
+      <div class="inv-head acc-bar">
+        <label class="fld w-sm"><span>العرض</span><select id="sl-view"><option value="daily">الذبح اليومي</option><option value="annual">الذبح السنوي</option></select></label>
+        <label class="fld w-sm" id="sl-month-fld"><span>الشهر</span><select id="sl-month"></select></label>
+        <button class="btn-ghost" id="sl-prev">‹ السابق</button>
+        <button class="btn-ghost" id="sl-next">التالي ›</button>
+        <label class="fld w-sm" id="sl-year-fld" hidden><span>السنة</span><select id="sl-year"></select></label>
+        <span class="spacer"></span>
+        <div class="inv-title" id="sl-title">الذبح اليومي</div>
+      </div>
+
+      <div class="inv-head acc-bar" id="sl-form">
+        <label class="fld w-sm"><span>التاريخ</span><input id="sl-date" type="date" /></label>
+        <label class="fld w-sm"><span>أبقار</span><input id="sl-cows" type="number" min="0" step="1" /></label>
+        <label class="fld w-sm"><span>ماعز</span><input id="sl-goats" type="number" min="0" step="1" /></label>
+        <label class="fld w-sm"><span>خراف</span><input id="sl-sheep" type="number" min="0" step="1" /></label>
+        <button class="btn-primary" id="sl-save">حفظ</button>
+        <span class="spacer"></span>
+        <span class="inv-total" id="sl-summary"></span>
+      </div>
+
+      <div class="inv-body">
+        <table class="inv-table ledger" id="sl-table-daily">
+          <thead>
+            <tr>
+              <th class="c-date">التاريخ</th>
+              <th class="c-num">أبقار</th>
+              <th class="c-num">ماعز</th>
+              <th class="c-num">خراف</th>
+              <th class="c-del"></th>
+            </tr>
+          </thead>
+          <tbody id="sl-rows"></tbody>
+          <tfoot id="sl-foot"></tfoot>
+        </table>
+
+        <table class="inv-table ledger" id="sl-table-annual" hidden>
+          <thead>
+            <tr>
+              <th class="c-month">الشهر</th>
+              <th class="c-num">أبقار</th>
+              <th class="c-num">ماعز</th>
+              <th class="c-num">خراف</th>
+              <th class="c-run">التراكمي (خراف / ماعز / أبقار)</th>
+              <th class="c-notes">ملاحظة</th>
+            </tr>
+          </thead>
+          <tbody id="sl-arows"></tbody>
+          <tfoot id="sl-afoot"></tfoot>
+        </table>
+      </div>
+    </section>
   </main>
 
   <footer class="statusbar">
@@ -302,6 +350,7 @@
   <script src="stock.js"></script>
   <script src="recon.js"></script>
   <script src="accounts.js"></script>
+  <script src="slaughter.js"></script>
   <script src="settings.js"></script>
 </body>
 </html>
