@@ -46,3 +46,30 @@ fn import_then_reload_keeps_the_same_numbers() {
     assert!((t1.net - t2.net).abs() < 0.005, "الصافي بعد إعادة القراءة");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn ledger_shows_imported_rows_with_same_balance() {
+    use sahl_core::ledger;
+    let data = import::parse(&file()).expect("قراءة");
+    let mut db = Db::default();
+    let _ = import::apply(&mut db, &data);
+    // حساب عيسي: الرصيد الكلي في الدفتر لازم يساوي رصيد المطابقة (−13,075 = له)
+    let acc = db.accounts.iter().find(|a| a.name.contains("مورد")).unwrap().id;
+    let sub = db
+        .accounts
+        .iter()
+        .find(|a| a.id == acc)
+        .unwrap()
+        .subs
+        .iter()
+        .find(|s| s.name == "عيسي")
+        .unwrap()
+        .id;
+    // شهر بعد آخر حركة = الرصيد الكلي
+    let v = ledger::ledger(&db, acc, sub, "2027-12");
+    assert!((v.balance + 13075.0).abs() < 0.005, "رصيد الدفتر: {}", v.balance);
+    // وفيه سطور ظاهرة في ديسمبر
+    let dec = ledger::ledger(&db, acc, sub, "2026-12");
+    assert!(!dec.rows.is_empty(), "مفيش سطور في ديسمبر");
+    assert!(dec.rows.iter().any(|r| r.source == "مستورد"), "مفيش سطر مستورد");
+}
