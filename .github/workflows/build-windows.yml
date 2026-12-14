@@ -1,0 +1,62 @@
+name: build-windows
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('src-tauri/Cargo.lock', 'core/Cargo.lock') }}
+
+      - name: Build Tauri shell
+        run: cargo build --release --manifest-path src-tauri/Cargo.toml
+
+      - name: List output
+        run: dir src-tauri\target\release
+
+      - name: Upload exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: sahl-windows
+          path: src-tauri/target/release/sahl_desktop.exe
+          if-no-files-found: error
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: src-tauri/target/release/sahl_desktop.exe
+          name: ${{ github.ref_name }}
+          body: |
+            ## سهل ${{ github.ref_name }}
+
+            - سندات قبض وصرف: مبلغ داخل الخزينة أو خارج منها من/إلى أي حساب، مع تعديل وحذف، والسند بيظهر في كشف الحساب باسمه ورقمه
+            - توحيد صيغة التواريخ في البرنامج كله: يوم/شهر/سنة (dd/mm/yyyy) في الكشوف والفلاتر وخانات الإدخال، وبيقبل الأرقام العربية
+            - شاشة الفاتورة: الحساب الفرعي بقى شرائح (تاجات) زي تبويب الحسابات، والاختيار إلزامي لو الحساب الرئيسي عنده فروع
+            - تبويب الخزينة: ملخص واحد تحت على الشمال «عدد الحركات | الرصيد الختامي»
+            - كل صفوف الخزينة وكشف الحساب بتفتح بضغطة مزدوجة، والضغطة الواحدة بتحدد الخانة بس
+
+            ملاحظات:
+
+            - الملف غير موقّع، فـ ويندوز قد يظهر تحذير SmartScreen أول مرة: More info ثم Run anyway.
+            - النسخة الجديدة تستخدم sahl_v2.db و sahl_v2_settings.json بجوار البرنامج، ولا تقرأ بيانات النسخة القديمة ولا تعدّلها ولا تحذفها.
+            - يحتاج WebView2 (موجود افتراضيًا في ويندوز 10 و11).

@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <title>برنامج المحاسبة</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">سهل</span>
+      <span class="brand-sub">برنامج المحاسبة</span>
+    </div>
+    <nav class="tabs">
+      <button class="tab active" data-tab="0">الأصناف والحسابات والخزائن</button>
+      <button class="tab" data-tab="1">فاتورة الشراء</button>
+      <button class="tab" data-tab="4">فاتورة البيع</button>
+      <button class="tab" data-tab="2">الخزينة</button>
+      <button class="tab" data-tab="3">حركة المخزن</button>
+      <button class="tab" data-tab="5">المركز المالي</button>
+      <button class="tab" data-tab="6">الحسابات</button>
+    </nav>
+    <button class="btn-ghost sm gear" id="settings" title="إعدادات">⚙</button>
+  </header>
+
+  <main class="page">
+    <section class="columns" id="columns"></section>
+
+    <section class="invoice" id="view-invoice" hidden>
+      <div class="mode-banner" id="mode-banner">وضع الإدخال</div>
+      <div class="inv-head">
+        <div class="inv-fields">
+          <label class="fld w-sm f-no"><span>رقم الفاتورة</span><input id="inv-no" readonly /></label>
+          <label class="fld w-sm f-date"><span>التاريخ</span><input id="inv-date" type="text" inputmode="numeric" maxlength="10" placeholder="يوم/شهر/سنة" /></label>
+          <label class="fld f-acc"><span>الحساب</span><select id="inv-account"></select></label>
+          <input id="inv-sub" type="hidden" />
+          <label class="fld f-treasury"><span>الخزينة</span><select id="inv-treasury"></select></label>
+          <div class="fld f-credit">
+            <span>نوع الفاتورة</span>
+            <div class="radios">
+              <label><input type="radio" name="inv-credit" value="cash" checked /><span>نقدي</span></label>
+              <label><input type="radio" name="inv-credit" value="credit" /><span>آجل</span></label>
+            </div>
+          </div>
+        </div>
+        <div class="inv-nav">
+          <span id="inv-saved" class="pill" hidden>محفوظة</span>
+          <span class="spacer"></span>
+          <button class="btn-ghost" data-go="0">الأولى</button>
+          <button class="btn-ghost" data-go="1">السابقة</button>
+          <span id="inv-pos" class="pos">—</span>
+          <button class="btn-ghost" data-go="2">التالية</button>
+          <button class="btn-ghost" data-go="3">الأخيرة</button>
+        </div>
+        <div class="credit-note wide" id="inv-credit-note" hidden>فاتورة آجلة: مش بتأثر على الخزينة، وبتتحسب دين على الحساب لحد ما تتسدد</div>
+      </div>
+
+      <div class="inv-sub-bar" id="inv-sub-bar" hidden>
+        <span class="inv-sub-lbl">الحساب الفرعي</span>
+        <div class="acc-chips inv-chips" id="inv-chips"></div>
+      </div>
+
+      <div class="inv-add">
+        <label class="fld w-xs"><span>الكود</span><input id="add-code" inputmode="numeric" /></label>
+        <label class="fld grow"><span>الصنف</span><select id="add-pick"></select></label>
+        <span class="brk"></span>
+        <label class="fld w-xs"><span>الكمية</span><input id="add-qty" inputmode="decimal" /></label>
+        <label class="fld w-sm"><span>السعر</span><input id="add-price" inputmode="decimal" /></label>
+        <button class="btn-primary tall" id="add-line">إضافة الصنف</button>
+      </div>
+
+      <div class="inv-body">
+        <table class="inv-table">
+          <thead>
+            <tr>
+              <th class="c-num">رقم الصنف</th>
+              <th class="c-item">اسم الصنف</th>
+              <th class="c-num">الكمية</th>
+              <th class="c-num">السعر</th>
+              <th class="c-num">الإجمالي</th>
+              <th class="c-num">المتاح</th>
+            </tr>
+          </thead>
+          <tbody id="inv-lines"></tbody>
+        </table>
+        <div class="inv-empty" id="inv-empty">لا توجد أصناف في الفاتورة — اكتب كود الصنف ثم أضفه</div>
+      </div>
+
+      <div class="inv-foot">
+        <span class="total-label">إجمالي الفاتورة</span>
+        <span class="total-value" id="inv-total">0</span>
+        <span class="spacer"></span>
+        <button class="btn-ghost" id="inv-undo">تراجع</button>
+      </div>
+
+      <div class="inv-notes">
+        <label class="fld"><span>ملاحظات</span><input id="inv-notes" placeholder="ملاحظات الفاتورة" /></label>
+      </div>
+
+      <div class="inv-actions">
+        <button class="btn-danger" id="inv-delete">حذف الفاتورة</button>
+        <button class="btn-primary" id="inv-save">حفظ الفاتورة</button>
+      </div>
+    </section>
+
+    <section class="invoice" id="view-treasury" hidden>
+      <div class="inv-head">
+        <div class="voucher-bar">
+          <button class="btn-primary tall" id="v-receipt">سند قبض</button>
+          <button class="btn-primary tall" id="v-payment">سند صرف</button>
+          <span class="voucher-hint">سند قبض: مبلغ داخل الخزينة من حساب • سند صرف: مبلغ خارج من الخزينة إلى حساب</span>
+        </div>
+        <div class="inv-fields">
+          <label class="fld"><span>الخزينة</span><select id="st-treasury"></select></label>
+          <label class="fld w-sm"><span>من تاريخ</span><input id="st-from" type="text" inputmode="numeric" maxlength="10" placeholder="يوم/شهر/سنة" /></label>
+          <label class="fld w-sm"><span>إلى تاريخ</span><input id="st-to" type="text" inputmode="numeric" maxlength="10" placeholder="يوم/شهر/سنة" /></label>
+          <button class="btn-primary tall" id="st-show">عرض</button>
+          <button class="btn-ghost" id="tx-transfer">تحويل</button>
+          <button class="btn-ghost" id="tx-add">إضافة للبنك</button>
+        </div>
+        <div class="inv-nav">
+          <span class="spacer"></span>
+          <button class="btn-ghost" id="st-export">تصدير Excel</button>
+        </div>
+      </div>
+
+      <div class="inv-body">
+        <table class="inv-table stmt selectable">
+          <thead>
+            <tr>
+              <th class="c-num">مسلسل</th>
+              <th class="c-item">الحركة</th>
+              <th class="c-date">التاريخ</th>
+              <th class="c-num">وارد</th>
+              <th class="c-num">منصرف</th>
+              <th class="c-num">الرصيد</th>
+              <th class="c-acc">الحساب</th>
+              <th class="c-notes">ملاحظات</th>
+            </tr>
+          </thead>
+          <tbody id="st-rows"></tbody>
+        </table>
+        <div class="inv-empty" id="st-empty" hidden>لا توجد حركات في هذه الفترة</div>
+      </div>
+      <div class="stmt-foot" id="st-foot"></div>
+    </section>
+
+    <section class="invoice" id="view-stock" hidden>
+      <div class="inv-head">
+        <div class="inv-fields">
+          <label class="fld w-sm"><span>من تاريخ</span><input id="sk-from" type="text" inputmode="numeric" maxlength="10" placeholder="يوم/شهر/سنة" /></label>
+          <label class="fld w-sm"><span>إلى تاريخ</span><input id="sk-to" type="text" inputmode="numeric" maxlength="10" placeholder="يوم/شهر/سنة" /></label>
+          <button class="btn-primary tall" id="sk-show">عرض</button>
+        </div>
+        <div class="inv-nav">
+          <span class="spacer"></span>
+          <button class="btn-ghost" id="sk-export">تصدير Excel</button>
+        </div>
+      </div>
+
+      <div class="view-summary"><span id="sk-summary" class="pos"></span></div>
+      <div class="inv-body">
+        <table class="inv-table stmt selectable">
+          <thead>
+            <tr>
+              <th class="c-num">رقم الصنف</th>
+              <th class="c-item">اسم الصنف</th>
+              <th class="c-num">رصيد سابق</th>
+              <th class="c-num">بيع</th>
+              <th class="c-num">شراء</th>
+              <th class="c-num">الرصيد</th>
+            </tr>
+          </thead>
+          <tbody id="sk-rows"></tbody>
+        </table>
+        <div class="inv-empty" id="sk-empty" hidden>لا توجد أصناف</div>
+      </div>
+    </section>
+
+    <section class="invoice" id="view-recon" hidden>
+      <div class="inv-body">
+        <div class="recon-cols">
+          <div class="recon-col">
+            <div class="recon-head">الحسابات الفرعية (علّم اللي يدخل في المطابقة)</div>
+            <div id="rc-subs" class="recon-list"></div>
+            <div class="recon-head">بنود أخرى (المبلغ بالسالب لو عليك)</div>
+            <div id="rc-extras" class="recon-list"></div>
+            <button class="btn-ghost rc-add" id="rc-add-extra">＋ إضافة بند</button>
+            <div class="recon-total"><span>إجمالي المستحقات</span><b id="rc-dues">0</b></div>
+          </div>
+
+          <div class="recon-col">
+            <div class="recon-head">البنوك الفعلية (تفصيل)</div>
+            <div id="rc-banks" class="recon-list"></div>
+            <button class="btn-ghost rc-add" id="rc-add-bank">＋ إضافة بنك</button>
+
+            <div class="recon-sum">
+              <div class="recon-line"><span>البنك الفعلي</span><b id="rc-bank">0</b></div>
+              <label class="fld"><span>النقدية في اليد</span><input id="rc-cash" /></label>
+              <div class="recon-line"><span>المستحقات</span><b id="rc-dues2">0</b></div>
+              <div class="recon-line strong"><span>الإجمالي</span><b id="rc-total">0</b></div>
+              <label class="fld"><span>بنك البرنامج</span><input id="rc-prog-bank" /></label>
+              <label class="fld"><span>نقدية البرنامج</span><input id="rc-prog-cash" /></label>
+              <div class="recon-line"><span>إجمالي البرنامج</span><b id="rc-prog">0</b></div>
+              <div class="recon-total ok" id="rc-net-box"><span id="rc-net-label">الصافي (لازم = 0)</span><b id="rc-net">0</b></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="invoice" id="view-accounts" hidden>
+      <div class="inv-head acc-bar">
+        <label class="fld acc-main-fld"><span>الحساب الرئيسي</span><select id="acc-main"></select></label>
+        <label class="fld w-sm"><span>من تاريخ</span><input id="acc-from" type="text" inputmode="numeric" maxlength="10" placeholder="يوم/شهر/سنة" /></label>
+        <label class="fld w-sm"><span>إلى تاريخ</span><input id="acc-to" type="text" inputmode="numeric" maxlength="10" placeholder="يوم/شهر/سنة" /></label>
+      </div>
+
+      <div class="acc-chips" id="acc-chips"></div>
+      <div class="inv-empty" id="acc-chips-empty" hidden>لا توجد حسابات فرعية في الحساب الرئيسي ده — أضفها من تبويب الأصناف والحسابات والخزائن</div>
+
+      <div class="acc-stmt-head">
+        <div class="acc-stmt-title" id="acc-stmt-title">كشف الحساب</div>
+        <div class="acc-stmt-tools">
+          <button class="btn-primary" id="acc-pay">سداد للحساب</button>
+          <button class="btn-ghost" id="acc-collect">تحصيل من الحساب</button>
+        </div>
+      </div>
+      <div class="inv-body">
+        <table class="inv-table selectable">
+          <thead>
+            <tr>
+              <th class="c-date">التاريخ</th>
+              <th class="c-item">البيان</th>
+              <th class="c-num">مدين (عليه)</th>
+              <th class="c-num">دائن (له)</th>
+              <th class="c-num">الرصيد</th>
+            </tr>
+          </thead>
+          <tbody id="acc-stmt-rows"></tbody>
+        </table>
+      </div>
+      <div class="inv-foot acc-stmt-foot">
+        <div class="acc-tot"><span class="acc-tot-lbl">إجمالي المدين (المدفوع)</span><b id="acc-sum-debit">0</b></div>
+        <div class="acc-tot"><span class="acc-tot-lbl">إجمالي الدائن (المستحق)</span><b id="acc-sum-credit">0</b></div>
+        <div class="acc-tot bal"><span class="acc-tot-lbl" id="acc-stmt-side">الرصيد</span><b class="total-value" id="acc-stmt-total">0</b></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="statusbar">
+    <div class="hdr-tools bottom">
+      <button class="btn-ghost sm" id="db-export">نسخة احتياطية</button>
+      <button class="btn-ghost sm" id="db-import">استعادة نسخة</button>
+    </div>
+    <span id="status" class="status"></span>
+    <span class="hint" id="hint">اسحب العنصر لتغيير ترتيبه أو إلى السلة لحذفه • اضغط على صنف أو حساب أو شخص لتعديله</span>
+  </footer>
+
+  <div class="trash" id="trash">
+    <svg class="trash-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M 6 19 c 0 1.1 0.9 2 2 2 h 8 c 1.1 0 2 -0.9 2 -2 V 7 H 6 v 12 z M 19 4 h -3.5 l -1 -1 h -5 l -1 1 H 5 v 2 h 14 V 4 z" />
+    </svg>
+  </div>
+
+  <div class="backdrop" id="backdrop" hidden>
+    <div class="dialog" id="dialog"></div>
+  </div>
+
+  <script src="app.js"></script>
+  <script src="invoice.js"></script>
+  <script src="treasury.js"></script>
+  <script src="stock.js"></script>
+  <script src="recon.js"></script>
+  <script src="accounts.js"></script>
+  <script src="settings.js"></script>
+</body>
+</html>

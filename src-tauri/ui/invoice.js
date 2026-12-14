@@ -1,0 +1,480 @@
+// سهل — التبويب الثاني: فاتورة الشراء (ونفس الشاشة بتخدم فاتورة البيع لاحقًا).
+// كل الحسابات والحفظ في sahl_core عبر أوامر Tauri؛ الملف ده عرض وتفاعل فقط.
+
+const invState = { view: null, lists: null, kind: 0 };
+
+function fmtQty(x) {
+  const n = Number(x || 0);
+  const s = Math.abs(n).toFixed(3).replace(/\.?0+$/, '');
+  return (n < 0 ? '-' : '') + s;
+}
+
+function noneOption(text) {
+  const o = document.createElement('option');
+  o.value = '0';
+  o.textContent = text;
+  return o;
+}
+
+// ====================== قوائم الاختيار ======================
+
+// الحساب الفرعي بيظهر تاجات (زي تبويب الحسابات) لما الحساب الرئيسي عنده فروع
+function invSubs() {
+  const accId = Number(el('inv-account').value);
+  const acc = (invState.lists.accounts || []).find((a) => a.id === accId);
+  return (acc ? acc.subs : []) || [];
+}
+
+// الحساب الرئيسي عنده فروع والفرع مش مختار
+function subRequired() {
+  return invSubs().length > 0 && Number(el('inv-sub').value || 0) === 0;
+}
+
+function fillSubs() {
+  const subs = invSubs();
+  const hidden = el('inv-sub');
+  const wrap = el('inv-chips');
+  const bar = el('inv-sub-bar');
+  if (!hidden || !wrap) return;
+  wrap.textContent = '';
+  if (bar) bar.hidden = subs.length === 0;
+  const cur = Number(hidden.value || 0);
+  if (!subs.some((s) => s.id === cur)) hidden.value = '0';
+  subs.forEach((s) => {
+    const on = Number(hidden.value) === s.id;
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'tag-chip' + (on ? ' on' : '');
+    chip.title = on ? 'الحساب الفرعي المختار' : 'اضغط لاختيار الحساب الفرعي';
+    const name = document.createElement('span');
+    name.className = 'tag-name';
+    name.textContent = s.name;
+    const sign = document.createElement('span');
+    sign.className = 'sign';
+    sign.textContent = on ? '×' : '+';
+    chip.appendChild(name);
+    chip.appendChild(sign);
+    chip.addEventListener('click', () => {
+      if (Number(hidden.value) === s.id) return;
+      hidden.value = String(s.id);
+      fillSubs();
+      saveHeader();
+    });
+    wrap.appendChild(chip);
+  });
+}
+
+function fillHeaderSelects() {
+  const L = invState.lists;
+  const acc = el('inv-account');
+  const tr = el('inv-treasury');
+  const pick = el('add-pick');
+  acc.textContent = '';
+  tr.textContent = '';
+  pick.textContent = '';
+
+  acc.appendChild(noneOption('— اختر الحساب —'));
+  (L.accounts || []).forEach((a) => {
+    const o = document.createElement('option');
+    o.value = String(a.id);
+    o.textContent = a.name;
+    acc.appendChild(o);
+  });
+
+  tr.appendChild(noneOption('— اختر الخزينة —'));
+  (L.treasuries || []).forEach((t) => {
+    const o = document.createElement('option');
+    o.value = String(t.id);
+    o.textContent = t.name;
+    tr.appendChild(o);
+  });
+
+  pick.appendChild(noneOption('— اختر الصنف —'));
+  (L.items || []).forEach((i) => {
+    const o = document.createElement('option');
+    o.value = String(i.id);
+    o.textContent = (i.index + 1) + ' — ' + i.name + (i.service ? ' (خدمي)' : '');
+    pick.appendChild(o);
+  });
+}
+
+// ====================== عرض الفاتورة ======================
+
+function renderInvoice(v) {
+  invState.view = v;
+  const banner = el('mode-banner');
+  if (banner) {
+    banner.textContent = v.saved ? 'وضع التعديل' : 'وضع الإدخال';
+    // وضع التعديل بلون كريمي مميّز زي النسخة القديمة، ووضع الإدخال بيفضل أخضر
+    banner.classList.toggle('is-edit', !!v.saved);
+  }
+  el('inv-no').value = String(v.no);
+  setDateField('inv-date', v.date);
+  el('inv-account').value = v.account ? String(v.account) : '0';
+  el('inv-sub').value = v.sub ? String(v.sub) : '0';
+  fillSubs();
+  el('inv-treasury').value = v.treasury ? String(v.treasury) : '0';
+  setCredit(!!v.credit);
+  el('inv-notes').value = v.notes || '';
+  el('inv-pos').textContent = v.count ? v.pos + ' / ' + v.count : '—';
+  el('inv-saved').hidden = !v.saved;
+  el('inv-total').textContent = v.total_text || '0';
+  el('inv-undo').disabled = !v.can_undo;
+  el('inv-save').disabled = v.saved || v.lines.length === 0 || subRequired();
+
+  const body = el('inv-lines');
+  body.textContent = '';
+  v.lines.forEach((l) => {
+    const tr = document.createElement('tr');
+    tr.className = 'line';
+    const cells = [
+      String(l.row + 1),
+      l.name,
+      l.qty_text,
+      l.price_text,
+      l.total_text,
+      l.service ? '—' : fmtQty(l.stock),
+    ];
+    cells.forEach((text, i) => {
+      const td = document.createElement('td');
+      td.textContent = text;
+      if (i === 1) td.className = 'c-item';
+      if (i >= 2) td.className = 'c-num';
+      tr.appendChild(td);
+    });
+    tr.addEventListener('click', (ev) => {
+      const td = ev.target && ev.target.closest ? ev.target.closest('td') : null;
+      const cell = td ? Array.prototype.indexOf.call(tr.children, td) : -1;
+      openLineDialog(l, cell);
+    });
+    body.appendChild(tr);
+  });
+  el('inv-empty').hidden = v.lines.length > 0;
+}
+
+// ====================== الترويسة ======================
+
+// نقدي / آجل: الآجل مش بيحرّك الخزينة، فخانة الخزينة بتتعطل مع ملاحظة
+function setCredit(on) {
+  document.querySelectorAll('input[name="inv-credit"]').forEach((r) => {
+    r.checked = r.value === (on ? 'credit' : 'cash');
+  });
+  const tr = el('inv-treasury');
+  if (tr) tr.disabled = !!on;
+  const note = el('inv-credit-note');
+  if (note) note.hidden = !on;
+}
+
+function creditOn() {
+  const r = document.querySelector('input[name="inv-credit"]:checked');
+  return !!r && r.value === 'credit';
+}
+
+async function saveHeader() {
+  if (!invState.view) return;
+  try {
+    const v = await invoke('inv_set_header', {
+      date: getDateField('inv-date'),
+      account: Number(el('inv-account').value),
+      sub: Number(el('inv-sub').value),
+      treasury: Number(el('inv-treasury').value),
+      notes: el('inv-notes').value,
+      credit: creditOn(),
+    });
+    renderInvoice(v);
+    setStatus('تم الحفظ');
+  } catch (e) {
+    showError(e);
+  }
+}
+
+// ====================== إضافة صنف ======================
+
+async function pickItem(id) {
+  el('add-pick').value = String(id);
+  if (!id) {
+    el('add-code').value = '';
+    return;
+  }
+  try {
+    const info = await invoke('item_info', { item: id });
+    if (!info) return;
+    el('add-code').value = String(info.code);
+    if (invState.view && invState.view.kind === 0 && info.last_price != null && !el('add-price').value.trim()) {
+      el('add-price').value = info.price_text;
+    }
+    setStatus(
+      info.name + (info.service ? ' — صنف خدمي' : ' — المتاح في المخزن: ' + fmtQty(info.available))
+    );
+  } catch (e) {
+    showError(e);
+  }
+}
+
+async function addLine() {
+  const id = Number(el('add-pick').value);
+  if (!id) {
+    setStatus('اختر الصنف أولاً (اكتب الكود أو اختاره من القائمة)', true);
+    el('add-code').focus();
+    return;
+  }
+  const qty = el('add-qty').value.trim();
+  const price = el('add-price').value.trim();
+  if (!qty) {
+    setStatus('اكتب الكمية', true);
+    el('add-qty').focus();
+    return;
+  }
+  try {
+    const v = await invoke('inv_add_line', { item: id, qty, price });
+    renderInvoice(v);
+    el('add-qty').value = '';
+    el('add-price').value = '';
+    el('add-code').value = '';
+    el('add-pick').value = '0';
+    setStatus('تمت إضافة الصنف');
+    el('add-code').focus();
+  } catch (e) {
+    showError(e);
+  }
+}
+
+// الكود اللي بيكتبه: 1 = أول صنف في القائمة
+async function codeTyped() {
+  const code = Number(el('add-code').value.trim());
+  if (!code) return;
+  const item = (invState.lists.items || []).find((i) => i.index === code - 1);
+  if (!item) {
+    setStatus('لا يوجد صنف بهذا الكود', true);
+    return;
+  }
+  if (String(el('add-pick').value) !== String(item.id)) await pickItem(item.id);
+}
+
+// ====================== نافذة تعديل صنف ======================
+
+function openLineDialog(l, cell) {
+  const { box, err, actions } = dialogShell('تعديل الصنف: ' + l.name);
+  const qty = field('الكمية', l.qty_text);
+  const price = field('السعر', l.price_text);
+  const note = document.createElement('div');
+  note.className = 'dialog-note';
+  note.textContent = l.service ? 'صنف خدمي (لا يُحسب في المخزون)' : 'المخزون الحالي: ' + fmtQty(l.stock);
+  const frag = document.createDocumentFragment();
+  frag.append(qty.wrap, price.wrap, note);
+  box.insertBefore(frag, err.nextSibling);
+
+  actions.append(
+    button('حذف الصنف', 'danger', async () => {
+      try {
+        renderInvoice(await invoke('inv_delete_line', { row: l.row }));
+        closeDialog();
+        setStatus('تم حذف الصنف');
+      } catch (e) {
+        err.textContent = typeof e === 'string' ? e : e.message;
+      }
+    }),
+    button('إلغاء', '', closeDialog),
+    button('حفظ', 'primary', async () => {
+      try {
+        renderInvoice(
+          await invoke('inv_edit_line', { row: l.row, qty: qty.input.value, price: price.input.value })
+        );
+        closeDialog();
+        setStatus('تم التعديل');
+      } catch (e) {
+        err.textContent = typeof e === 'string' ? e : e.message;
+      }
+    })
+  );
+  // 2 = خلية الكمية، 3 = خلية السعر: نركّز على الحقل اللي اتضغط ونحدد قيمته كلها
+  const target = cell === 3 ? price.input : qty.input;
+  target.focus();
+  target.select();
+}
+
+// ====================== أزرار الفاتورة ======================
+
+async function invSave() {
+  if (subRequired()) {
+    showError('اختار الحساب الفرعي الأول — الحساب الرئيسي ده عنده فروع');
+    return;
+  }
+  try {
+    renderInvoice(await invoke('inv_save'));
+    setStatus('تم حفظ الفاتورة');
+  } catch (e) {
+    showError(e);
+  }
+}
+
+async function invDelete() {
+  const v = invState.view;
+  if (!v) return;
+  const ok = await confirmDialog(
+    'حذف الفاتورة',
+    'حذف الفاتورة رقم ' + v.no + '؟ ستُحذف حركتها من الخزينة أيضاً، ولا يمكن الرجوع بعد الحذف.',
+    'حذف الفاتورة'
+  );
+  if (!ok) return;
+  try {
+    renderInvoice(await invoke('inv_delete'));
+    setStatus('تم حذف الفاتورة');
+  } catch (e) {
+    showError(e);
+  }
+}
+
+async function invUndo() {
+  try {
+    renderInvoice(await invoke('inv_undo'));
+    setStatus('تم التراجع');
+  } catch (e) {
+    showError(e);
+  }
+}
+
+async function invGo(dir) {
+  try {
+    renderInvoice(await invoke('inv_go', { dir }));
+    setStatus('');
+  } catch (e) {
+    showError(e);
+  }
+}
+
+// ====================== التبويبات ======================
+
+async function openInvoice(kind) {
+  try {
+    invState.lists = await invoke('lists');
+    fillHeaderSelects();
+    const v = await invoke('inv_switch_kind', { kind });
+    invState.kind = kind;
+    renderInvoice(v);
+  } catch (e) {
+    showError(e);
+  }
+}
+
+// فتح فاتورة محددة (من كشف الخزينة) في تبويب الشراء أو البيع
+async function openInvoiceAt(pos) {
+  try {
+    if (!invState.lists) invState.lists = await invoke('lists');
+    const v = await invoke('inv_seek', { pos });
+    invState.kind = v.kind;
+    fillHeaderSelects();
+    renderInvoice(v);
+    const tabNo = v.kind === 1 ? 4 : 1;
+    document.querySelectorAll('.tab').forEach((b) => {
+      if (b.dataset.tab !== undefined) b.classList.toggle('active', b.dataset.tab === String(tabNo));
+    });
+    el('columns').hidden = true;
+    el('view-invoice').hidden = false;
+    el('view-treasury').hidden = true;
+    el('view-stock').hidden = true;
+    el('view-recon').hidden = true;
+    el('view-accounts').hidden = true;
+    el('hint').textContent =
+      'اضغط على أي صنف في الجدول لتعديل كميته أو سعره • الكود = ترتيب الصنف في تبويب الأصناف';
+    setStatus('تم فتح الفاتورة رقم ' + v.no);
+  } catch (e) {
+    showError(e);
+  }
+}
+
+async function showTab(n) {
+  const isInvoice = n === 1 || n === 4;
+  document.querySelectorAll('.tab').forEach((b) => {
+    if (b.dataset.tab !== undefined) b.classList.toggle('active', b.dataset.tab === String(n));
+  });
+  el('columns').hidden = n !== 0;
+  el('view-invoice').hidden = !isInvoice;
+  el('view-treasury').hidden = n !== 2;
+  el('view-stock').hidden = n !== 3;
+  el('view-recon').hidden = n !== 5;
+  el('view-accounts').hidden = n !== 6;
+  el('hint').textContent = isInvoice
+    ? 'اضغط على أي صنف في الجدول لتعديل كميته أو سعره • الكود = ترتيب الصنف في تبويب الأصناف'
+    : n === 2
+      ? 'اختار الخزينة والفترة • «كل الخزائن» بيجمع حركات كل الخزائن المسجلة'
+      : n === 3
+        ? 'اختار الفترة: الرصيد السابق + مشتريات − مبيعات = الرصيد الحالي (من الفواتير المحفوظة)'
+        : n === 5
+          ? 'علّم الحسابات اللي تدخل في المطابقة • اكتب البنوك والنقدية الفعلية • الصافي لازم يكون صفر'
+          : n === 6
+            ? 'اختار الحساب الرئيسي من الكومبو • اضغط على تاج الحساب الفرعي يفتح كشفه • «سداد» و«تحصيل» بيسجلوا الحركة من وإلى الخزينة'
+            : 'اسحب العنصر لتغيير ترتيبه أو إلى السلة لحذفه • اضغط على صنف أو حساب أو شخص لتعديله';
+  setStatus('');
+  if (isInvoice) await openInvoice(n === 4 ? 1 : 0);
+  if (n === 2) await openTreasury();
+  if (n === 3) await openStock();
+  if (n === 5) await openRecon();
+  if (n === 6) await openAccounts();
+}
+
+// ====================== الربط ======================
+
+document.querySelectorAll('.tab').forEach((b) => {
+  b.addEventListener('click', () => {
+    if (b.disabled || b.dataset.tab === undefined) return;
+    showTab(Number(b.dataset.tab));
+  });
+});
+
+el('inv-account').addEventListener('change', () => {
+  fillSubs();
+  saveHeader();
+});
+['inv-sub', 'inv-treasury'].forEach((id) => el(id).addEventListener('change', saveHeader));
+document.querySelectorAll('input[name="inv-credit"]').forEach((r) => r.addEventListener('change', saveHeader));
+bindDateField('inv-date', saveHeader);
+el('inv-notes').addEventListener('change', saveHeader);
+
+el('add-pick').addEventListener('change', () => pickItem(Number(el('add-pick').value)));
+el('add-code').addEventListener('input', codeTyped);
+function toNotes(e) {
+  if (e.key !== 'Enter' || !e.shiftKey) return false;
+  e.preventDefault();
+  el('inv-notes').focus();
+  return true;
+}
+
+el('add-code').addEventListener('keydown', (e) => {
+  if (toNotes(e)) return;
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    el('add-qty').focus();
+  }
+});
+el('add-qty').addEventListener('keydown', (e) => {
+  if (toNotes(e)) return;
+  if (e.key === 'Enter') {
+    // Enter على الكمية بينقل للسعر بس، من غير محاولة إضافة ولا رسالة خطأ
+    e.preventDefault();
+    const price = el('add-price');
+    price.focus();
+    price.select();
+  }
+});
+el('add-price').addEventListener('keydown', (e) => {
+  if (toNotes(e)) return;
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    addLine();
+  }
+});
+// Enter في الملاحظات يحفظ الفاتورة
+el('inv-notes').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    invSave();
+  }
+});
+el('add-line').addEventListener('click', addLine);
+el('inv-save').addEventListener('click', invSave);
+el('inv-delete').addEventListener('click', invDelete);
+el('inv-undo').addEventListener('click', invUndo);
+document.querySelectorAll('.inv-nav [data-go]').forEach((b) => {
+  b.addEventListener('click', () => invGo(Number(b.dataset.go)));
+});

@@ -1,0 +1,1158 @@
+:root {
+  --bg: #f4f2ea;
+  --surface: #ffffff;
+  --surface-alt: #faf9f4;
+  --border: #e3dfd2;
+  --ink: #22312b;
+  --muted: #8b8577;
+  --green: #1d6b4f;
+  --green-dark: #175741;
+  --green-soft: #e7f0ea;
+  --danger: #b3261e;
+  --danger-soft: #fbe9e7;
+  --radius: 12px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Segoe UI", Tahoma, "Noto Naskh Arabic", sans-serif;
+  font-size: 15px;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 18px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.brand { display: flex; align-items: baseline; gap: 8px; }
+.logo { font-size: 22px; font-weight: 800; color: var(--green); }
+.brand-sub { font-size: 13px; color: var(--muted); }
+
+.tabs { display: flex; gap: 4px; margin-inline-start: auto; }
+.tab {
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 14px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.tab:hover:not(:disabled):not(.active) { background: var(--green-soft); color: var(--green-dark); }
+.tab.active:hover { background: var(--green-dark); color: #fff; }
+.tab:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.tab.active { background: var(--green); color: #fff; font-weight: 700; }
+.tab:disabled { color: #b6b1a4; cursor: default; }
+
+.page { flex: 1; padding: 16px; min-height: 0; }
+
+.columns {
+  display: flex;
+  gap: 14px;
+  height: 100%;
+  align-items: stretch;
+}
+
+.col {
+  flex: 1 1 0;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.col-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-alt);
+}
+.col-title { font-weight: 700; font-size: 15px; }
+.col-count {
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--bg);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
+.col-body { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: var(--surface-alt);
+  cursor: pointer;
+  user-select: none;
+}
+.row:nth-child(even) { background: #f6f5ef; }
+.row:hover { border-color: #cfd9d2; }
+.row.dragging { opacity: .45; }
+/* السحب بالمؤشر: مؤشر grab/grabbing وشبح بيتحرك مع الماوس */
+.row, .sub { cursor: grab; }
+body.ptr-dragging, body.ptr-dragging * { cursor: grabbing !important; user-select: none !important; }
+.drag-ghost {
+  position: fixed;
+  pointer-events: none;
+  z-index: 9999;
+  opacity: .95;
+  background: #fff;
+  border: 1px solid var(--green);
+  border-radius: 5px;
+  padding: 5px 8px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .18);
+}
+.row.drop-target { border-color: var(--green); background: var(--green-soft); }
+.row .num {
+  font-size: 12px;
+  color: var(--muted);
+  min-width: 18px;
+  text-align: center;
+}
+.row .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .badge {
+  font-size: 11px;
+  color: var(--green-dark);
+  background: var(--green-soft);
+  border-radius: 999px;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+.row .badge.grey { color: var(--muted); background: var(--bg); }
+
+.addrow { display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--border); background: var(--surface); }
+.addrow input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-alt);
+  color: var(--ink);
+}
+.addrow input:focus { outline: 2px solid var(--green-soft); border-color: var(--green); }
+.addrow button {
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 14px;
+  border-radius: 9px;
+  border: 1px solid var(--green);
+  background: var(--green);
+  color: #fff;
+  cursor: pointer;
+}
+.addrow button:hover { background: var(--green-dark); }
+
+.statusbar {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 18px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 13px;
+  min-height: 38px;
+}
+.status { color: var(--green-dark); font-weight: 600; }
+.status.error { color: var(--danger); }
+.hint { color: var(--muted); margin-inline-start: auto; }
+
+/* سلة الحذف: دايرة كبيرة بأيقونة السلة بس، من غير أي نص.
+   بتظهر بتلاشي في مكانها (من غير ما تطلع من تحت)، وحجمها وميلها بيتبعوا الماوس،
+   وبتتوهج أحمر لما عنصر يتمرر عليها. */
+.trash {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 34px;
+  margin: 0 auto;
+  width: 104px;
+  height: 104px;
+  border-radius: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  border: 2px solid var(--border);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .10);
+  color: var(--muted);
+  z-index: 20;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(var(--tx, 0px), var(--ty, 0px)) rotate(var(--rot, 0deg)) scale(var(--s, .5));
+  transition: opacity .3s ease, transform .1s linear, box-shadow .15s ease,
+    background .15s ease, border-color .15s ease, color .15s ease;
+}
+.trash.on { opacity: 1; }
+.trash-icon { width: 54px; height: 54px; fill: currentColor; }
+.trash.hot {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+  box-shadow: 0 0 0 10px rgba(179, 38, 30, .12), 0 10px 26px rgba(179, 38, 30, .28);
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 32, 26, .35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 40;
+}
+.backdrop[hidden] { display: none; }
+
+.dialog {
+  width: 460px;
+  max-width: calc(100vw - 40px);
+  max-height: calc(100vh - 80px);
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(16, 32, 24, .18);
+  padding: 18px 20px;
+}
+.dialog h2 { margin: 0 0 14px; font-size: 17px; }
+.field { margin-bottom: 12px; }
+.field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px; }
+.field input[type="text"] {
+  width: 100%;
+  font: inherit;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-alt);
+  color: var(--ink);
+}
+.checks { display: flex; gap: 14px; flex-wrap: wrap; }
+.checks label { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--ink); cursor: pointer; }
+
+.subs { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.subs-head { padding: 8px 10px; background: var(--surface-alt); font-size: 13px; color: var(--muted); }
+.sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.sub .name { flex: 1; }
+/* سحب وإفلات ترتيب الحسابات الفرعية */
+.sub[draggable="true"] { cursor: grab; }
+.sub.dragging { opacity: .45; }
+.sub.drop-over { box-shadow: inset 0 2px 0 0 var(--green); background: var(--green-soft); }
+.sub button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 13px;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+.sub button:hover { background: var(--bg); color: var(--ink); }
+.sub button.danger:hover { background: var(--danger-soft); color: var(--danger); }
+.subs-add { display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--border); }
+.subs-add input:focus, .field input[type="text"]:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px var(--green-soft); }
+.subs-add input { flex: 1; font: inherit; font-size: 14px; padding: 7px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-alt); }
+
+.dialog-error { color: var(--danger); font-size: 13px; min-height: 18px; margin-bottom: 8px; }
+
+.dialog-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 6px; }
+.dialog-actions button {
+  font: inherit;
+  font-size: 14px;
+  padding: 9px 18px;
+  border-radius: 9px;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+}
+.dialog-actions .primary { background: var(--green); border-color: var(--green); color: #fff; font-weight: 700; }
+.dialog-actions .primary:hover { background: var(--green-dark); }
+.dialog-actions .danger { color: var(--danger); border-color: #e7c9c5; }
+.dialog-actions .danger:hover { background: var(--danger-soft); }
+
+/* ====================== التبويب الثاني: الفاتورة ====================== */
+
+[hidden] { display: none !important; }
+
+.invoice {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+}
+
+.inv-head {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.inv-fields { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+
+.fld { display: flex; flex-direction: column; gap: 4px; min-width: 160px; }
+.fld.grow { flex: 1; min-width: 200px; }
+.fld.w-xs { min-width: 80px; width: 80px; }
+.fld.w-sm { min-width: 120px; width: 140px; }
+.fld span { font-size: 12px; color: var(--muted); }
+.fld input, .fld select {
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-alt);
+  color: var(--ink);
+}
+.fld input:focus, .fld select:focus {
+  outline: none;
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px var(--green-soft);
+}
+.fld input[readonly] { color: var(--muted); background: var(--bg); }
+
+.inv-nav { display: flex; align-items: center; gap: 6px; }
+.spacer { flex: 1; }
+.pos { font-size: 13px; color: var(--muted); padding: 0 6px; }
+.pill {
+  font-size: 12px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--green-soft);
+  color: var(--green-dark);
+}
+
+.inv-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.inv-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.inv-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--surface-alt);
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 13px;
+  text-align: right;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.inv-table th.c-num, .inv-table td.c-num { text-align: left; width: 110px; }
+.inv-table th.c-item { width: auto; }
+.inv-table tbody tr { border-bottom: 1px solid #f0eee5; cursor: pointer; }
+.inv-table tbody tr:nth-child(even) { background: #faf9f4; }
+.inv-table tbody tr:hover { background: var(--green-soft); }
+.inv-table td { padding: 10px 12px; }
+.inv-table td.c-item { font-weight: 600; }
+
+.inv-empty { padding: 28px; text-align: center; color: var(--muted); font-size: 14px; }
+
+.inv-add {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+}
+
+.inv-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+}
+.total-label { font-size: 13px; color: var(--muted); }
+.total-value { font-size: 20px; font-weight: 800; color: var(--green-dark); }
+
+.btn-primary, .btn-ghost, .btn-danger {
+  font: inherit;
+  font-size: 14px;
+  padding: 9px 16px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+.btn-primary { background: var(--green); color: #fff; font-weight: 700; }
+.btn-primary:hover:not(:disabled) { background: var(--green-dark); }
+.btn-primary:disabled { background: #cfd9d2; cursor: default; }
+.btn-ghost { background: var(--surface); border-color: var(--border); color: var(--ink); }
+.btn-ghost:hover:not(:disabled) { background: var(--surface-alt); }
+.btn-ghost:disabled { color: #b6b1a4; cursor: default; }
+.btn-danger { background: var(--danger-soft); color: var(--danger); border-color: #f0d3cf; }
+.btn-danger:hover { background: #f7ddd9; }
+.tall { padding: 9px 20px; }
+
+.dialog-note { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+.dialog-error:empty { display: none; }
+
+/* كشف الخزينة */
+.inv-table.stmt th.c-date, .inv-table.stmt td.c-date { width: 110px; color: var(--muted); font-size: 13px; }
+.inv-table.stmt th.c-acc, .inv-table.stmt td.c-acc { width: 170px; font-size: 13px; }
+.inv-table.stmt th.c-notes, .inv-table.stmt td.c-notes { width: 250px; color: var(--muted); font-size: 13px; }
+.inv-table tr.opening { background: var(--bg); font-weight: 700; }
+.inv-table tr.opening td { color: var(--ink); }
+
+/* الأرقام في الجداول: اتجاه لاتيني عشان السالب يظهر صح (-36,450) */
+.inv-table td.c-num { direction: ltr; text-align: right; }
+.inv-table td.c-num.neg { color: var(--danger); }
+
+.field select { width: 100%; font: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-alt); color: var(--ink); }
+.field select:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px var(--green-soft); }
+
+/* المركز المالي */
+.recon-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 14px; }
+.recon-col { display: flex; flex-direction: column; gap: 8px; }
+.recon-head { font-size: 13px; color: var(--muted); font-weight: 600; padding: 4px 2px; border-bottom: 1px solid var(--border); }
+.recon-list { display: flex; flex-direction: column; gap: 4px; }
+.rc-sub { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; background: var(--surface-alt); font-size: 14px; }
+.rc-sub-name { flex: 1; }
+.rc-sub-val { font-variant-numeric: tabular-nums; direction: ltr; }
+.rc-sub-val.neg { color: var(--danger); }
+.rc-item { display: flex; gap: 6px; align-items: center; }
+.rc-item .rc-name { flex: 1; }
+.rc-item .rc-amount { width: 120px; direction: ltr; text-align: right; }
+.rc-item input { font: inherit; font-size: 14px; padding: 7px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-alt); color: var(--ink); }
+.rc-item input:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px var(--green-soft); }
+.rc-del { border: 1px solid #f0d3cf; background: var(--danger-soft); color: var(--danger); border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+.rc-add { align-self: flex-start; }
+.recon-total { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-radius: 10px; background: var(--bg); font-size: 14px; margin-top: 6px; }
+.recon-total b { font-size: 17px; direction: ltr; }
+.recon-total.ok { background: var(--green-soft); color: var(--green-dark); }
+.recon-total.bad { background: var(--danger-soft); color: var(--danger); }
+.recon-sum { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.recon-line { display: flex; justify-content: space-between; padding: 6px 10px; border-radius: 8px; background: var(--surface-alt); font-size: 14px; }
+.recon-line b { direction: ltr; }
+.recon-line.strong { background: var(--bg); font-weight: 700; }
+
+/* أدوات في الشريط العلوي: نسخة احتياطية / استعادة */
+.hdr-tools {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.hdr-tools .btn-ghost {
+  padding: 6px 12px;
+  font-size: 12.5px;
+}
+
+/* ملاحظات نافذة الإعدادات */
+.dlg-note {
+  margin: 10px 0;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--muted, #6b7a72);
+}
+
+.dialog-actions button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+/* ====================== الكليك اليمين وتحديد النص ====================== */
+/* ممنوع تحديد النص في أي مكان، مسموح بس جوه الحقول اللي بتتقبل كتابة */
+body,
+body * {
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  user-select: none;
+}
+
+input,
+textarea,
+[contenteditable="true"] {
+  -webkit-user-select: text;
+  -moz-user-select: text;
+  user-select: text;
+}
+
+/* ==================================================================== */
+/* ============ مظهر نسخة Rust القديمة (مطابقة الصور المرجعية) ======== */
+/* ==================================================================== */
+
+:root {
+  --bg: #f7f5ee;
+  --surface: #ffffff;
+  --surface-alt: #fbfaf5;
+  --border: #ded9cb;
+  --line: #e8e4d8;
+  --ink: #23231f;
+  --muted: #8a8578;
+  --green: #14664a;
+  --green-dark: #0f5239;
+  --green-soft: #e9f0ea;
+  --danger: #b3261e;
+  --radius: 6px;
+}
+
+html, body { font-size: 13.5px; background: var(--bg); }
+
+/* ---------- الشريط العلوي ---------- */
+.topbar {
+  background: #fbfaf5;
+  border-bottom: 1px solid var(--border);
+  padding: 0 8px;
+  gap: 8px;
+  min-height: 44px;
+  align-items: stretch;
+}
+.brand { display: none; }
+
+.tabs { margin-inline-start: auto; gap: 2px; align-items: stretch; }
+.tab {
+  border-radius: 0;
+  padding: 12px 12px 9px;
+  font-size: 13.5px;
+  color: #3d3d38;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+}
+.tab:hover:not(:disabled):not(.active) { background: transparent; color: var(--green); }
+.tab.active,
+.tab.active:hover { background: transparent; color: var(--green-dark); font-weight: 700; border-bottom-color: var(--green); }
+.tab:focus-visible { outline: 2px solid var(--green); outline-offset: -4px; }
+
+.hdr-tools { gap: 2px; align-items: center; }
+.hdr-tools .btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: #4a4a45;
+  padding: 5px 8px;
+  font-size: 12.5px;
+  border-radius: 4px;
+  height: 28px;
+}
+.hdr-tools .btn-ghost:hover { background: #efeee5; }
+.hdr-tools .gear { font-size: 17px; line-height: 1; padding: 2px 9px; color: #3a3a36; }
+
+/* ---------- البطاقات (تبويب الأصناف) ---------- */
+.page { padding: 10px; }
+.columns { gap: 12px; }
+
+.col { border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+
+.col-head {
+  justify-content: center;
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+  padding: 9px 12px;
+}
+.col-title { font-size: 14.5px; font-weight: 700; color: #23231f; }
+.col-count { display: none; }
+
+.addrow {
+  order: 1;
+  border-top: 0;
+  border-bottom: 1px solid var(--line);
+  padding: 8px;
+  gap: 6px;
+  background: #fff;
+}
+.addrow input {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  height: 30px;
+  font-size: 13px;
+  padding: 3px 8px;
+  text-align: right;
+}
+.addrow input:focus { outline: none; border-color: var(--green); box-shadow: none; }
+.addrow button {
+  background: var(--green);
+  border-color: var(--green);
+  border-radius: 4px;
+  height: 30px;
+  padding: 0 16px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.addrow button:hover { background: var(--green-dark); }
+
+.col-body { order: 2; padding: 6px; gap: 4px; background: #fff; }
+
+.row {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 5px 8px;
+  min-height: 29px;
+  gap: 5px;
+  font-size: 13.5px;
+}
+.row:nth-child(even) { background: #fff; }
+.row:hover { border-color: #bccfc3; }
+.row .num { color: var(--muted); font-size: 12.5px; min-width: 12px; text-align: right; }
+.row .num::after { content: " -"; }
+.row .name { flex: 0 0 auto; }
+.row::after { content: "☰"; margin-inline-start: auto; color: #b6b1a1; font-size: 11px; line-height: 1; }
+.row .badge { font-size: 11px; background: var(--green-soft); color: var(--green-dark); border-radius: 3px; }
+
+/* ---------- شريط الحالة ---------- */
+.statusbar {
+  background: #fbfaf5;
+  border-top: 1px solid var(--border);
+  min-height: 34px;
+  font-size: 12.5px;
+  padding: 6px 12px;
+  justify-content: center;
+  gap: 14px;
+}
+.hint { margin-inline-start: 0; flex: 1; text-align: center; color: var(--muted); }
+.status { flex: 0 0 auto; font-weight: 600; }
+
+/* ---------- أزرار عامة ---------- */
+.btn-primary, .btn-ghost, .btn-danger {
+  font-size: 13px;
+  padding: 5px 12px;
+  border-radius: 4px;
+  height: 30px;
+}
+.btn-primary { background: var(--green); border-color: var(--green); font-weight: 600; }
+.btn-ghost { background: #fff; border-color: var(--border); color: #33332f; }
+.btn-ghost:hover:not(:disabled) { background: #f4f2e9; }
+.btn-danger { background: #fff; border-color: #d9a9a3; color: var(--danger); }
+.btn-danger:hover { background: var(--danger-soft); }
+.tall { padding: 5px 18px; }
+
+/* ---------- شاشة الفاتورة ---------- */
+.mode-banner {
+  background: var(--green-soft);
+  border: 1px solid #b9cfc0;
+  color: var(--green-dark);
+  font-weight: 700;
+  font-size: 14px;
+  text-align: center;
+  padding: 7px 12px;
+  border-radius: 4px;
+}
+/* شريط «وضع التعديل» بلون النسخة القديمة: كريمي بحد بني فاتح ونص بني غامق،
+   و«وضع الإدخال» بيفضل زي ما هو بالأخضر */
+.mode-banner.is-edit {
+  background: #fbead0;
+  border-color: #c2a583;
+  color: #75550c;
+}
+
+.invoice { gap: 10px; }
+
+.inv-head {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px 12px;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 14px;
+}
+.inv-fields { flex: 1 1 520px; gap: 10px 14px; align-items: flex-end; }
+.inv-nav { flex: 0 0 auto; gap: 6px; padding-bottom: 1px; }
+.pos { font-size: 13px; color: #3d3d38; }
+.pill { background: var(--green-soft); color: var(--green-dark); border-radius: 3px; font-size: 11.5px; padding: 2px 8px; }
+
+.fld span { font-size: 11.5px; color: var(--muted); }
+.fld input, .fld select {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  height: 30px;
+  font-size: 13px;
+  padding: 3px 8px;
+}
+.fld input:focus, .fld select:focus { outline: none; border-color: var(--green); box-shadow: none; }
+.fld input[readonly] { background: #fff; color: var(--ink); }
+
+/* رقم الفاتورة: رقم كبير بلون أخضر زي النسخة القديمة */
+#view-invoice .inv-fields > .fld:first-child { min-width: 70px; }
+#view-invoice .inv-fields > .fld:first-child input {
+  border: 0;
+  background: transparent;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--green-dark);
+  height: 26px;
+  padding: 0;
+  text-align: right;
+}
+
+.inv-body { background: #fff; border: 1px solid var(--border); border-radius: 6px; }
+.inv-table thead th {
+  background: var(--green-soft);
+  color: #33513f;
+  font-weight: 700;
+  font-size: 12.5px;
+  padding: 8px 10px;
+  border-bottom: 1px solid #cfdcd3;
+}
+.inv-table tbody tr { border-bottom: 1px solid var(--line); }
+.inv-table tbody tr:nth-child(even) { background: #fcfcf8; }
+.inv-table tbody tr:hover { background: var(--green-soft); }
+.inv-table td { padding: 7px 10px; font-size: 13px; }
+.inv-table td.c-item { font-weight: 600; }
+
+.inv-add {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 2px 4px;
+  gap: 10px;
+}
+.inv-add .btn-primary { align-self: flex-end; }
+
+.inv-foot {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 12px;
+  gap: 8px;
+}
+.inv-foot > * { order: 1; }
+.inv-foot .spacer { order: 2; }
+.inv-foot .total-label { order: 3; font-size: 13px; font-weight: 700; color: var(--green-dark); }
+.inv-foot .total-value { order: 3; font-size: 18px; font-weight: 800; color: var(--green-dark); }
+
+.inv-notes { background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; }
+.inv-notes .fld { width: 100%; min-width: 0; }
+.inv-notes input { width: 100%; height: 32px; }
+
+/* ---------- المركز المالي ---------- */
+.recon-head {
+  background: var(--green-soft);
+  color: #33513f;
+  font-weight: 700;
+  border: 1px solid #cfdcd3;
+  border-radius: 4px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+}
+.recon-total { border-radius: 4px; background: #f4f2e9; }
+.recon-line { border-radius: 4px; }
+.rc-sub { border-radius: 4px; border: 1px solid var(--line); background: #fff; }
+.rc-item input { border-radius: 4px; height: 30px; background: #fff; }
+
+/* ---------- ضبط دقيق بعد المراجعة البصرية ---------- */
+.columns { flex-direction: row-reverse; }
+
+.inv-fields { flex: 1 1 0; min-width: 0; }
+.inv-fields .fld { min-width: 118px; }
+.inv-fields .fld.w-sm { min-width: 118px; width: 130px; }
+
+.inv-table th.c-num, .inv-table td.c-num { width: auto; }
+.inv-table th.c-num { text-align: right; }
+.inv-table td.c-num { text-align: right; }
+
+.inv-add { flex-wrap: wrap; }
+.inv-add .fld.grow { flex: 1 1 430px; min-width: 430px; }
+
+.inv-notes input { height: 58px; }
+.inv-add .fld.grow { flex: 1 1 820px; min-width: 820px; }
+
+/* ---------- المركز المالي: ترتيب الأعمدة زي النسخة القديمة ---------- */
+.recon-col:nth-child(1) { order: 2; }
+.recon-col:nth-child(2) { order: 1; }
+.recon-col::before {
+  display: block;
+  background: var(--green-soft);
+  border: 1px solid #cfdcd3;
+  border-radius: 4px;
+  padding: 7px 10px;
+  text-align: center;
+  font-weight: 700;
+  color: #33513f;
+  font-size: 13px;
+}
+.recon-col:nth-child(1)::before { content: "إجمالي المستحقات"; }
+.recon-col:nth-child(2)::before { content: "المطابقة"; }
+.rc-sub input[type="checkbox"] { order: 3; margin: 0; }
+.rc-sub-name { order: 2; }
+.rc-sub-val { order: 1; font-size: 13.5px; }
+.inv-add .fld.grow { flex: 1 1 800px; min-width: 800px; }
+.inv-add .fld.w-xs { width: 70px; min-width: 70px; }
+.inv-add .fld.w-sm { width: 100px; min-width: 100px; }
+.inv-add .btn-primary { padding: 5px 14px; }
+/* فاصل يخلّي صف الإضافة سطرين زي النسخة القديمة */
+.brk { flex-basis: 100%; height: 0; }
+.inv-add .fld.grow { flex: 1 1 auto; min-width: 240px; }
+
+/* ---------- ترتيب حقول رأس الفاتورة زي الصورة القديمة ---------- */
+/* من اليمين: رقم الفاتورة، التاريخ، الخزينة، ثم الحساب والحساب الفرعي */
+.inv-fields .f-no { order: 1; }
+.inv-fields .f-date { order: 2; }
+.inv-fields .f-treasury { order: 3; }
+.inv-fields .f-acc { order: 4; }
+.inv-fields .f-sub { order: 5; }
+
+/* الرصيد الختامي وملخص المخزن: آخر الشريط من الشمال، مش بين أزرار المرجع */
+#st-summary, #sk-summary { order: 9; }
+/* عدّاد «فاتورة س من ص» في آخر الشريط من الشمال زي المرجع */
+.inv-nav #inv-pos { order: 9; }
+
+/* أزرار الخزينة: تحويل قبل تصدير زي المرجع، والزائد في أقصى الشمال */
+#view-treasury .inv-nav #tx-transfer { order: 1; }
+#view-treasury .inv-nav #st-export { order: 2; }
+#view-treasury .inv-nav #tx-add { order: 3; }
+#view-stock .inv-nav #sk-export { order: 1; }
+
+/* ================= ضبط المواضع على صور Rust (الجولة الثانية) ================= */
+
+/* عنوان البطاقة في تبويب الأصناف: على اليمين مش في النص */
+.col-head { justify-content: flex-start; }
+
+/* الشريط العلوي: التبويبات على اليمين والترس لوحده على الشمال */
+.tabs { margin-inline-start: 0; margin-inline-end: auto; }
+.topbar > .gear {
+  align-self: center;
+  background: transparent;
+  border-color: transparent;
+  color: #3a3a36;
+  font-size: 17px;
+  line-height: 1;
+  padding: 2px 9px;
+  height: 28px;
+  border-radius: 4px;
+}
+.topbar > .gear:hover { background: #efeee5; }
+
+/* أزرار النسخ الاحتياطي: في شريط الحالة على الشمال */
+.statusbar { position: relative; }
+.hdr-tools.bottom {
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.hdr-tools.bottom .btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: #7a7568;
+  font-size: 12px;
+  padding: 3px 6px;
+  height: 24px;
+}
+.hdr-tools.bottom .btn-ghost:hover { background: #efeee5; color: #33332f; }
+
+/* عدّاد الفواتير: على يمين أزرار التنقل زي المرجع */
+.inv-nav #inv-pos { order: -1; }
+
+/* ملخص الخزينة / المخزن: سطر فوق الجدول على اليمين */
+.view-summary { display: flex; justify-content: flex-start; padding: 0 4px; min-height: 0; }
+.view-summary .pos { font-size: 12.5px; color: #4a4a45; }
+
+/* سند قبض / سند صرف: زرارين فوق كشف الخزينة في سطر لوحدهم */
+.voucher-bar {
+  flex: 1 0 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 9px;
+  margin-bottom: 2px;
+  border-bottom: 1px dashed var(--border);
+}
+.voucher-hint { font-size: 12px; color: var(--muted); }
+
+/* أزرار الخزينة: تحويل جنب عرض، وتصدير في أقصى الشمال */
+#view-treasury .inv-nav #tx-transfer { order: 1; }
+#view-treasury .inv-nav #tx-add { order: 2; }
+#view-treasury .inv-nav #st-export { order: 3; }
+#view-stock .inv-nav #sk-export { order: 1; }
+
+/* المركز المالي: علامة الاختيار على اليمين والمبلغ على الشمال */
+.rc-sub input[type="checkbox"] { order: 1; }
+.rc-sub-name { order: 2; }
+.rc-sub-val { order: 3; }
+
+/* المركز المالي: العنوان على اليمين والقيمة/الحقل في خانة صغيرة على الشمال */
+.recon-sum .fld {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.recon-sum .fld span { order: 1; font-size: 13px; color: #4a4a45; }
+.recon-sum .fld input { order: 2; width: 140px; height: 26px; text-align: left; direction: ltr; }
+.recon-line b { min-width: 90px; text-align: left; }
+
+/* زر «إضافة للبنك» يبقى زي باقي أزرار الشريط، واللون الأخضر لزر «عرض» بس زي المرجع */
+#view-treasury .inv-nav #tx-add {
+  background: #fff;
+  border-color: var(--border);
+  color: #33332f;
+  font-weight: 400;
+}
+#view-treasury .inv-nav #tx-add:hover { background: #f4f2e9; }
+
+/* ================= الجولة الثالثة: هندسة أدق على صور Rust ================= */
+
+/* قائمة الأصناف في صف الإدخال: صغيرة على اليمين مش بعرض الشريط */
+.inv-add .fld.grow { flex: 0 0 330px; min-width: 330px; }
+
+/* جدول الفاتورة أقصر، وصندوق الملاحظات ياخد المساحة، وأزرار الحفظ تحت الملاحظات */
+#view-invoice .inv-body { flex: 0 0 auto; height: 200px; }
+#view-invoice .inv-notes { flex: 1 1 auto; display: flex; flex-direction: column; }
+#view-invoice .inv-notes .fld { flex: 1 1 auto; }
+#view-invoice .inv-notes input { height: 100%; min-height: 58px; }
+.inv-actions { display: flex; gap: 8px; justify-content: flex-end; padding: 0 2px; }
+
+/* أزرار الخزينة بقت جوه صف الحقول، فمفيش داعي لترتيبها في شريط الأزرار */
+#view-treasury .inv-nav #tx-transfer,
+#view-treasury .inv-nav #tx-add { order: 0; }
+#view-treasury .inv-fields #tx-transfer,
+#view-treasury .inv-fields #tx-add { height: 30px; }
+
+
+/* التحديد زي النسخة القديمة: السطر أزرق فاتح، والخانة اللي اتحددت مربع أزرق أغمق أصغر من السطر بحوال ٣ بكسل من كل ناحية */
+.inv-table tbody tr.sel-row td { background: #dce6f0; }
+.inv-table tbody tr.sel-row:hover td { background: #dce6f0; }
+.inv-table tbody tr.sel-row td.picked {
+  background: #dce6f0;
+  position: relative;
+  z-index: 0;
+}
+.inv-table tbody tr.sel-row td.picked::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  background: #b7cde4;
+  border-radius: 4px;
+  z-index: -1;
+}
+.inv-table td.pickable { cursor: pointer; }
+
+/* تنسيق ثابت لكل نوافذ سهل: «حفظ» أقصى اليمين، «إلغاء» على شماله، و«حذف» أقصى الشمال.
+   الترتيب بصري بالـ order، فترتيب الأزرار في الكود ووظائفها ما اتغيّرتش */
+.dialog-actions { justify-content: flex-start; }
+.dialog-actions > .primary { order: 1; }
+.dialog-actions > button:not(.primary):not(.danger) { order: 2; }
+.dialog-actions > .danger { order: 3; margin-inline-start: auto; }
+
+/* التنسيق الثابت لكل جداول سهل (الفواتير وحركة المخزن والخزينة وأي جدول جديد):
+   العناوين والقيم في نص الخانة أفقي ورأسي، والتحديد بيغيّر اللون بس من غير ما يحرّك النص */
+.inv-table thead th,
+.inv-table thead th.c-num,
+.inv-table tbody td,
+.inv-table tbody td.c-num,
+.inv-table tbody td.c-item,
+.inv-table tbody td.c-date,
+.inv-table tbody td.c-acc,
+.inv-table tbody td.c-notes {
+  text-align: center;
+  vertical-align: middle;
+}
+/* نفس مجموع الحشو الرأسي اللي كان (٧+٧)، بس متوزّع ٩ فوق و٥ تحت عشان الأرقام تتوسّط بصريًا */
+.inv-table tbody td {
+  padding-top: 9px;
+  padding-bottom: 5px;
+}
+
+/* الجداول اللي فيها تحديد بالضغط (حركة المخزن والخزينة): الحشو الرأسي متساوي ٧ و٧
+   عشان الرقم يبقى في نص مربع التحديد بالظبط. مجموع الحشو زي الأول (١٤) فطول السطر ما اتغيّرش،
+   والنص ما بيتنقلش لما تحدد الخانة */
+.inv-table.selectable tbody td {
+  padding-top: 7px;
+  padding-bottom: 7px;
+}
+
+/* أطراف السطر المحدد مدورة زي النسخة القديمة — على السطر المحدد بس.
+   الجداول border-collapse، فبنستخدم clip-path عشان الزوايا تبان */
+.inv-table tbody tr.sel-row > td:first-child {
+  clip-path: inset(0 round 0 5px 5px 0);
+}
+.inv-table tbody tr.sel-row > td:last-child {
+  clip-path: inset(0 round 5px 0 0 5px);
+}
+
+/* اختيار الشخص المرتبط بالحساب الفرعي */
+.subs-add select.person-pick {
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #fff;
+  max-width: 150px;
+}
+.sub .badge {
+  font-size: 11px;
+  background: var(--green-soft);
+  color: var(--green-dark);
+  border-radius: 3px;
+  padding: 1px 6px;
+}
+
+/* ================= الجولة الرابعة: تاب الحسابات + نقدي/آجل ================= */
+
+/* راديو نقدي / آجل في رأس الفاتورة */
+.f-credit { min-width: 132px; }
+.credit-note.wide { flex: 1 1 100%; margin-top: 2px; white-space: normal; }
+.radios { display: flex; gap: 12px; align-items: center; height: 30px; }
+.radios label.radio,
+.radios label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  color: #33332f;
+  cursor: pointer;
+}
+.radios input[type="radio"] { accent-color: var(--green); width: 14px; height: 14px; }
+.credit-note {
+  font-size: 11px;
+  color: #8a6a1f;
+  background: #fbead0;
+  border: 1px solid #e2cda6;
+  border-radius: 3px;
+  padding: 1px 6px;
+  margin-top: 3px;
+  white-space: nowrap;
+}
+#inv-treasury:disabled { background: #f2efe6; color: var(--muted); }
+
+/* تاب الحسابات: كومبو الحساب الرئيسي + تاجات الحسابات الفرعية + كشف الحساب */
+#view-accounts { gap: 10px; }
+.acc-bar { align-items: flex-end; }
+.acc-main-fld { min-width: 210px; }
+.acc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 8px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px 12px;
+  min-height: 56px;
+}
+/* التاج (الشكل المختار ج): الأيقونة والاسم مجموعة واحدة في منتصف التاج أفقيًا ورأسيًا */
+.tag-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 18px;
+  border: 1px solid var(--green);
+  border-radius: 17px;
+  background: #fff;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tag-chip:hover { background: var(--green-soft); }
+.tag-chip .tag-name { display: inline; }
+/* علامة + / ×: في منتصف ارتفاع الاسم بالظبط */
+.tag-chip .sign {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--green);
+  transform: translateY(2px);
+}
+.tag-chip.on { background: var(--green); border-color: var(--green); color: #fff; }
+.tag-chip.on:hover { background: var(--green-dark); }
+.tag-chip.on .sign { color: #fff; transform: translateY(3px); }
+#view-accounts .inv-body { flex: 1 1 auto; min-height: 220px; overflow: auto; }
+#view-accounts .inv-foot { margin-top: 6px; }
+/* فوتر الكشف: إجمالي المدين + إجمالي الدائن + الرصيد */
+.acc-stmt-foot { display: flex; align-items: baseline; justify-content: flex-start; gap: 28px; }
+.acc-stmt-foot .acc-tot { display: flex; align-items: baseline; gap: 8px; }
+.acc-stmt-foot .acc-tot-lbl { font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.acc-stmt-foot .acc-tot b { font-size: 15px; font-weight: 800; color: var(--ink); }
+.acc-stmt-foot .acc-tot.bal .acc-tot-lbl { color: var(--green-dark); }
+.acc-stmt-foot .acc-tot.bal b { font-size: 18px; }
+.acc-stmt-head { display: flex; align-items: center; justify-content: space-between; padding: 0 2px; }
+.acc-stmt-title { font-size: 15px; font-weight: 700; color: var(--green-dark); }
+.acc-stmt-tools { display: flex; gap: 8px; align-items: center; }
+.bal-cell { font-weight: 700; }
+.bal-cell.pos { color: var(--ink); }
+.bal-cell.neg { color: var(--danger); }
+.total-value.pos { color: var(--green-dark); }
+.total-value.neg { color: var(--danger); }
+.side-tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 3px;
+  padding: 0 5px;
+  margin-inline-start: 6px;
+  vertical-align: middle;
+}
+.side-tag.side-credit { background: var(--danger-soft); color: var(--danger); }
+.side-tag.side-debit { background: var(--green-soft); color: var(--green-dark); }
+
+/* حقول التاريخ النصية (يوم/شهر/سنة) */
+input.bad { border-color: #b03a2e; background: #fdf0ee; }
+
+/* سطر ملخص أسفل جدول الخزينة: على الشمال */
+.stmt-foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px 10px;
+  font-size: 12.5px;
+  color: #4a4a45;
+}
+.stmt-foot bdi { font-weight: 700; color: #2f2f2b; }
+.stmt-foot bdi.neg { color: #b03a2e; }
+
+/* تاجات الحساب الفرعي في الفاتورة (نفس شكل تاجات تبويب الحسابات) */
+.inv-sub-bar { display: flex; align-items: center; gap: 12px; padding: 10px 4px 0; }
+.inv-sub-lbl { font-size: 12.5px; color: #6b6a60; white-space: nowrap; }
+.inv-chips { flex: 1 1 auto; min-height: 46px; padding: 6px 10px; gap: 8px; }
+.inv-chips .tag-chip { height: 30px; padding: 0 14px; font-size: 13.5px; border-radius: 15px; }

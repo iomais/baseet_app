@@ -1,0 +1,127 @@
+// اختبار: سند القبض وسند الصرف — أثرهما على الخزينة ورصيد الحساب وكشفي الحساب والخزينة
+use sahl_core::accounts::{account_statement, view};
+use sahl_core::model::{Db, Invoice, Line, Named, Person};
+use sahl_core::treasury::{delete_tx, next_voucher_no, save_voucher, statement_data};
+
+fn named(id: u32, name: &str) -> Named {
+    Named {
+        id,
+        name: name.to_string(),
+        service: false,
+        last_price: None,
+        subs: vec![],
+        person: None,
+        opening: 0.0,
+    }
+}
+
+fn db_with_customer() -> Db {
+    let mut db = Db::default();
+    db.persons.push(Person { id: 1, name: "عيسى".into(), employee: false, supplier: false, customer: true });
+    let mut acc = named(1, "العملاء");
+    let mut sub = named(11, "عيسى");
+    sub.person = Some(1);
+    acc.subs.push(sub);
+    db.accounts.push(acc);
+    db.treasuries.push(named(1, "درج النقدية"));
+    db.treasuries.push(named(2, "خزينة البنك"));
+    // فاتورة بيع آجلة 1000 → العميل عليه 1000
+    db.invoices.push(Invoice {
+        kind: 1,
+        no: 1,
+        date: "2026-12-01".to_string(),
+        account: Some(1),
+        sub: Some(11),
+        treasury: None,
+        notes: String::new(),
+        credit: true,
+        lines: vec![Line { item: 1, qty: 1.0, price: 1000.0 }],
+        saved: true,
+    });
+    db
+}
+
+#[test]
+fn receipt_voucher_adds_to_treasury_and_settles_account() {
+    let mut db = db_with_customer();
+    assert_eq!(view(&db).rows[0].balance, 1000.0); // عليه 1000
+
+    // سند قبض 400 على درج النقدية
+    let msg = save_voucher(&mut db, None, 1, "2026-12-05", 1, 11, 1, "400", "دفعة من العميل").unwrap();
+    assert!(msg.contains("سند قبض رقم 1"));
+    assert_eq!(db.person_tx.len(), 1);
+    assert_eq!(db.person_tx[0].vno, 1);
+    assert_eq!(next_voucher_no(&db, 1), 2);
+
+    // رصيد الحساب قلّ 400
+    assert_eq!(view(&db).rows[0].balance, 600.0);
+
+    // كشف الخزينة: وارد 400 باسم السند
+    let from = chrono::NaiveDate::from_ymd_opt(2026, 12, 1).unwrap();
+    let to = chrono::NaiveDate::from_ymd_opt(2026, 12, 31).unwrap();
+    let rows = statement_data(&db, 1, from, to);
+    let row = rows.iter().find(|r| r.movement.contains("سند قبض")).expect("سطر السند في كشف الخزينة");
+    assert_eq!(row.income, Some(400.0));
+    assert_eq!(row.outgo, None);
+    assert_eq!(row.account, "العملاء / عيسى");
+    assert_eq!(rows.last().unwrap().balance, Some(400.0));
+
+    // كشف الحساب: دائن 400 بمصدره
+    let st = account_statement(&db, 1, 11, "2026-12-01", "2026-12-31").unwrap();
+    let line = st.rows.iter().find(|r| r.movement.contains("سند قبض")).expect("سطر السند في كشف الحساب");
+    assert_eq!(line.credit, "400");
+    assert_eq!(line.debit, "");
+    assert!(line.movement.contains("سند قبض رقم 1 — إلى خزينة درج النقدية"));
+    assert_eq!(st.balance, 600.0);
+}
+
+#[test]
+fn payment_voucher_takes_from_treasury_and_settles_supplier() {
+    // مورد عليه فاتورة شراء آجلة بس (من غير فاتورة بيع)
+    let mut db = db_with_customer();
+    db.persons[0].customer = false;
+    db.persons[0].supplier = true;
+    db.invoices.clear();
+    // فاتورة شراء آجلة 900 → المورد له 900
+    db.invoices.push(Invoice {
+        kind: 0,
+        no: 2,
+        date: "2026-12-02".to_string(),
+        account: Some(1),
+        sub: Some(11),
+        treasury: None,
+        notes: String::new(),
+        credit: true,
+        lines: vec![Line { item: 1, qty: 1.0, price: 900.0 }],
+        saved: true,
+    });
+
+    // سند صرف 300 من خزينة البنك
+    save_voucher(&mut db, None, 2, "2026-12-06", 1, 11, 2, "300", "سداد جزء").unwrap();
+    assert_eq!(next_voucher_no(&db, 2), 2);
+
+    let from = chrono::NaiveDate::from_ymd_opt(2026, 12, 1).unwrap();
+    let to = chrono::NaiveDate::from_ymd_opt(2026, 12, 31).unwrap();
+    let rows = statement_data(&db, 2, from, to);
+    let row = rows.iter().find(|r| r.movement.contains("سند صرف")).expect("سطر السند في كشف الخزينة");
+    assert_eq!(row.outgo, Some(300.0));
+    assert_eq!(rows.last().unwrap().balance, Some(-300.0));
+
+    // الرصيد: شراء آجل 900 (له) − سداد 300 = −600 (له 600)
+    assert_eq!(view(&db).rows[0].balance, -600.0);
+
+    // الحذف يرجّع الرصيد زي الأول
+    let no = db.person_tx[0].no;
+    delete_tx(&mut db, no).unwrap();
+    assert_eq!(view(&db).rows[0].balance, -900.0);
+
+    // التعديل بيحافظ على رقم السند
+    let mut db2 = db_with_customer();
+    save_voucher(&mut db2, None, 1, "2026-12-05", 1, 11, 1, "400", "").unwrap();
+    let no2 = db2.person_tx[0].no;
+    save_voucher(&mut db2, Some(no2), 1, "2026-12-05", 1, 11, 1, "250", "تعديل").unwrap();
+    assert_eq!(db2.person_tx.len(), 1);
+    assert_eq!(db2.person_tx[0].vno, 1);
+    assert_eq!(db2.person_tx[0].amount, 250.0);
+    assert_eq!(view(&db2).rows[0].balance, 750.0);
+}
