@@ -190,7 +190,40 @@ pub fn first_month(db: &Db, acc: u32, sub: u32) -> String {
             take(&t.date);
         }
     }
+    for r in db.trader_rows.iter().filter(|r| r.acc == acc && r.sub == sub) {
+        take(&r.date);
+    }
     first.unwrap_or_else(|| chrono::Local::now().format("%Y-%m").to_string())
+}
+
+// رصيد الحساب كله (كل الشهور): الافتتاحي + الفواتير + السندات + السطور المستوردة.
+// موجب = عليه (هو اللي علينا)، سالب = له (إحنا اللي علينا). التحويلات العادية مش داخلة هنا.
+pub fn balance_all(db: &Db, acc: u32, sub: u32) -> f64 {
+    let ep = Ep::Per(acc, sub);
+    let mut b = sub_opening(db, acc, sub);
+    for inv in db
+        .invoices
+        .iter()
+        .filter(|i| i.saved && i.kind == 0 && i.account == Some(acc) && i.sub == Some(sub))
+    {
+        let total: f64 = inv.lines.iter().map(|l| l.qty * l.price).sum();
+        b += if inv.credit { total } else { 0.0 };
+    }
+    for t in &db.person_tx {
+        if t.vkind == 0 {
+            continue;
+        }
+        if t.to_ep() == ep {
+            b -= t.amount;
+        }
+        if t.from_ep() == ep {
+            b += t.amount;
+        }
+    }
+    for r in db.trader_rows.iter().filter(|r| r.acc == acc && r.sub == sub) {
+        b += r.total - r.paid;
+    }
+    b
 }
 
 pub fn ledger(db: &Db, acc: u32, sub: u32, month: &str) -> LedgerView {
@@ -274,6 +307,29 @@ pub fn ledger(db: &Db, acc: u32, sub: u32, month: &str) -> LedgerView {
             notes: t.notes.clone(),
             inv: -1,
             tx: t.no as i32,
+        });
+    }
+
+    // سطور مستوردة من برنامج matching (تاريخ قديم): بتظهر زي ما هي وبعلامة «مستورد»
+    for r in db.trader_rows.iter().filter(|r| r.acc == acc && r.sub == sub) {
+        // سطر من غير تاريخ: بيتحسب في الترحيل (زي matching) ومش بيتعرض في شهر معيّن
+        let d = parse_date(&r.date).unwrap_or_else(|| NaiveDate::from_ymd_opt(1900, 1, 1).unwrap());
+        evs.push(Ev {
+            date: d,
+            order: 3,
+            source: "مستورد".into(),
+            movement: if r.note.is_empty() { "سطر مستورد".into() } else { r.note.clone() },
+            qty: r.qty,
+            cows: r.cows,
+            goats: r.goats,
+            sheep: r.sheep,
+            price: r.price,
+            price_text: if r.price.abs() > 0.0005 { fmt_money(r.price) } else { String::new() },
+            total: r.total,
+            paid: r.paid,
+            notes: String::new(),
+            inv: -1,
+            tx: -1,
         });
     }
 

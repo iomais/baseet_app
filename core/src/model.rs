@@ -42,6 +42,34 @@ pub struct Invoice {
     pub saved: bool,
 }
 
+// سطر دفتر مستورد من برنامج matching: بيتحفظ زي ما هو عشان الأرقام تفضل مطابقة بالقرش
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub struct TraderRow {
+    #[serde(default)]
+    pub acc: u32,
+    #[serde(default)]
+    pub sub: u32,
+    pub date: String,
+    #[serde(default)]
+    pub note: String,
+    #[serde(default)]
+    pub qty: f64,
+    #[serde(default)]
+    pub cows: f64,
+    #[serde(default)]
+    pub goats: f64,
+    #[serde(default)]
+    pub sheep: f64,
+    #[serde(default)]
+    pub price: f64,
+    #[serde(default)]
+    pub total: f64,
+    #[serde(default)]
+    pub paid: f64,
+    #[serde(default)]
+    pub imported: bool,
+}
+
 // عدد حيوانات (أبقار/ماعز/خراف) — للذبح والرصيد الافتتاحي
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct SlaughterCount {
@@ -196,6 +224,8 @@ pub struct Db {
     #[serde(default)]
     pub recon: Recon,
     // الذبح: سطور يومية، إجماليات شهور مستوردة، ورصيد افتتاحي
+    #[serde(default)]
+    pub trader_rows: Vec<TraderRow>,
     #[serde(default)]
     pub slaughter_daily: Vec<SlaughterDay>,
     #[serde(default)]

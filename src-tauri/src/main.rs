@@ -10,6 +10,7 @@ use sahl_core::recon::ReconView;
 use sahl_core::accounts::{AccountStmt, AccountView};
 use sahl_core::store::{ItemInfoDto, ListsDto, StatementDto, StockViewDto, Store, TxDefaults};
 use sahl_core::ledger::LedgerView;
+use sahl_core::import::{self, ImportReport};
 use sahl_core::slaughter::{SlaughterAnnualView, SlaughterDailyView};
 use sahl_core::treasury::{EpOption, TxDto, VoucherDto, VoucherOptions};
 use tauri::State;
@@ -302,6 +303,18 @@ fn tx_save_transfer(
 #[tauri::command]
 fn tx_delete(state: State<AppState>, no: u32) -> Result<String, String> {
     lock(&state)?.tx_delete(no)
+}
+
+// ---------- استيراد داتا matching ----------
+
+#[tauri::command]
+fn import_matching(state: State<AppState>, path: String) -> Result<ImportReport, String> {
+    let json = std::fs::read_to_string(&path).map_err(|e| format!("مش قادر أقرأ الملف:\n{}\n{}", path, e))?;
+    let data = import::parse(&json)?;
+    let mut st = lock(&state)?;
+    let rep = import::apply(&mut st.db, &data);
+    st.persist()?;
+    Ok(import::verify(&st.db, &data, rep))
 }
 
 // ---------- الذبح اليومي والسنوي ----------
@@ -660,6 +673,7 @@ fn main() {
             statement, item_statement, tx_options, tx_detail, tx_defaults, tx_save_add, tx_save_transfer, tx_delete,
             voucher_options, voucher_detail, voucher_save, trader_ledger,
             slaughter_daily, slaughter_annual, slaughter_save_day, slaughter_delete_day, slaughter_set_opening,
+            import_matching,
             stock_view, recon_view, recon_toggle, recon_set_name, recon_set_amount,
             recon_set_field, recon_add, recon_remove,
             export_stock_xlsx, export_statement_xlsx, db_export, db_import,

@@ -31,6 +31,12 @@ pub fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
          CREATE TABLE IF NOT EXISTS persons (
              pos INTEGER NOT NULL, id INTEGER PRIMARY KEY, name TEXT NOT NULL,
              employee INTEGER NOT NULL DEFAULT 0, supplier INTEGER NOT NULL DEFAULT 0, customer INTEGER NOT NULL DEFAULT 0);
+         CREATE TABLE IF NOT EXISTS trader_rows (
+             pos INTEGER PRIMARY KEY, acc INTEGER NOT NULL, sub INTEGER NOT NULL,
+             date TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
+             qty REAL NOT NULL DEFAULT 0, cows REAL NOT NULL DEFAULT 0, goats REAL NOT NULL DEFAULT 0,
+             sheep REAL NOT NULL DEFAULT 0, price REAL NOT NULL DEFAULT 0,
+             total REAL NOT NULL DEFAULT 0, paid REAL NOT NULL DEFAULT 0, imported INTEGER NOT NULL DEFAULT 1);
          CREATE TABLE IF NOT EXISTS slaughter_daily (
              date TEXT PRIMARY KEY, cows REAL NOT NULL DEFAULT 0,
              goats REAL NOT NULL DEFAULT 0, sheep REAL NOT NULL DEFAULT 0);
@@ -75,7 +81,7 @@ pub fn save_db(conn: &Connection, db: &Db) -> rusqlite::Result<()> {
     let tx = conn.unchecked_transaction()?;
     for t in [
         "meta", "items", "accounts", "sub_accounts", "treasuries", "invoices", "invoice_lines", "treasury_tx",
-        "persons", "person_tx", "slaughter_daily", "slaughter_annual",
+        "persons", "person_tx", "slaughter_daily", "slaughter_annual", "trader_rows",
     ] {
         tx.execute(&format!("DELETE FROM {}", t), [])?;
     }
@@ -136,6 +142,13 @@ pub fn save_db(conn: &Connection, db: &Db) -> rusqlite::Result<()> {
             "INSERT INTO person_tx (no, date, from_acc, from_sub, to_acc, to_sub, amount, notes, from_tr, to_tr, vkind, vno)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
         )?;
+        let mut tr = tx.prepare(
+            "INSERT INTO trader_rows (pos, acc, sub, date, note, qty, cows, goats, sheep, price, total, paid, imported)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+        )?;
+        for (p, r) in db.trader_rows.iter().enumerate() {
+            tr.execute(params![p as i64, r.acc, r.sub, r.date, r.note, r.qty, r.cows, r.goats, r.sheep, r.price, r.total, r.paid, r.imported])?;
+        }
         let mut sd = tx.prepare("INSERT INTO slaughter_daily (date, cows, goats, sheep) VALUES (?1, ?2, ?3, ?4)")?;
         for d in &db.slaughter_daily {
             sd.execute(params![d.date, d.cows, d.goats, d.sheep])?;
@@ -171,6 +184,16 @@ pub fn load_db(conn: &Connection) -> rusqlite::Result<Db> {
     db.slaughter_opening = meta("slaughter_opening")
         .and_then(|v| serde_json::from_str(&v).ok())
         .unwrap_or_default();
+    db.trader_rows = conn
+        .prepare("SELECT acc, sub, date, note, qty, cows, goats, sheep, price, total, paid, imported FROM trader_rows ORDER BY pos")?
+        .query_map([], |r| {
+            Ok(TraderRow {
+                acc: r.get(0)?, sub: r.get(1)?, date: r.get(2)?, note: r.get(3)?,
+                qty: r.get(4)?, cows: r.get(5)?, goats: r.get(6)?, sheep: r.get(7)?,
+                price: r.get(8)?, total: r.get(9)?, paid: r.get(10)?, imported: r.get(11)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
     db.slaughter_daily = conn
         .prepare("SELECT date, cows, goats, sheep FROM slaughter_daily ORDER BY date")?
         .query_map([], |r| {

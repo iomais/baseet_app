@@ -14,11 +14,15 @@ pub fn recon_subs(db: &Db) -> Vec<(u32, u32)> {
         .collect()
 }
 
-// رصيد الحساب الفرعي = اللي دخله من تحويلات − اللي خرج منه (موجب = فلوس معاه، يعني مستحق لينا)
+// رصيد الحساب الفرعي باتفاقية matching: المدفوع − الإجمالي (+ التحويلات العادية).
+// موجب = له (إحنا اللي علينا)، سالب = عليه. التحويلات العادية (مش السندات) بتزود الرصيد،
+// والفواتير الآجلة والسندات والسطور المستوردة بتيجي من دفتر المورد.
 pub fn sub_balance(db: &Db, acc: u32, sub: u32) -> f64 {
     let ep = Ep::Per(acc, sub);
-    db.person_tx
+    let plain: f64 = db
+        .person_tx
         .iter()
+        .filter(|t| t.vkind == 0)
         .map(|t| {
             let mut d = 0.0;
             if t.to_ep() == ep {
@@ -29,7 +33,8 @@ pub fn sub_balance(db: &Db, acc: u32, sub: u32) -> f64 {
             }
             d
         })
-        .sum()
+        .sum();
+    plain - crate::ledger::balance_all(db, acc, sub)
 }
 
 #[derive(Clone, Copy)]
