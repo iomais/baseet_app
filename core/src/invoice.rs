@@ -10,19 +10,23 @@ use crate::text::{fmt_qty, parse_date, parse_num};
 
 // ====================== قواعد المخزون ======================
 
-// رصيد الصنف = كل المشتريات - كل المبيعات
+// رصيد الصنف = الرصيد الافتتاحي + كل المشتريات - كل المبيعات
 pub fn stock(db: &Db, item: u32) -> f64 {
-    db.invoices
+    let opening = db.items.iter().find(|i| i.id == item).map(|i| i.opening).unwrap_or(0.0);
+    opening
+        + db.invoices
         .iter()
         .flat_map(|i| i.lines.iter().map(move |l| (i.kind, l)))
         .filter(|(_, l)| l.item == item)
         .map(|(k, l)| if k == 1 { -l.qty } else { l.qty })
-        .sum()
+        .sum::<f64>()
 }
 
-// المتاح للبيع = مشتريات محفوظة - كل المبيعات (المحفوظة والمسودات)
+// المتاح للبيع = الرصيد الافتتاحي + مشتريات محفوظة - كل المبيعات (المحفوظة والمسودات)
 pub fn available_for_sale(db: &Db, item: u32) -> f64 {
-    db.invoices
+    let opening = db.items.iter().find(|i| i.id == item).map(|i| i.opening).unwrap_or(0.0);
+    opening
+        + db.invoices
         .iter()
         .flat_map(|i| i.lines.iter().map(move |l| (i, l)))
         .filter(|(_, l)| l.item == item)
@@ -35,7 +39,7 @@ pub fn available_for_sale(db: &Db, item: u32) -> f64 {
                 0.0
             }
         })
-        .sum()
+        .sum::<f64>()
 }
 
 // لا بيع لصنف له كمية من غير رصيد كافي في المخزن (الأصناف الخدمية مستثناة)

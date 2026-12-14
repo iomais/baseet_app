@@ -121,6 +121,8 @@ function renderInvoice(v) {
   el('inv-total').textContent = v.total_text || '0';
   el('inv-undo').disabled = !v.can_undo;
   el('inv-save').disabled = v.saved || v.lines.length === 0 || subRequired();
+  // الاستيراد من matching للشراء بس
+  el('inv-import').hidden = v.kind !== 0;
 
   const body = el('inv-lines');
   body.textContent = '';

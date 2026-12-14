@@ -63,7 +63,9 @@ pub fn rows(db: &Db, from: NaiveDate, to: NaiveDate) -> Vec<StockRow> {
         .enumerate()
         .filter(|(_, it)| !it.service)
         .map(|(pos, it)| {
-            let (opening, purchases, sales) = sums.get(&it.id).copied().unwrap_or((0.0, 0.0, 0.0));
+            let (before, purchases, sales) = sums.get(&it.id).copied().unwrap_or((0.0, 0.0, 0.0));
+            // الرصيد الافتتاحي للصنف + حركة الفواتير قبل الفترة
+            let opening = it.opening + before;
             StockRow {
                 uid: it.id,
                 code: pos + 1,

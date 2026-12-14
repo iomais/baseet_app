@@ -269,6 +269,7 @@ function openDialog(kind, index) {
 function dialogShell(title) {
   const box = el('dialog');
   box.textContent = '';
+  box.className = 'dialog';
   const h = document.createElement('h2');
   h.textContent = title;
   const err = document.createElement('div');

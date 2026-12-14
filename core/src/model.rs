@@ -15,7 +15,7 @@ pub struct Named {
     #[serde(default)]
     pub person: Option<u32>, // للحسابات الفرعية فقط: الشخص المرتبط من قائمة الأشخاص
     #[serde(default)]
-    pub opening: f64, // للحسابات الفرعية فقط: الرصيد الافتتاحي (موجب = عليه، سالب = له)
+    pub opening: f64, // الرصيد الافتتاحي: للأصناف = رصيد المخزون قبل أي فاتورة، وللحسابات الفرعية = موجب عليه وسالب له
 }
 
 #[derive(Clone, Serialize, Deserialize)]

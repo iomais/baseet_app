@@ -373,6 +373,36 @@ fn recon_remove(state: State<AppState>, grp: u8, index: usize) -> Result<ReconVi
     lock(&state)?.recon_remove(grp, index)
 }
 
+// ---------- الاستيراد من matching ----------
+
+// اختيار ملف hesabat_data.json وعرض السطور الجديدة (بدون أي تعديل على البيانات)
+#[tauri::command]
+fn matching_open(state: State<AppState>) -> Result<Option<sahl_core::matching::ImportPreview>, String> {
+    let Some(path) = rfd::FileDialog::new()
+        .set_title("استيراد من matching")
+        .add_filter("ملف matching", &["json"])
+        .pick_file()
+    else {
+        return Ok(None); // المستخدم ألغى
+    };
+    let s = lock(&state)?;
+    Ok(Some(s.matching_preview(&path)?))
+}
+
+// تأكيد الاستيراد: فاتورة شراء واحدة من السطور المعدّلة
+#[tauri::command]
+fn matching_commit(
+    state: State<AppState>,
+    date: String,
+    file: String,
+    lines: Vec<sahl_core::matching::ImportLine>,
+    slaughter: Vec<sahl_core::matching::SlaughterLine>,
+    opening: Vec<sahl_core::matching::OpeningLine>,
+    seen: Vec<String>,
+) -> Result<sahl_core::matching::ImportOutcome, String> {
+    lock(&state)?.matching_commit(&date, &lines, &slaughter, &opening, seen, &file)
+}
+
 // ---------- تصدير Excel ----------
 
 // بنختار مكان الحفظ الأول (بدون ما نمسك البيانات)، وبعدين نصدّر
@@ -626,6 +656,7 @@ fn main() {
             stock_view, recon_view, recon_toggle, recon_set_name, recon_set_amount,
             recon_set_field, recon_add, recon_remove,
             export_stock_xlsx, export_statement_xlsx, db_export, db_import,
+            matching_open, matching_commit,
             names_export, names_import, reset_state, db_reset, update_run
         ])
         .run(tauri::generate_context!());

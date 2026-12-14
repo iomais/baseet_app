@@ -12,6 +12,21 @@ pub struct Settings {
     pub export_dir: Option<String>,
     #[serde(default)]
     pub import_dir: Option<String>,
+    #[serde(default)]
+    pub matching_import: Option<MatchingImport>,
+}
+
+// آخر استيراد من matching: وقته، والملف، وبصمات السطور اللي اتستوردت.
+// بصمة السطر = حقول العملية (التاريخ والنوع والعدد والسعر)، من غير المدفوع والملاحظات،
+// فلو سجّل دفعة أو صحّح ملاحظة في matching بعد كده مش هيتستورد السطر تاني.
+#[derive(Default, Clone, Serialize, Deserialize)]
+pub struct MatchingImport {
+    #[serde(default)]
+    pub at: String,
+    #[serde(default)]
+    pub file: String,
+    #[serde(default)]
+    pub seen: Vec<String>,
 }
 
 pub fn load_settings() -> Settings {

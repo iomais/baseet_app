@@ -3,6 +3,7 @@ pub mod accounts;
 pub mod db;
 pub mod invoice;
 pub mod lists;
+pub mod matching;
 pub mod model;
 pub mod paths;
 pub mod recon;
