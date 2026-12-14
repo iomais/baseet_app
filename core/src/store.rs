@@ -8,9 +8,10 @@ use serde::Serialize;
 use crate::db::{db_has_data, load_db, open_db, save_db};
 use crate::invoice::{available_for_sale, item_code, last_purchase_price, stock, InvSession, InvoiceView};
 use crate::treasury::{
-    delete_tx, ep_options, ep_parse, save_add, save_transfer, statement, tx_detail, EpOption, StmtRow,
-    TxDto,
+    delete_tx, ep_options, ep_parse, save_add, save_transfer, save_voucher, statement, tx_detail,
+    voucher_detail, voucher_options, EpOption, StmtRow, TxDto, VoucherDto, VoucherOptions,
 };
+use crate::ledger::{self, LedgerView};
 use crate::lists::{self, kind_from_str};
 use crate::model::*;
 use crate::paths::db_path;
@@ -701,6 +702,43 @@ impl Store {
         delete_tx(&mut self.db, no)?;
         self.persist()?;
         Ok("تم حذف الحركة".to_string())
+    }
+
+    // ---------- دفتر المورد ----------
+
+    pub fn trader_ledger(&self, acc: u32, sub: u32, month: &str) -> LedgerView {
+        ledger::ledger(&self.db, acc, sub, month)
+    }
+
+    // ---------- سندات القبض والصرف ----------
+
+    pub fn voucher_options(&self) -> VoucherOptions {
+        voucher_options(&self.db)
+    }
+
+    pub fn voucher_detail(&self, no: u32) -> Option<VoucherDto> {
+        voucher_detail(&self.db, no)
+    }
+
+    pub fn voucher_save(
+        &mut self,
+        cur: Option<u32>,
+        vkind: u8,
+        date: &str,
+        account: &str,
+        treasury: &str,
+        amount: &str,
+        notes: &str,
+    ) -> Result<String, String> {
+        let Ep::Per(acc, sub) = ep_parse(account).ok_or("اختر الحساب")? else {
+            return Err("اختر الحساب من القائمة".into());
+        };
+        let Ep::Tr(tr) = ep_parse(treasury).ok_or("اختر الخزينة")? else {
+            return Err("اختر الخزينة من القائمة".into());
+        };
+        let msg = save_voucher(&mut self.db, cur, vkind, date, acc, sub, tr, amount, notes)?;
+        self.persist()?;
+        Ok(msg)
     }
 }
 

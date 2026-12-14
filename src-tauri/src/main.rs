@@ -9,7 +9,8 @@ use sahl_core::invoice::InvoiceView;
 use sahl_core::recon::ReconView;
 use sahl_core::accounts::{AccountStmt, AccountView};
 use sahl_core::store::{ItemInfoDto, ListsDto, StatementDto, StockViewDto, Store, TxDefaults};
-use sahl_core::treasury::{EpOption, TxDto};
+use sahl_core::ledger::LedgerView;
+use sahl_core::treasury::{EpOption, TxDto, VoucherDto, VoucherOptions};
 use tauri::State;
 
 struct AppState(Mutex<Store>);
@@ -300,6 +301,39 @@ fn tx_save_transfer(
 #[tauri::command]
 fn tx_delete(state: State<AppState>, no: u32) -> Result<String, String> {
     lock(&state)?.tx_delete(no)
+}
+
+// ---------- دفتر المورد ----------
+
+#[tauri::command]
+fn trader_ledger(state: State<AppState>, acc: u32, sub: u32, month: String) -> Result<LedgerView, String> {
+    Ok(lock(&state)?.trader_ledger(acc, sub, &month))
+}
+
+// ---------- سندات القبض والصرف ----------
+
+#[tauri::command]
+fn voucher_options(state: State<AppState>) -> Result<VoucherOptions, String> {
+    Ok(lock(&state)?.voucher_options())
+}
+
+#[tauri::command]
+fn voucher_detail(state: State<AppState>, no: u32) -> Result<Option<VoucherDto>, String> {
+    Ok(lock(&state)?.voucher_detail(no))
+}
+
+#[tauri::command]
+fn voucher_save(
+    state: State<AppState>,
+    cur: Option<u32>,
+    vkind: u8,
+    date: String,
+    account: String,
+    treasury: String,
+    amount: String,
+    notes: String,
+) -> Result<String, String> {
+    lock(&state)?.voucher_save(cur, vkind, &date, &account, &treasury, &amount, &notes)
 }
 
 // ---------- حركة المخزن ----------
@@ -596,6 +630,7 @@ fn main() {
             inv_undo, inv_save, inv_delete, inv_go, inv_switch_kind, inv_seek,
             accounts_view, account_statement, set_sub_opening,
             statement, item_statement, tx_options, tx_detail, tx_defaults, tx_save_add, tx_save_transfer, tx_delete,
+            voucher_options, voucher_detail, voucher_save, trader_ledger,
             stock_view, recon_view, recon_toggle, recon_set_name, recon_set_amount,
             recon_set_field, recon_add, recon_remove,
             export_stock_xlsx, export_statement_xlsx, db_export, db_import,

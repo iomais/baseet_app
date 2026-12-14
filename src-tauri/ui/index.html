@@ -100,6 +100,11 @@
 
     <section class="invoice" id="view-treasury" hidden>
       <div class="inv-head">
+        <div class="voucher-bar">
+          <button class="btn-primary tall" id="v-receipt">سند قبض</button>
+          <button class="btn-primary tall" id="v-payment">سند صرف</button>
+          <span class="voucher-hint">سند قبض: مبلغ داخل الخزينة من حساب • سند صرف: مبلغ خارج من الخزينة إلى حساب</span>
+        </div>
         <div class="inv-fields">
           <label class="fld"><span>الخزينة</span><select id="st-treasury"></select></label>
           <label class="fld w-sm"><span>من تاريخ</span><input id="st-from" type="date" /></label>
@@ -202,8 +207,19 @@
     <section class="invoice" id="view-accounts" hidden>
       <div class="inv-head acc-bar">
         <label class="fld acc-main-fld"><span>الحساب الرئيسي</span><select id="acc-main"></select></label>
-        <label class="fld w-sm"><span>من تاريخ</span><input id="acc-from" type="date" /></label>
-        <label class="fld w-sm"><span>إلى تاريخ</span><input id="acc-to" type="date" /></label>
+        <label class="fld w-sm"><span>الشهر</span><select id="acc-month"></select></label>
+        <button class="btn-ghost" id="acc-prev">‹ السابق</button>
+        <button class="btn-ghost" id="acc-next">التالي ›</button>
+        <span class="spacer"></span>
+        <div class="fld">
+          <span>العرض</span>
+          <div class="radios">
+            <label><input type="radio" name="acc-view" value="ledger" checked /><span>دفتر</span></label>
+            <label><input type="radio" name="acc-view" value="stmt" /><span>كشف حساب</span></label>
+          </div>
+        </div>
+        <input id="acc-from" type="date" hidden />
+        <input id="acc-to" type="date" hidden />
       </div>
 
       <div class="acc-chips" id="acc-chips"></div>
@@ -216,7 +232,30 @@
           <button class="btn-ghost" id="acc-collect">تحصيل من الحساب</button>
         </div>
       </div>
-      <div class="inv-body">
+      <div class="inv-body" id="acc-ledger-wrap">
+        <table class="inv-table stmt ledger">
+          <thead>
+            <tr>
+              <th class="c-date">التاريخ</th>
+              <th class="c-item">البيان</th>
+              <th class="c-src">المصدر</th>
+              <th class="c-num">كمية</th>
+              <th class="c-num">أبقار</th>
+              <th class="c-num">ماعز</th>
+              <th class="c-num">خراف</th>
+              <th class="c-num">سعر</th>
+              <th class="c-num">إجمالي</th>
+              <th class="c-num">مدفوع</th>
+              <th class="c-notes">ملاحظات</th>
+              <th class="c-num c-bal">الرصيد</th>
+            </tr>
+          </thead>
+          <tbody id="acc-ledger-rows"></tbody>
+          <tfoot id="acc-ledger-foot"></tfoot>
+        </table>
+      </div>
+
+      <div class="inv-body" id="acc-stmt-wrap" hidden>
         <table class="inv-table selectable">
           <thead>
             <tr>
@@ -230,7 +269,7 @@
           <tbody id="acc-stmt-rows"></tbody>
         </table>
       </div>
-      <div class="inv-foot acc-stmt-foot">
+      <div class="inv-foot acc-stmt-foot" id="acc-stmt-foot">
         <div class="acc-tot"><span class="acc-tot-lbl">إجمالي المدين (المدفوع)</span><b id="acc-sum-debit">0</b></div>
         <div class="acc-tot"><span class="acc-tot-lbl">إجمالي الدائن (المستحق)</span><b id="acc-sum-credit">0</b></div>
         <div class="acc-tot bal"><span class="acc-tot-lbl" id="acc-stmt-side">الرصيد</span><b class="total-value" id="acc-stmt-total">0</b></div>

@@ -7,7 +7,7 @@ use serde::Serialize;
 use crate::invoice::default_treasury;
 use crate::lists::{account_text, name_of};
 use crate::model::*;
-use crate::text::{fmt_money, fmt_qty, parse_date, parse_num};
+use crate::text::{fmt_date, fmt_money, fmt_qty, parse_date, parse_num};
 
 // صف في كشف الخزينة (أرقام خام)
 #[derive(Clone)]
@@ -196,13 +196,21 @@ pub fn statement_data(db: &Db, tid: u32, from: NaiveDate, to: NaiveDate) -> Vec<
         let Some(d) = parse_date(&t.date) else { continue };
         let (fe, te) = (t.from_ep(), t.to_ep());
         let per_to_per = matches!((fe, te), (Ep::Per(..), Ep::Per(..)));
+        // سند قبض/صرف: بيظهر في الكشف بمصدره ورقمه بدل كلمة «تحويل»
+        let vlabel = voucher_label(t);
         for (ep, out) in [(fe, true), (te, false)] {
             let counterpart = if out { te } else { fe };
             let cp_text = ep_text(db, Some(counterpart));
             let (show, movement, account) = match ep {
                 Ep::Tr(x) => {
                     let name = name_of(&db.treasuries, Some(x));
-                    let mv = if all {
+                    let mv = if let Some(v) = &vlabel {
+                        if all {
+                            format!("{} — {}", v, name)
+                        } else {
+                            v.clone()
+                        }
+                    } else if all {
                         if out { format!("تحويل صادر من {}", name) } else { format!("تحويل وارد إلى {}", name) }
                     } else if out {
                         format!("تحويل إلى {}", cp_text)
@@ -214,7 +222,11 @@ pub fn statement_data(db: &Db, tid: u32, from: NaiveDate, to: NaiveDate) -> Vec<
                 }
                 Ep::Per(..) => {
                     let name = ep_text(db, Some(ep));
-                    let mv = if out { format!("تحويل صادر من {}", name) } else { format!("تحويل وارد إلى {}", name) };
+                    let mv = match &vlabel {
+                        Some(v) => format!("{} — {}", v, name),
+                        None if out => format!("تحويل صادر من {}", name),
+                        None => format!("تحويل وارد إلى {}", name),
+                    };
                     let on_this = if per_to_per {
                         match drawer {
                             Some(dw) => tid == dw,
@@ -353,7 +365,7 @@ pub fn stmt_rows(rows: &[Stmt]) -> Vec<StmtRow> {
         .map(|r| StmtRow {
             serial: r.serial,
             movement: r.movement.clone(),
-            date: r.date.clone(),
+            date: fmt_date(&r.date),
             income: r.income.map_or(String::new(), fmt_money),
             outgo: r.outgo.map_or(String::new(), fmt_money),
             balance: r.balance.map_or(String::new(), fmt_money),
@@ -468,7 +480,11 @@ pub fn tx_detail(db: &Db, no: u32) -> Option<TxDto> {
         let te = t.to_ep();
         return Some(TxDto {
             no,
-            kind: "transfer".into(),
+            kind: match t.vkind {
+                1 => "receipt".to_string(),
+                2 => "payment".to_string(),
+                _ => "transfer".to_string(),
+            },
             date: t.date.clone(),
             amount: t.amount,
             amount_text: fmt_money(t.amount),
@@ -589,6 +605,8 @@ pub fn save_transfer(
                 to_tr: ttr,
                 amount: amt,
                 notes,
+                vkind: 0,
+                vno: 0,
             });
         }
     }
@@ -613,4 +631,193 @@ pub fn delete_tx(db: &mut Db, no: u32) -> Result<(), String> {
     db.transactions.retain(|t| t.no != no);
     db.person_tx.retain(|t| t.no != no);
     Ok(())
+}
+
+
+// ====================== سندات القبض والصرف ======================
+// السند حركة بين الخزينة وحساب فرعي:
+// سند قبض = فلوس داخلة الخزينة من الحساب (العميل بيدفع)، وسند صرف = فلوس خارجة من الخزينة للحساب.
+
+// اسم السند للعرض: «سند قبض رقم 3» أو «سند صرف رقم 5». التحويل العادي = None
+pub fn voucher_label(t: &PersonTx) -> Option<String> {
+    match t.vkind {
+        1 => Some(format!("سند قبض رقم {}", t.vno)),
+        2 => Some(format!("سند صرف رقم {}", t.vno)),
+        _ => None,
+    }
+}
+
+pub fn voucher_kind_text(vkind: u8) -> &'static str {
+    match vkind {
+        1 => "قبض",
+        2 => "صرف",
+        _ => "حركة",
+    }
+}
+
+// رقم السند الجاي (كل نوع له ترقيم مستقل)
+pub fn next_voucher_no(db: &Db, vkind: u8) -> u32 {
+    db.person_tx
+        .iter()
+        .filter(|t| t.vkind == vkind)
+        .map(|t| t.vno)
+        .max()
+        .unwrap_or(0)
+        + 1
+}
+
+#[derive(Serialize, Clone)]
+pub struct VoucherDto {
+    pub no: u32,
+    pub vkind: u8,
+    pub vno: u32,
+    pub vno_text: String,
+    pub date: String,
+    pub amount: f64,
+    pub amount_text: String,
+    pub notes: String,
+    pub account_key: String,
+    pub account_text: String,
+    pub treasury_key: String,
+    pub treasury_text: String,
+}
+
+pub fn voucher_detail(db: &Db, no: u32) -> Option<VoucherDto> {
+    let t = db.person_tx.iter().find(|t| t.no == no && t.vkind != 0)?;
+    let (fe, te) = (t.from_ep(), t.to_ep());
+    let (acc_ep, tr_ep) = if t.vkind == 1 { (fe, te) } else { (te, fe) };
+    Some(VoucherDto {
+        no,
+        vkind: t.vkind,
+        vno: t.vno,
+        vno_text: t.vno.to_string(),
+        date: t.date.clone(),
+        amount: t.amount,
+        amount_text: fmt_money(t.amount),
+        notes: t.notes.clone(),
+        account_key: ep_key(acc_ep),
+        account_text: ep_text(db, Some(acc_ep)),
+        treasury_key: ep_key(tr_ep),
+        treasury_text: ep_text(db, Some(tr_ep)),
+    })
+}
+
+// حفظ سند قبض (vkind = 1) أو سند صرف (vkind = 2). cur = رقم الحركة عند التعديل
+pub fn save_voucher(
+    db: &mut Db,
+    cur: Option<u32>,
+    vkind: u8,
+    date: &str,
+    acc: u32,
+    sub: u32,
+    treasury: u32,
+    amount: &str,
+    notes: &str,
+) -> Result<String, String> {
+    if vkind != 1 && vkind != 2 {
+        return Err("نوع السند غير معروف".into());
+    }
+    ep_check(db, Ep::Per(acc, sub))?;
+    ep_check(db, Ep::Tr(treasury))?;
+    let d = parse_date(date).ok_or("التاريخ غير صحيح (مثال: 2026-11-12)")?;
+    let amt = parse_num(amount)
+        .filter(|a| *a > 0.0)
+        .ok_or("اكتب مبلغًا صحيحًا أكبر من صفر")?;
+    let ds = d.format("%Y-%m-%d").to_string();
+    let notes = notes.trim().to_string();
+    // التعديل: بنشيل الحركة القديمة ونحفظها بنفس رقم الحركة ورقم السند
+    let (no, vno) = match cur {
+        Some(n) => {
+            let old = db.person_tx.iter().find(|t| t.no == n).map(|t| t.vno).unwrap_or(0);
+            db.person_tx.retain(|t| t.no != n);
+            db.transactions.retain(|t| t.no != n);
+            (n, if old > 0 { old } else { next_voucher_no(db, vkind) })
+        }
+        None => (next_tx_no(db), next_voucher_no(db, vkind)),
+    };
+    let (from_acc, from_sub, to_acc, to_sub, from_tr, to_tr) = if vkind == 1 {
+        // سند قبض: من الحساب إلى الخزينة
+        (acc, sub, 0, 0, None, Some(treasury))
+    } else {
+        // سند صرف: من الخزينة إلى الحساب
+        (0, 0, acc, sub, Some(treasury), None)
+    };
+    db.person_tx.push(PersonTx {
+        no,
+        date: ds,
+        from_acc,
+        from_sub,
+        to_acc,
+        to_sub,
+        from_tr,
+        to_tr,
+        amount: amt,
+        notes,
+        vkind,
+        vno,
+    });
+    let kind = voucher_kind_text(vkind);
+    Ok(if cur.is_some() {
+        format!("تم تحديث سند {} رقم {}", kind, vno)
+    } else {
+        format!("تم حفظ سند {} رقم {} بمبلغ {}", kind, vno, fmt_money(amt))
+    })
+}
+
+#[derive(Serialize, Clone)]
+pub struct VoucherAccount {
+    pub key: String,
+    pub text: String,
+    pub role: String, // customer أو supplier أو other
+}
+
+#[derive(Serialize, Clone)]
+pub struct VoucherOptions {
+    pub accounts: Vec<VoucherAccount>,
+    pub treasuries: Vec<EpOption>,
+    pub cash_key: String,
+    pub bank_key: String,
+    pub next_receipt: u32,
+    pub next_payment: u32,
+}
+
+// خيارات نافذة السند: الحسابات الفرعية بأنواعها + الخزائن + أرقام السندات الجاية
+pub fn voucher_options(db: &Db) -> VoucherOptions {
+    let mut accounts = Vec::new();
+    for a in &db.accounts {
+        for s in &a.subs {
+            let role = match s.person {
+                Some(pid) => db
+                    .persons
+                    .iter()
+                    .find(|p| p.id == pid)
+                    .map(|p| crate::accounts::person_role(db, p))
+                    .unwrap_or_else(|| "other".to_string()),
+                None => "other".to_string(),
+            };
+            accounts.push(VoucherAccount {
+                key: ep_key(Ep::Per(a.id, s.id)),
+                text: format!("{} / {}", a.name, s.name),
+                role,
+            });
+        }
+    }
+    let treasuries = db
+        .treasuries
+        .iter()
+        .map(|t| EpOption {
+            key: ep_key(Ep::Tr(t.id)),
+            text: t.name.clone(),
+        })
+        .collect();
+    let cash_key = default_treasury(db).map(|t| ep_key(Ep::Tr(t))).unwrap_or_default();
+    let bank_key = bank_treasury(db).map(|t| ep_key(Ep::Tr(t))).unwrap_or_default();
+    VoucherOptions {
+        accounts,
+        treasuries,
+        cash_key,
+        bank_key,
+        next_receipt: next_voucher_no(db, 1),
+        next_payment: next_voucher_no(db, 2),
+    }
 }

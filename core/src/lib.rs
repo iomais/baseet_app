@@ -2,6 +2,7 @@
 pub mod accounts;
 pub mod db;
 pub mod invoice;
+pub mod ledger;
 pub mod lists;
 pub mod model;
 pub mod paths;
@@ -18,6 +19,7 @@ pub mod prelude {
     pub use crate::accounts::*;
     pub use crate::db::*;
     pub use crate::invoice::*;
+    pub use crate::ledger::*;
     pub use crate::lists::*;
     pub use crate::model::*;
     pub use crate::paths::*;

@@ -7,7 +7,7 @@ use serde::Serialize;
 
 use crate::lists::account_text;
 use crate::model::*;
-use crate::text::{fmt_money, parse_date, parse_num};
+use crate::text::{fmt_date, fmt_money, parse_date, parse_num};
 
 // نوع الشخص المعروض: مورد أو عميل (الاتنين مش مسموحين في الراديو، لكن الداتا القديمة ممكن يكون فيها الاتنين)
 pub fn person_role(db: &Db, p: &Person) -> String {
@@ -272,12 +272,17 @@ pub fn account_statement(db: &Db, acc: u32, sub: u32, from: &str, to: &str) -> R
     for tx in &db.person_tx {
         let Some(d) = parse_date(&tx.date) else { continue };
         let (fe, te) = (tx.from_ep(), tx.to_ep());
+        // سند صرف/قبض بيظهر في كشف الحساب بمصدره ورقمه
+        let voucher = crate::treasury::voucher_label(tx);
         if te == ep {
             evs.push(Ev {
                 date: d,
                 order: 3,
                 no: tx.no,
-                movement: format!("سداد للحساب — من {}", counterpart_text(db, fe)),
+                movement: match &voucher {
+                    Some(v) => format!("{} — من {}", v, counterpart_text(db, fe)),
+                    None => format!("سداد للحساب — من {}", counterpart_text(db, fe)),
+                },
                 debit: tx.amount,
                 credit: 0.0,
                 inv: -1,
@@ -289,7 +294,10 @@ pub fn account_statement(db: &Db, acc: u32, sub: u32, from: &str, to: &str) -> R
                 date: d,
                 order: 3,
                 no: tx.no,
-                movement: format!("تحصيل من الحساب — إلى {}", counterpart_text(db, te)),
+                movement: match &voucher {
+                    Some(v) => format!("{} — إلى {}", v, counterpart_text(db, te)),
+                    None => format!("تحصيل من الحساب — إلى {}", counterpart_text(db, te)),
+                },
                 debit: 0.0,
                 credit: tx.amount,
                 inv: -1,
@@ -315,7 +323,7 @@ pub fn account_statement(db: &Db, acc: u32, sub: u32, from: &str, to: &str) -> R
 
     let mut rows = vec![AccountStmtRow {
         serial: 0,
-        date: f.to_string(),
+        date: fmt_date(&f.to_string()),
         movement: "رصيد افتتاحي".to_string(),
         debit: if balance > 0.005 { fmt_money(balance) } else { String::new() },
         credit: if balance < -0.005 { fmt_money(-balance) } else { String::new() },
@@ -333,7 +341,7 @@ pub fn account_statement(db: &Db, acc: u32, sub: u32, from: &str, to: &str) -> R
         sum_credit += e.credit;
         rows.push(AccountStmtRow {
             serial,
-            date: e.date.to_string(),
+            date: fmt_date(&e.date.to_string()),
             movement: e.movement.clone(),
             debit: money(e.debit),
             credit: money(e.credit),

@@ -154,7 +154,10 @@ async function openTxRow(no) {
     const d = await invoke('tx_detail', { no });
     if (!d) return setStatus('الحركة غير موجودة', true);
     if (d.kind === 'add') await txAddDialog(d);
-    else await txTransferDialog(d);
+    else if (d.kind === 'receipt' || d.kind === 'payment') {
+      const v = await invoke('voucher_detail', { no });
+      await voucherDialog(d.kind === 'receipt' ? 1 : 2, v);
+    } else await txTransferDialog(d);
   } catch (e) {
     showError(e);
   }
@@ -270,6 +273,140 @@ async function txTransferDialog(existing, preset) {
 el('tx-add').addEventListener('click', () => txAddDialog(null).catch(showError));
 el('tx-transfer').addEventListener('click', () => txTransferDialog(null).catch(showError));
 
+
+
+// ====================== سند قبض / سند صرف ======================
+// سند قبض: مبلغ داخل الخزينة من حساب (العميل بيدفع).
+// سند صرف: مبلغ خارج من الخزينة لحساب (بنسدد للمورد أو مصروف).
+
+const VOUCHER_ROLE = { customer: 'عميل', supplier: 'مورد', other: 'حساب' };
+
+// اختيار نقدي / بنك جوه نافذة السند
+function voucherRadio(labelText, options, value) {
+  const wrap = document.createElement('div');
+  wrap.className = 'field';
+  const label = document.createElement('label');
+  label.textContent = labelText;
+  const radios = document.createElement('div');
+  radios.className = 'radios';
+  options.forEach((o) => {
+    const l = document.createElement('label');
+    const r = document.createElement('input');
+    r.type = 'radio';
+    r.name = 'v-cash';
+    r.value = o.value;
+    r.checked = o.value === value;
+    if (o.disabled) r.disabled = true;
+    const sp = document.createElement('span');
+    sp.textContent = o.text;
+    l.append(r, sp);
+    radios.appendChild(l);
+  });
+  wrap.append(label, radios);
+  return {
+    wrap,
+    value: () => {
+      const r = radios.querySelector('input:checked');
+      return r ? r.value : '';
+    },
+  };
+}
+
+async function voucherDialog(vkind, existing, preset) {
+  const [opts, def] = await Promise.all([invoke('voucher_options'), invoke('tx_defaults')]);
+  const receipt = vkind === 1;
+  const kindWord = receipt ? 'قبض' : 'صرف';
+  const { box, err, actions } = dialogShell(
+    existing ? 'تعديل سند ' + kindWord : 'سند ' + kindWord
+  );
+
+  // رقم السند (تلقائي، وثابت عند التعديل)
+  const noLine = document.createElement('div');
+  noLine.className = 'dialog-note';
+  noLine.textContent = 'رقم السند: ' + (existing ? existing.vno_text : String(receipt ? opts.next_receipt : opts.next_payment));
+
+  const accOptions = (opts.accounts || []).map((a) => ({
+    key: a.key,
+    text: a.text + ' — ' + (VOUCHER_ROLE[a.role] || 'حساب'),
+  }));
+  const acc = txFieldSelect(
+    'الحساب',
+    accOptions,
+    existing ? existing.account_key : ((preset && preset.accountKey) || (accOptions[0] && accOptions[0].key))
+  );
+  const date = dateField('التاريخ', existing ? existing.date : def.date);
+  const amount = field('المبلغ', existing ? existing.amount_text : '');
+  const notes = field('البيان', existing ? existing.notes : '');
+  const useBank = !!existing && !!opts.bank_key && existing.treasury_key === opts.bank_key;
+  const cash = voucherRadio(
+    'الدفع',
+    [
+      { value: 'cash', text: 'نقدي', disabled: !opts.cash_key },
+      { value: 'bank', text: 'بنك', disabled: !opts.bank_key },
+    ],
+    useBank ? 'bank' : 'cash'
+  );
+  const cashNote = document.createElement('div');
+  cashNote.className = 'dialog-note';
+  cashNote.textContent =
+    'نقدي = ' + (opts.cash_key ? 'درج النقدية' : 'مش موجود') +
+    ' • بنك = ' + (opts.bank_key ? 'خزينة البنك' : 'مش موجود');
+
+  const effect = document.createElement('div');
+  effect.className = 'dialog-note';
+  effect.textContent = receipt
+    ? 'سند قبض: الخزينة تزيد بالمبلغ، ورصيد الحساب يقلّ بنفس المبلغ (سداد من العميل)'
+    : 'سند صرف: الخزينة تنقص بالمبلغ، ورصيد الحساب يتسدّد بنفس المبلغ';
+
+  const frag = document.createDocumentFragment();
+  frag.append(noLine, date.wrap, acc.wrap, amount.wrap, notes.wrap, cash.wrap, cashNote, effect);
+  box.insertBefore(frag, err.nextSibling);
+
+  const treasuryKey = () => (cash.value() === 'bank' ? opts.bank_key : opts.cash_key);
+
+  if (existing) {
+    actions.append(
+      button('حذف السند', 'danger', async () => {
+        const ok = await confirmDialog('حذف سند ' + kindWord, 'هيتشال السند وأثره على الخزينة ورصيد الحساب. متأكد؟', 'حذف');
+        if (!ok) return;
+        try {
+          await invoke('tx_delete', { no: existing.no });
+          closeDialog();
+          await loadStatement();
+          setStatus('تم حذف سند ' + kindWord);
+        } catch (e) {
+          err.textContent = typeof e === 'string' ? e : e.message;
+        }
+      })
+    );
+  }
+  actions.append(
+    button('إلغاء', '', closeDialog),
+    button('حفظ', 'primary', async () => {
+      try {
+        const msg = await invoke('voucher_save', {
+          cur: existing ? existing.no : null,
+          vkind: vkind,
+          date: date.input.value,
+          account: acc.input.value,
+          treasury: treasuryKey(),
+          amount: amount.input.value,
+          notes: notes.input.value,
+        });
+        closeDialog();
+        await loadStatement();
+        if (preset && typeof preset.after === 'function') await preset.after();
+        setStatus(msg);
+      } catch (e) {
+        err.textContent = typeof e === 'string' ? e : e.message;
+      }
+    })
+  );
+  amount.input.focus();
+}
+
+el('v-receipt').addEventListener('click', () => voucherDialog(1, null).catch(showError));
+el('v-payment').addEventListener('click', () => voucherDialog(2, null).catch(showError));
 
 // عرض حركات صنف واحد جوه تبويب الخزينة (النقطة ١٢)
 function showItemMoves(dto) {

@@ -15,6 +15,15 @@ pub fn parse_date(s: &str) -> Option<NaiveDate> {
     NaiveDate::parse_from_str(&norm_digits(s), "%Y-%m-%d").ok()
 }
 
+// عرض التاريخ للمستخدم: يوم/شهر/سنة (13/12/2026).
+// التخزين والحساب والفرز بيفضلوا ISO (2026-12-13) — التحويل للعرض بس.
+pub fn fmt_date(iso: &str) -> String {
+    match parse_date(iso) {
+        Some(d) => d.format("%d/%m/%Y").to_string(),
+        None => iso.to_string(),
+    }
+}
+
 pub fn group_int(digits: &str) -> String {
     let n = digits.chars().count();
     let mut out = String::new();

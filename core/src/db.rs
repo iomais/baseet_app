@@ -34,7 +34,8 @@ pub fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
          CREATE TABLE IF NOT EXISTS person_tx (
              no INTEGER PRIMARY KEY, date TEXT NOT NULL, from_acc INTEGER NOT NULL, from_sub INTEGER NOT NULL,
              to_acc INTEGER NOT NULL, to_sub INTEGER NOT NULL, amount REAL NOT NULL, notes TEXT NOT NULL DEFAULT '',
-             from_tr INTEGER, to_tr INTEGER);",
+             from_tr INTEGER, to_tr INTEGER,
+             vkind INTEGER NOT NULL DEFAULT 0, vno INTEGER NOT NULL DEFAULT 0);",
     )?;
     // قواعد قديمة: أضف طرف الخزينة لتحويلات الأشخاص
     // قواعد قديمة: عمود ربط الحساب الفرعي بشخص
@@ -44,6 +45,9 @@ pub fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
     let _ = conn.execute("ALTER TABLE invoices ADD COLUMN credit INTEGER NOT NULL DEFAULT 0", []);
     let _ = conn.execute("ALTER TABLE person_tx ADD COLUMN from_tr INTEGER", []);
     let _ = conn.execute("ALTER TABLE person_tx ADD COLUMN to_tr INTEGER", []);
+    // قواعد قديمة: نوع السند ورقمه (سند قبض/صرف). الافتراضي 0 = تحويل عادي
+    let _ = conn.execute("ALTER TABLE person_tx ADD COLUMN vkind INTEGER NOT NULL DEFAULT 0", []);
+    let _ = conn.execute("ALTER TABLE person_tx ADD COLUMN vno INTEGER NOT NULL DEFAULT 0", []);
     Ok(())
 }
 
@@ -119,11 +123,11 @@ pub fn save_db(conn: &Connection, db: &Db) -> rusqlite::Result<()> {
             sp.execute(params![p as i64, x.id, x.name, x.employee, x.supplier, x.customer])?;
         }
         let mut spt = tx.prepare(
-            "INSERT INTO person_tx (no, date, from_acc, from_sub, to_acc, to_sub, amount, notes, from_tr, to_tr)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            "INSERT INTO person_tx (no, date, from_acc, from_sub, to_acc, to_sub, amount, notes, from_tr, to_tr, vkind, vno)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
         )?;
         for t in &db.person_tx {
-            spt.execute(params![t.no, t.date, t.from_acc, t.from_sub, t.to_acc, t.to_sub, t.amount, t.notes, t.from_tr, t.to_tr])?;
+            spt.execute(params![t.no, t.date, t.from_acc, t.from_sub, t.to_acc, t.to_sub, t.amount, t.notes, t.from_tr, t.to_tr, t.vkind, t.vno])?;
         }
     }
     tx.commit()
@@ -245,10 +249,10 @@ pub fn load_db(conn: &Connection) -> rusqlite::Result<Db> {
         })
         .unwrap_or_default();
     db.person_tx = conn
-        .prepare("SELECT no, date, from_acc, from_sub, to_acc, to_sub, amount, notes, from_tr, to_tr FROM person_tx ORDER BY no")
+        .prepare("SELECT no, date, from_acc, from_sub, to_acc, to_sub, amount, notes, from_tr, to_tr, vkind, vno FROM person_tx ORDER BY no")
         // ملفات قديمة (قبل تحويل الخزينة ↔ الشخص) مفيهاش عمودي from_tr وto_tr
         .or_else(|_| {
-            conn.prepare("SELECT no, date, from_acc, from_sub, to_acc, to_sub, amount, notes, NULL, NULL FROM person_tx ORDER BY no")
+            conn.prepare("SELECT no, date, from_acc, from_sub, to_acc, to_sub, amount, notes, NULL, NULL, 0, 0 FROM person_tx ORDER BY no")
         })
         .and_then(|mut st| -> rusqlite::Result<Vec<PersonTx>> {
             let v = st
@@ -264,6 +268,8 @@ pub fn load_db(conn: &Connection) -> rusqlite::Result<Db> {
                         to_tr: r.get(9)?,
                         amount: r.get(6)?,
                         notes: r.get(7)?,
+                        vkind: r.get(10)?,
+                        vno: r.get(11)?,
                     })
                 })?
                 .collect::<Result<Vec<_>, _>>();

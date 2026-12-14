@@ -82,6 +82,12 @@ pub struct PersonTx {
     pub to_tr: Option<u32>,
     pub amount: f64,
     pub notes: String,
+    // نوع المستند: 0 = تحويل عادي، 1 = سند قبض، 2 = سند صرف
+    #[serde(default)]
+    pub vkind: u8,
+    // رقم السند (بيتولّد تلقائيًا لكل نوع على حدة)
+    #[serde(default)]
+    pub vno: u32,
 }
 
 // طرف التحويل في نافذة التحويل: خزينة، أو حساب فرعي (حساب رئيسي + حساب فرعي)

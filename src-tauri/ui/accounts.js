@@ -1,7 +1,14 @@
 // سهل — تبويب الحسابات: كومبو الحساب الرئيسي + تاجات الحسابات الفرعية + كشف الحساب.
 // الحسابات وحساباتها في sahl_core؛ الملف ده عرض وتفاعل فقط.
 
-const acState = { view: null, main: 0, cur: null };
+const acState = { view: null, main: 0, cur: null, month: '', mode: 'ledger', ledger: null };
+
+const AC_MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+function acMonthLabel(k) { const y = k.slice(0, 4); const m = Number(k.slice(5, 7)); return (AC_MONTHS[m - 1] || '') + ' ' + y; }
+function acMonthNow() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+function acMonthShift(k, n) { const y = Number(k.slice(0, 4)); const m = Number(k.slice(5, 7)) - 1 + n; const t = y * 12 + m; return String(Math.floor(t / 12)).padStart(4, '0') + '-' + String(((t % 12) + 12) % 12 + 1).padStart(2, '0'); }
+function acMonthEnd(k) { const y = Number(k.slice(0, 4)); const m = Number(k.slice(5, 7)); const d = new Date(y, m, 0).getDate(); return k + '-' + String(d).padStart(2, '0'); }
+function acDate(iso) { const p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : String(iso || ''); }
 
 function acDefaults() {
   const today = new Date();
@@ -55,6 +62,7 @@ function renderAccounts() {
   }
   sel.value = String(acState.main);
   sel.disabled = mains.length === 0;
+  acFillMonths();
   renderChips();
   acLoad();
 }
@@ -94,15 +102,139 @@ function renderChips() {
   });
 }
 
+// تعبئة قائمة الشهور: آخر 18 شهر + الشهر المختار
+function acFillMonths() {
+  const sel = el('acc-month');
+  if (!sel) return;
+  if (!acState.month) acState.month = acMonthNow();
+  sel.textContent = '';
+  const list = [];
+  let k = acMonthNow();
+  for (let i = 0; i < 18; i++) { list.push(k); k = acMonthShift(k, -1); }
+  if (list.indexOf(acState.month) < 0) list.push(acState.month);
+  list.forEach((m) => {
+    const o = document.createElement('option');
+    o.value = m;
+    o.textContent = acMonthLabel(m);
+    sel.appendChild(o);
+  });
+  sel.value = acState.month;
+}
+
 function acLoad() {
   if (!acState.cur) {
     clearAccountStmt();
     return;
   }
+  if (acState.mode === 'ledger') {
+    loadLedger(acState.cur.acc, acState.cur.sub);
+    return;
+  }
+  // كشف الحساب: مدى الشهر المختار
+  el('acc-from').value = acState.month + '-01';
+  el('acc-to').value = acMonthEnd(acState.month);
   openAccountStmt(acState.cur.acc, acState.cur.sub);
 }
 
+// ====================== دفتر المورد ======================
+
+async function loadLedger(acc, sub) {
+  try {
+    const dto = await invoke('trader_ledger', { acc, sub, month: acState.month });
+    renderLedger(dto);
+    setStatus('');
+  } catch (e) {
+    showError(e);
+  }
+}
+
+function ledgerCell(tr, value, cls) {
+  const td = document.createElement('td');
+  td.textContent = value || '';
+  if (cls) td.className = cls;
+  tr.appendChild(td);
+  return td;
+}
+
+function renderLedger(dto) {
+  acState.ledger = dto;
+  el('acc-ledger-wrap').hidden = false;
+  el('acc-stmt-wrap').hidden = true;
+  el('acc-stmt-foot').hidden = true;
+  el('acc-stmt-title').textContent = dto.summary;
+  el('acc-prev').disabled = !dto.has_prev;
+  el('acc-next').disabled = !dto.has_next;
+  el('acc-month').value = dto.month;
+
+  const body = el('acc-ledger-rows');
+  body.textContent = '';
+  const c = dto.carry;
+  const carry = document.createElement('tr');
+  carry.className = 'opening';
+  ledgerCell(carry, acDate(dto.carry_date), 'c-date');
+  ledgerCell(carry, 'ترحيل', 'c-item');
+  ledgerCell(carry, 'مقفول', 'c-src');
+  ledgerCell(carry, c.qty_text, 'c-num');
+  ledgerCell(carry, c.cows_text, 'c-num');
+  ledgerCell(carry, c.goats_text, 'c-num');
+  ledgerCell(carry, c.sheep_text, 'c-num');
+  ledgerCell(carry, '', 'c-num');
+  ledgerCell(carry, c.total_text, 'c-num');
+  ledgerCell(carry, c.paid_text, 'c-num');
+  ledgerCell(carry, 'رصيد الشهر اللي فات', 'c-notes');
+  ledgerCell(carry, c.balance_text, 'c-num c-bal' + (c.balance < -0.005 ? ' neg' : ''));
+  body.appendChild(carry);
+
+  (dto.rows || []).forEach((r) => {
+    const tr = document.createElement('tr');
+    ledgerCell(tr, r.date, 'c-date');
+    ledgerCell(tr, r.movement, 'c-item');
+    ledgerCell(tr, r.source, 'c-src');
+    ledgerCell(tr, r.qty_text, 'c-num');
+    ledgerCell(tr, r.cows_text, 'c-num');
+    ledgerCell(tr, r.goats_text, 'c-num');
+    ledgerCell(tr, r.sheep_text, 'c-num');
+    ledgerCell(tr, r.price_text, 'c-num');
+    ledgerCell(tr, r.total_text, 'c-num');
+    ledgerCell(tr, r.paid_text, 'c-num');
+    ledgerCell(tr, r.notes, 'c-notes');
+    ledgerCell(tr, r.balance_text, 'c-num c-bal' + (r.neg ? ' neg' : ''));
+    if (r.tx !== -1) {
+      tr.classList.add('clickable');
+      tr.title = 'افتح السند';
+      tr.addEventListener('click', () => openTxRow(r.tx));
+    } else if (r.inv >= 0 && typeof openInvoiceAt === 'function') {
+      tr.classList.add('clickable');
+      tr.title = 'ضغطتان تفتحان الفاتورة';
+      tr.addEventListener('dblclick', () => openInvoiceAt(r.inv));
+    }
+    body.appendChild(tr);
+  });
+
+  const foot = el('acc-ledger-foot');
+  foot.textContent = '';
+  const t = dto.totals;
+  const ftr = document.createElement('tr');
+  ftr.className = 'opening';
+  const th = document.createElement('td');
+  th.colSpan = 3;
+  th.textContent = 'الإجمالي (شامل الترحيل)';
+  ftr.appendChild(th);
+  ledgerCell(ftr, t.qty_text, 'c-num');
+  ledgerCell(ftr, t.cows_text, 'c-num');
+  ledgerCell(ftr, t.goats_text, 'c-num');
+  ledgerCell(ftr, t.sheep_text, 'c-num');
+  ledgerCell(ftr, '', 'c-num');
+  ledgerCell(ftr, t.total_text, 'c-num');
+  ledgerCell(ftr, t.paid_text, 'c-num');
+  ledgerCell(ftr, dto.side ? 'الرصيد (' + dto.side + ')' : 'الرصيد', 'c-notes');
+  ledgerCell(ftr, dto.balance_text, 'c-num c-bal' + (dto.balance < -0.005 ? ' neg' : ''));
+  foot.appendChild(ftr);
+}
+
 function clearAccountStmt() {
+  el('acc-ledger-rows').textContent = '';
+  el('acc-ledger-foot').textContent = '';
   el('acc-stmt-title').textContent = 'كشف الحساب';
   el('acc-stmt-rows').textContent = '';
   el('acc-stmt-side').textContent = 'الرصيد';
@@ -129,6 +261,9 @@ async function openAccountStmt(acc, sub) {
 }
 
 function renderAccountStmt(dto) {
+  el('acc-ledger-wrap').hidden = true;
+  el('acc-stmt-wrap').hidden = false;
+  el('acc-stmt-foot').hidden = false;
   el('acc-from').value = dto.from;
   el('acc-to').value = dto.to;
   el('acc-stmt-title').textContent = 'كشف حساب: ' + dto.title;
@@ -181,27 +316,24 @@ function renderAccountStmt(dto) {
 }
 
 // سداد: من الخزينة للحساب (إحنا بندفع له) أو من الحساب للخزينة (بنحصّل منه)
+// سداد للحساب = سند صرف من الخزينة للحساب، وتحصيل من الحساب = سند قبض للحساب.
+// النافذة بتفتح والحساب محدد مسبقًا، وكل حركة بتاخد رقم سند.
 async function acSettle(dir) {
   if (!acState.cur) return;
   const { acc, sub } = acState.cur;
   try {
-    const options = await invoke('tx_options');
-    const cash =
-      options.find((o) => o.key.indexOf('tr:') === 0 && o.text.indexOf('درج النقدية') >= 0) ||
-      options.find((o) => o.key.indexOf('tr:') === 0);
-    if (!cash) {
+    const opts = await invoke('voucher_options');
+    if (!opts.cash_key && !opts.bank_key) {
       setStatus('أضف خزينة أولاً من تبويب الأصناف والحسابات والخزائن', true);
       return;
     }
-    const accKey = 'acc:' + acc + ':' + sub;
-    const preset =
-      dir === 'pay'
-        ? { fromKey: cash.key, toKey: accKey }
-        : { fromKey: accKey, toKey: cash.key };
-    preset.after = async () => {
-      await openAccounts();
-    };
-    await txTransferDialog(null, preset);
+    await voucherDialog(dir === 'pay' ? 2 : 1, null, {
+      accountKey: 'acc:' + acc + ':' + sub,
+      after: async () => {
+        await openAccounts();
+        acLoad();
+      },
+    });
   } catch (e) {
     showError(e);
   }
@@ -213,6 +345,26 @@ el('acc-main').addEventListener('change', () => {
   renderChips();
   acLoad();
 });
+el('acc-month').addEventListener('change', () => {
+  acState.month = el('acc-month').value || acMonthNow();
+  acLoad();
+});
+el('acc-prev').addEventListener('click', () => {
+  acState.month = acMonthShift(acState.month || acMonthNow(), -1);
+  acFillMonths();
+  acLoad();
+});
+el('acc-next').addEventListener('click', () => {
+  acState.month = acMonthShift(acState.month || acMonthNow(), 1);
+  acFillMonths();
+  acLoad();
+});
+document.querySelectorAll('input[name="acc-view"]').forEach((r) =>
+  r.addEventListener('change', () => {
+    acState.mode = r.value;
+    acLoad();
+  })
+);
 el('acc-pay').addEventListener('click', () => acSettle('pay'));
 el('acc-collect').addEventListener('click', () => acSettle('collect'));
 ['acc-from', 'acc-to'].forEach((id) =>
