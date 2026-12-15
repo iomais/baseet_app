@@ -31,7 +31,7 @@ function stDefaults() {
 
 async function openTreasury() {
   try {
-    stState.lists = await invoke('lists');
+    await freshLists(); // حسابات وخزائن محدّثة كل مرة
     stFill();
     stDefaults();
     await loadStatement();

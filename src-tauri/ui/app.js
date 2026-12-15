@@ -12,6 +12,20 @@ const KINDS = [
 
 const state = { lists: null, dragging: null };
 
+// ليستة واحدة مشتركة بين التبويبات: أي إضافة أو تعديل بيتحدّث في كل النسخ،
+// فأي حساب أو صنف جديد يبان على طول في الفواتير والخزينة والاستيراد من matching.
+function setLists(dto) {
+  state.lists = dto;
+  if (typeof invState !== 'undefined') invState.lists = dto;
+  if (typeof stState !== 'undefined') stState.lists = dto;
+  return dto;
+}
+
+// بنقرا الليستة من قاعدة البيانات من جديد، مش من نسخة قديمة في الذاكرة
+async function freshLists() {
+  return setLists(await invoke('lists'));
+}
+
 const el = (id) => document.getElementById(id);
 
 // ====================== حقول التاريخ بصيغة يوم/شهر/سنة ======================
@@ -93,7 +107,7 @@ function showError(err) {
 
 async function refresh() {
   try {
-    state.lists = await invoke('lists');
+    setLists(await invoke('lists'));
     render();
   } catch (err) {
     showError(err);
@@ -203,7 +217,7 @@ function renderRow(cfg, item, index) {
     radio.addEventListener('click', (e) => e.stopPropagation());
     radio.addEventListener('change', async () => {
       try {
-        state.lists = await invoke('set_main_account', { account: item.id });
+        setLists(await invoke('set_main_account', { account: item.id }));
         setStatus('الحساب الرئيسي: ' + item.name);
         render();
       } catch (err) {
@@ -241,7 +255,7 @@ async function addEntry(kind, input) {
     return;
   }
   try {
-    state.lists = await invoke('add_entry', { kind, name });
+    setLists(await invoke('add_entry', { kind, name }));
     input.value = '';
     setStatus('تمت الإضافة');
     render();
@@ -255,7 +269,7 @@ async function addEntry(kind, input) {
 async function reorder(kind, from, to) {
   resetDrag();
   try {
-    state.lists = await invoke('reorder_entry', { kind, from, to });
+    setLists(await invoke('reorder_entry', { kind, from, to }));
     setStatus('تم تغيير الترتيب');
     render();
   } catch (err) {
@@ -266,7 +280,7 @@ async function reorder(kind, from, to) {
 async function remove(kind, index) {
   resetDrag();
   try {
-    state.lists = await invoke('delete_entry', { kind, index });
+    setLists(await invoke('delete_entry', { kind, index }));
     setStatus('تم الحذف');
     render();
   } catch (err) {
@@ -429,7 +443,7 @@ function openTreasuryDialog(item, index) {
     button('إلغاء', '', closeDialog),
     button('حفظ', 'primary', async () => {
       try {
-        state.lists = await invoke('rename_entry', { kind: 'treasuries', index, name: name.input.value });
+        setLists(await invoke('rename_entry', { kind: 'treasuries', index, name: name.input.value }));
         setStatus('تم الحفظ');
         closeDialog();
         render();
@@ -499,13 +513,13 @@ function openPersonDialog(item, index) {
     button('إلغاء', '', closeDialog),
     button('حفظ', 'primary', async () => {
       try {
-        state.lists = await invoke('save_person', {
+        setLists(await invoke('save_person', {
           id: item.id,
           name: name.input.value,
           supplier: supplier.box.checked,
           customer: customer.box.checked,
           employee: employee.box.checked,
-        });
+        }));
         setStatus('تم الحفظ');
         closeDialog();
         render();
@@ -531,11 +545,11 @@ function openItemDialog(item, index) {
   actions.append(
     button('حفظ', 'primary', async () => {
       try {
-        state.lists = await invoke('save_item', {
+        setLists(await invoke('save_item', {
           id: item.id,
           name: name.input.value,
           service: service.box.checked,
-        });
+        }));
         setStatus('تم الحفظ');
         closeDialog();
         render();
@@ -627,21 +641,21 @@ function openAccountDialog(item, index) {
           button('إلغاء', '', closeDialog),
           button('حفظ', 'primary', async () => {
             try {
-              state.lists = await invoke('rename_sub', {
+              setLists(await invoke('rename_sub', {
                 account: index,
                 sub: i,
                 name: nm2.input.value,
-              });
-              state.lists = await invoke('set_sub_person', {
+              }));
+              setLists(await invoke('set_sub_person', {
                 account: index,
                 sub: i,
                 person: Number(ps.value) || null,
-              });
-              state.lists = await invoke('set_sub_opening', {
+              }));
+              setLists(await invoke('set_sub_opening', {
                 account: index,
                 sub: i,
                 amount: of.input.value,
-              });
+              }));
               setStatus('تم الحفظ');
               closeDialog();
               openAccountDialog(state.lists.accounts[index], index);
@@ -692,7 +706,7 @@ function openAccountDialog(item, index) {
   actions.append(
     button('حفظ', 'primary', async () => {
       try {
-        state.lists = await invoke('rename_entry', { kind: 'accounts', index, name: name.input.value });
+        setLists(await invoke('rename_entry', { kind: 'accounts', index, name: name.input.value }));
         setStatus('تم الحفظ');
         closeDialog();
         render();
@@ -713,7 +727,7 @@ function openAccountDialog(item, index) {
 
 async function subOp(cmd, args) {
   try {
-    state.lists = await invoke(cmd, args);
+    setLists(await invoke(cmd, args));
     setStatus('تم التحديث');
     render();
   } catch (err) {

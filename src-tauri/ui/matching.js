@@ -55,13 +55,13 @@ async function matchingImport() {
     return;
   }
   if (!prev) return; // المستخدم ألغى اختيار الملف
-  if (!invState.lists) {
-    try {
-      invState.lists = await invoke('lists');
-    } catch (e) {
-      showError(e);
-      return;
-    }
+  // الحسابات والأصناف بتتقرا من قاعدة البيانات كل مرة النافذة تفتح،
+  // مش من نسخة قديمة مخزنة في الذاكرة (حساب اتضاف بعد آخر فتح كان مش بيظهر)
+  try {
+    await freshLists();
+  } catch (e) {
+    showError(e);
+    return;
   }
   openMatchingDialog(prev);
 }
