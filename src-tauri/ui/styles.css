@@ -301,6 +301,13 @@ body.ptr-dragging, body.ptr-dragging * { cursor: grabbing !important; user-selec
   background: var(--surface);
   color: var(--ink);
 }
+/* الإعدادات: أزرار السطر الواحد بنفس المقاس بالظبط (نفس العرض ونفس الارتفاع) */
+.dialog-actions.eq button { flex: 1 1 0; min-width: 0; }
+/* زرار لوحده على الشمال (زي «إغلاق» في الإعدادات) */
+.dialog-actions.left { justify-content: flex-end; }
+/* زرار لوحده بنفس عرض زرار من أزرار الجدول (نص السطر) */
+.dialog-actions.half button { flex: 0 0 calc(50% - 4px); }
+
 .dialog-actions .primary { background: var(--green); border-color: var(--green); color: #fff; font-weight: 700; }
 .dialog-actions .primary:hover { background: var(--green-dark); }
 .dialog-actions .danger { color: var(--danger); border-color: #e7c9c5; }

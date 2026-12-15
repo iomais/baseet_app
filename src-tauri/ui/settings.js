@@ -24,9 +24,10 @@ function settingsButton(label, cls, onClick, disabled) {
   return b;
 }
 
-function settingsRow(buttons) {
+// eq = الأزرار في السطر بنفس المقاس (نص العرض كل واحد)، half = زرار واحد بنفس مقاس أزرار الجدول
+function settingsRow(buttons, mode) {
   const row = document.createElement('div');
-  row.className = 'dialog-actions';
+  row.className = 'dialog-actions' + (mode ? ' ' + mode : '');
   buttons.forEach((b) => row.appendChild(b));
   return row;
 }
@@ -52,20 +53,38 @@ async function openSettings(message) {
   h.textContent = 'الإعدادات';
   box.appendChild(h);
 
-  box.appendChild(settingsNote('ملف الأسماء بيصدّر الأصناف والحسابات والخزائن والأشخاص بس، من غير فواتير ولا حركات.'));
   box.append(
-    settingsRow([
-      settingsButton('تصدير الأسماء', '', () => settingsRun('names_export', false)),
-      settingsButton('استيراد الأسماء', '', () => settingsRun('names_import', true)),
-    ])
-  );
-
-  // ---- تصدير الحصحصة: ملف واحد فيه الخزينة والمخزن والبنك ----
-  box.appendChild(
-    settingsNote(
-      'تصدير الحصحصة: ملف Excel واحد فيه تلات أقسام تحت بعض — حركة الخزينة، تقرير حركة مخزن، والخزينة: البنك. اختار الفترة وبعدها مكان الحفظ.'
+    settingsRow(
+      [
+        settingsButton('تصدير الأسماء', '', () => settingsRun('names_export', false)),
+        settingsButton('استيراد الأسماء', '', () => settingsRun('names_import', true)),
+      ],
+      'eq'
     )
   );
+
+  box.append(
+    settingsRow(
+      [
+        settingsButton('نسخة احتياطية', '', () => settingsRun('db_export', false)),
+        settingsButton('استعادة نسخة', '', () => settingsRun('db_import', true)),
+      ],
+      'eq'
+    )
+  );
+
+  box.append(
+    settingsRow(
+      [
+        settingsButton('استيراد من Matching', '', async () => {
+          closeDialog();
+          await matchingImport();
+        }),
+      ],
+      'half'
+    )
+  );
+
   // خانات التاريخ: بنمسك العناصر نفسها (مش بالـ id) عشان مايحصلش لبس لو النافذة اتبنت تاني
   const dateField = (labelText, iso) => {
     const fld = document.createElement('label');
@@ -105,63 +124,37 @@ async function openSettings(message) {
   box.appendChild(accFields);
   const readDay = (f) => dmyToIso(f.input.value) || f.input.dataset.iso || '';
   box.append(
-    settingsRow([
-      settingsButton('تصدير الحصحصة', 'primary', async () => {
-        try {
-          const msg = await invoke('export_account_xlsx', { from: readDay(accFrom), to: readDay(accTo) });
-          if (!msg) return; // المستخدم ألغى
-          setStatus(msg);
-          await openSettings(msg);
-        } catch (e) {
-          showError(e);
-        }
-      }),
-    ])
-  );
-
-  box.appendChild(
-    settingsNote('لو عايز تحفظ نسخة بره البرنامج (على فلاشة أو أي ملف تختاره): «نسخة احتياطية»، وللرجوع من ملف زي ده: «استعادة نسخة».')
-  );
-  box.append(
-    settingsRow([
-      settingsButton('نسخة احتياطية', '', () => settingsRun('db_export', false)),
-      settingsButton('استعادة نسخة', '', () => settingsRun('db_import', true)),
-    ])
-  );
-
-  box.appendChild(
-    settingsNote('الاستيراد من matching: بيقرا ملف hesabat_data.json. أول استيراد بيسجّل رصيد افتتاحي للمخزون والخزائن، وبعد كده الأيام الجديدة بس اللي بتتستورد كفواتير.')
-  );
-  box.append(
-    settingsRow([
-      settingsButton('استيراد من matching', '', async () => {
-        closeDialog();
-        await matchingImport();
-      }),
-    ])
-  );
-
-  box.appendChild(
-    settingsNote('التحديث: اختار ملف الحزمة اللي وصلّك. البرنامج بيستبدل الملفات اللي اتغيرت بس، ويقفل ويفتح تاني لوحده.')
-  );
-  box.append(settingsRow([settingsButton('تحديث البرنامج', '', () => settingsRun('update_run', false))]));
-
-  const ready = !!st[0] && !!st[1];
-  box.appendChild(
-    settingsNote(
-      ready
-        ? 'التهيئة مسموحة: الأسماء وقاعدة البيانات اتصدّروا.'
-        : 'التهيئة مسموحة بعد تصدير ملف الأسماء ونسخة من قاعدة البيانات.'
+    settingsRow(
+      [
+        settingsButton('تصدير الحصحصة', 'primary', async () => {
+          try {
+            const msg = await invoke('export_account_xlsx', { from: readDay(accFrom), to: readDay(accTo) });
+            if (!msg) return; // المستخدم ألغى
+            setStatus(msg);
+            await openSettings(msg);
+          } catch (e) {
+            showError(e);
+          }
+        }),
+      ],
+      'half'
     )
   );
+
+  const ready = !!st[0] && !!st[1];
   box.append(
-    settingsRow([
-      settingsButton('تهيئة البرنامج (مسح كل البيانات)', 'danger', () => settingsRun('db_reset', true), !ready),
-    ])
+    settingsRow(
+      [
+        settingsButton('تحديث البرنامج', '', () => settingsRun('update_run', false)),
+        settingsButton('تهيئة البرنامج', 'danger', () => settingsRun('db_reset', true), !ready),
+      ],
+      'eq'
+    )
   );
 
   if (message) box.appendChild(settingsNote(message));
-  box.append(settingsRow([settingsButton('إغلاق', 'primary', () => closeDialog())]));
+  // إغلاق تحت في سطر لوحده على الشمال
+  box.append(settingsRow([settingsButton('إغلاق', 'primary', () => closeDialog())], 'left'));
 
   el('backdrop').hidden = false;
 }
