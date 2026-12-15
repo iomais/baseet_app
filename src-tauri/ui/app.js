@@ -28,6 +28,34 @@ async function freshLists() {
 
 const el = (id) => document.getElementById(id);
 
+// ====================== مفيش اقتراحات أوتوماتيك في أي خانة ======================
+// المتصفح/WebView بيفتكر اللي اتكتب في الخانات ويقترحه؛ بنقفل ده على كل خانة في البرنامج،
+// وأي خانة بتتضاف بعد كده (نوافذ وجداول جديدة) بتتقفل أول ما تتضاف.
+const AC_TOKEN = Math.random().toString(36).slice(2, 8);
+let acSeq = 0;
+function noAutocomplete(node) {
+  if (!node || node.nodeType !== 1) return;
+  const fields = [];
+  if (node.matches('input, textarea, select, form')) fields.push(node);
+  node.querySelectorAll('input, textarea, select, form').forEach((e) => fields.push(e));
+  fields.forEach((e) => {
+    e.setAttribute('autocomplete', 'off');
+    e.setAttribute('autocorrect', 'off');
+    e.setAttribute('autocapitalize', 'off');
+    // اسم الخانة بيتغير كل مرة البرنامج يفتح، فمفيش قيمة قديمة متطابقة تتقترح
+    const type = (e.getAttribute('type') || '').toLowerCase();
+    if (type !== 'radio' && type !== 'checkbox') {
+      e.setAttribute('name', 'f' + AC_TOKEN + '_' + acSeq++);
+    }
+  });
+}
+noAutocomplete(document.body);
+new MutationObserver((muts) => {
+  muts.forEach((m) => {
+    m.addedNodes.forEach((n) => noAutocomplete(n));
+  });
+}).observe(document.body, { childList: true, subtree: true });
+
 // ====================== حقول التاريخ بصيغة يوم/شهر/سنة ======================
 // الحقل بيتعرض dd/mm/yyyy، والقيمة اللي بتتبعت للباك-إند بتتحفظ ISO في data-iso.
 const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
