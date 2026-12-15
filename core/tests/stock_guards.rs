@@ -27,6 +27,7 @@ fn invoice(kind: u8, saved: bool, item: u32, qty: f64) -> Invoice {
         credit: false,
         lines: vec![Line { item, qty, price: 10.0 }],
         saved,
+        draft: false,
     }
 }
 

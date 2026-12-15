@@ -58,7 +58,7 @@ function fillSubs() {
       if (Number(hidden.value) === s.id) return;
       hidden.value = String(s.id);
       fillSubs();
-      saveHeader();
+      updateSaveState();
     });
     wrap.appendChild(chip);
   });
@@ -117,10 +117,9 @@ function renderInvoice(v) {
   setCredit(!!v.credit);
   el('inv-notes').value = v.notes || '';
   el('inv-pos').textContent = v.count ? v.pos + ' / ' + v.count : '—';
-  el('inv-saved').hidden = !v.saved;
   el('inv-total').textContent = v.total_text || '0';
   el('inv-undo').disabled = !v.can_undo;
-  el('inv-save').disabled = v.saved || v.lines.length === 0 || subRequired();
+  updateSaveState();
 
   const body = el('inv-lines');
   body.textContent = '';
@@ -170,22 +169,29 @@ function creditOn() {
   return !!r && r.value === 'credit';
 }
 
-async function saveHeader() {
-  if (!invState.view) return;
-  try {
-    const v = await invoke('inv_set_header', {
-      date: getDateField('inv-date'),
-      account: Number(el('inv-account').value),
-      sub: Number(el('inv-sub').value),
-      treasury: Number(el('inv-treasury').value),
-      notes: el('inv-notes').value,
-      credit: creditOn(),
-    });
-    renderInvoice(v);
-    setStatus('تم الحفظ');
-  } catch (e) {
-    showError(e);
-  }
+// فيه تغيير في الترويسة على الشاشة لسه متحفظش؟ (الملاحظات/التاريخ/الحساب/الخزينة/نوع الفاتورة)
+function headerChanged() {
+  const v = invState.view;
+  if (!v) return false;
+  return (
+    getDateField('inv-date') !== (v.date || '') ||
+    Number(el('inv-account').value) !== (v.account || 0) ||
+    Number(el('inv-sub').value) !== (v.sub || 0) ||
+    Number(el('inv-treasury').value) !== (v.treasury || 0) ||
+    el('inv-notes').value !== (v.notes || '') ||
+    creditOn() !== !!v.credit
+  );
+}
+
+// زرار الحفظ شغال طول ما فيه تعديلات (سطور أو ترويسة) لسه متحفظتش
+function updateSaveState() {
+  const v = invState.view;
+  if (!v) return;
+  const dirty = !!v.dirty || headerChanged();
+  const pill = el('inv-saved');
+  pill.hidden = !v.saved;
+  pill.textContent = dirty ? 'تعديلات مش محفوظة' : 'محفوظة';
+  el('inv-save').disabled = v.lines.length === 0 || subRequired() || (v.saved && !dirty);
 }
 
 // ====================== إضافة صنف ======================
@@ -295,13 +301,27 @@ function openLineDialog(l, cell) {
 
 // ====================== أزرار الفاتورة ======================
 
+// الحفظ طلب واحد: النوع والتاريخ والحساب والخزينة والملاحظات والسطور مع بعض
 async function invSave() {
   if (subRequired()) {
     showError('اختار الحساب الفرعي الأول — الحساب الرئيسي ده عنده فروع');
     return;
   }
+  const v = invState.view;
+  if (!v) return;
+  const invoice = {
+    no: v.no,
+    kind: v.kind,
+    date: getDateField('inv-date'),
+    account: Number(el('inv-account').value),
+    sub: Number(el('inv-sub').value),
+    treasury: Number(el('inv-treasury').value),
+    notes: el('inv-notes').value,
+    credit: creditOn(),
+    lines: (v.lines || []).map((l) => ({ item: l.item, qty: l.qty, price: l.price })),
+  };
   try {
-    renderInvoice(await invoke('inv_save'));
+    renderInvoice(await invoke('inv_save', { invoice }));
     setStatus('تم حفظ الفاتورة');
   } catch (e) {
     showError(e);
@@ -335,9 +355,11 @@ async function invUndo() {
 }
 
 async function invGo(dir) {
+  // تعديلات مش محفوظة بترجع لما نتنقل لفاتورة تانية — بنقولها له بدل ما تختفي في صمت
+  const wasDirty = !!invState.view && (!!invState.view.dirty || headerChanged());
   try {
     renderInvoice(await invoke('inv_go', { dir }));
-    setStatus('');
+    setStatus(wasDirty ? 'التعديلات اللي مش محفوظة اترجعت — الفاتورة زي ما هي في الداتابيز' : '');
   } catch (e) {
     showError(e);
   }
@@ -347,7 +369,7 @@ async function invGo(dir) {
 
 async function openInvoice(kind) {
   try {
-    invState.lists = await invoke('lists');
+    await freshLists(); // حسابات وأصناف محدّثة كل مرة التبويب يفتح
     fillHeaderSelects();
     const v = await invoke('inv_switch_kind', { kind });
     invState.kind = kind;
@@ -360,7 +382,7 @@ async function openInvoice(kind) {
 // فتح فاتورة محددة (من كشف الخزينة) في تبويب الشراء أو البيع
 async function openInvoiceAt(pos) {
   try {
-    if (!invState.lists) invState.lists = await invoke('lists');
+    await freshLists(); // مش بنعتمد على نسخة قديمة في الذاكرة
     const v = await invoke('inv_seek', { pos });
     invState.kind = v.kind;
     fillHeaderSelects();
@@ -422,14 +444,21 @@ document.querySelectorAll('.tab').forEach((b) => {
   });
 });
 
+// كل خانات الترويسة بتتغير على الشاشة بس؛ الحفظ بياخدها كلها مرة واحدة
 el('inv-account').addEventListener('change', () => {
   fillSubs();
-  saveHeader();
+  updateSaveState();
 });
-['inv-sub', 'inv-treasury'].forEach((id) => el(id).addEventListener('change', saveHeader));
-document.querySelectorAll('input[name="inv-credit"]').forEach((r) => r.addEventListener('change', saveHeader));
-bindDateField('inv-date', saveHeader);
-el('inv-notes').addEventListener('change', saveHeader);
+['inv-sub', 'inv-treasury'].forEach((id) => el(id).addEventListener('change', updateSaveState));
+document.querySelectorAll('input[name="inv-credit"]').forEach((r) =>
+  r.addEventListener('change', () => {
+    setCredit(creditOn());
+    updateSaveState();
+  })
+);
+bindDateField('inv-date', updateSaveState);
+el('inv-notes').addEventListener('input', updateSaveState);
+el('inv-notes').addEventListener('change', updateSaveState);
 
 el('add-pick').addEventListener('change', () => pickItem(Number(el('add-pick').value)));
 el('add-code').addEventListener('input', codeTyped);

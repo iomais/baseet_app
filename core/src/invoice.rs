@@ -177,6 +177,7 @@ pub fn push_draft(db: &mut Db, kind: u8, date: &str) {
         credit: false,
         lines: vec![],
         saved: false,
+        draft: true,
     });
 }
 
@@ -296,15 +297,50 @@ pub struct InvoiceView {
     pub pos: usize,
     pub can_undo: bool,
     pub can_delete: bool,
+    // فيه تعديلات في الشاشة لسه متحفظتش
+    pub dirty: bool,
+}
+
+// ====================== طلب الحفظ ======================
+
+// «حفظ الفاتورة» بيجي في طلب واحد فيه كل حاجة: الترويسة والسطور.
+// مفيش أي حفظ جزئي ولا ترتيب بين طلبات.
+#[derive(serde::Deserialize)]
+pub struct InvoiceSaveLine {
+    pub item: u32,
+    pub qty: f64,
+    pub price: f64,
+}
+
+#[derive(serde::Deserialize)]
+pub struct InvoiceSave {
+    pub no: u32,
+    pub kind: u8,
+    pub date: String,
+    pub account: u32,  // 0 = مفيش اختيار
+    pub sub: u32,      // 0 = مفيش اختيار
+    pub treasury: u32, // 0 = مفيش اختيار
+    pub notes: String,
+    pub credit: bool,
+    pub lines: Vec<InvoiceSaveLine>,
 }
 
 // ====================== جلسة الفاتورة ======================
+
+// الفاتورة اللي بتتعدل في الشاشة: نسختها اللي على القرص (committed)،
+// وهل هي أصلًا موجودة على القرص (on_disk = false يعني مسودة جديدة)
+struct Pending {
+    idx: usize,
+    committed: Invoice,
+    on_disk: bool,
+}
 
 pub struct InvSession {
     pub cur: usize,
     pub kind: u8,
     pub session_date: String,
     undo: Vec<(u8, u32, Vec<Line>)>,
+    pending: Option<Pending>,
 }
 
 impl InvSession {
@@ -319,6 +355,44 @@ impl InvSession {
             kind,
             session_date: date.to_string(),
             undo: Vec::new(),
+            pending: None,
+        }
+    }
+
+    // أول تعديل على الفاتورة: بنحتفظ بنسخة القرص قبل أي تغيير، والباقي بيفضل في الشاشة
+    fn touch(&mut self, db: &Db) {
+        if self.pending.is_some() {
+            return;
+        }
+        let Some(inv) = db.invoices.get(self.cur) else {
+            return;
+        };
+        self.pending = Some(Pending {
+            idx: self.cur,
+            committed: inv.clone(),
+            on_disk: !inv.draft,
+        });
+    }
+
+    // نسيب الشاشة (تنقل أو خروج): تعديلات مش محفوظة بترجع زي ما كانت
+    pub fn discard(&mut self, db: &mut Db) {
+        if let Some(p) = self.pending.take() {
+            if let Some(inv) = db.invoices.get_mut(p.idx) {
+                *inv = p.committed;
+            }
+        }
+    }
+
+    pub fn is_dirty(&self) -> bool {
+        self.pending.is_some()
+    }
+
+    // اللي المفروض يتكتب على القرص بدل نسخة الشاشة
+    pub fn pending_write(&self) -> Vec<(usize, Option<&Invoice>)> {
+        match &self.pending {
+            Some(p) if p.on_disk => vec![(p.idx, Some(&p.committed))],
+            Some(p) => vec![(p.idx, None)],
+            None => Vec::new(),
         }
     }
 
@@ -351,6 +425,7 @@ impl InvSession {
                 pos: 0,
                 can_undo: false,
                 can_delete: false,
+                dirty: self.pending.is_some(),
             };
         };
         let lines: Vec<LineView> = inv
@@ -396,6 +471,7 @@ impl InvSession {
             pos,
             can_undo: self.undo.iter().any(|(k, n, _)| *k == inv.kind && *n == inv.no),
             can_delete: !inv.saved || inv.kind == 1 || !inv.lines.is_empty(),
+            dirty: self.pending.is_some(),
         }
     }
 
@@ -410,6 +486,9 @@ impl InvSession {
         notes: Option<String>,
         credit: Option<bool>,
     ) -> Result<(), String> {
+        let was_pending = self.pending.is_some();
+        let before = db.invoices.get(self.cur).cloned();
+        self.touch(db);
         if let Some(c) = credit {
             if let Some(inv) = db.invoices.get_mut(self.cur) {
                 inv.credit = c;
@@ -464,6 +543,64 @@ impl InvSession {
                 inv.notes = n;
             }
         }
+        // الحقول زي ما هي (مثلاً ضغط في خانة التاريخ وخرج منها): مفيش تعديل معلق
+        if !was_pending {
+            if let (Some(b), Some(a)) = (before.as_ref(), db.invoices.get(self.cur)) {
+                if b == a {
+                    self.pending = None;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    // بتطبّق اللي في الشاشة (ترويسة + سطور) على الفاتورة المفتوحة، بعد فحص كل حاجة الأول.
+    // الحفظ نفسه بعدها في save() — كلهم في نفس القفل ونفس الحفظ على القرص.
+    pub fn apply_save_payload(&mut self, db: &mut Db, p: &InvoiceSave) -> Result<(), String> {
+        let cur = db.invoices.get(self.cur).ok_or("الفاتورة غير موجودة")?;
+        if cur.no != p.no || cur.kind != p.kind {
+            return Err("الفاتورة اتغيرت — افتحها من جديد".to_string());
+        }
+        if p.account != 0 && !db.accounts.iter().any(|a| a.id == p.account) {
+            return Err("الحساب غير موجود".into());
+        }
+        if p.sub != 0 {
+            let ok = db
+                .accounts
+                .iter()
+                .find(|a| a.id == p.account)
+                .map(|a| a.subs.iter().any(|s| s.id == p.sub))
+                .unwrap_or(false);
+            if !ok {
+                return Err("الحساب الفرعي غير موجود".into());
+            }
+        }
+        if p.treasury != 0 && !db.treasuries.iter().any(|t| t.id == p.treasury) {
+            return Err("الخزينة غير موجودة".into());
+        }
+        let date = parse_date(&p.date).ok_or("التاريخ لازم يكون بالشكل يوم/شهر/سنة")?;
+        let mut lines = Vec::with_capacity(p.lines.len());
+        for l in &p.lines {
+            if !db.items.iter().any(|i| i.id == l.item) {
+                return Err("الصنف غير موجود".into());
+            }
+            if !(l.qty > 0.0) || !l.qty.is_finite() {
+                return Err("الكمية غير صحيحة".into());
+            }
+            if l.price < 0.0 || !l.price.is_finite() {
+                return Err("السعر غير صحيح".into());
+            }
+            lines.push(Line { item: l.item, qty: l.qty, price: l.price });
+        }
+
+        let inv = db.invoices.get_mut(self.cur).ok_or("الفاتورة غير موجودة")?;
+        inv.date = date.format("%Y-%m-%d").to_string();
+        inv.account = if p.account == 0 { None } else { Some(p.account) };
+        inv.sub = if p.sub == 0 { None } else { Some(p.sub) };
+        inv.treasury = if p.treasury == 0 { None } else { Some(p.treasury) };
+        inv.notes = p.notes.clone();
+        inv.credit = p.credit;
+        inv.lines = lines;
         Ok(())
     }
 
@@ -481,13 +618,12 @@ impl InvSession {
         if kind == 1 {
             check_sale_stock(db, item, qty, 0.0)?;
         }
+        self.touch(db);
         self.snapshot(db);
         if let Some(inv) = db.invoices.get_mut(self.cur) {
             inv.lines.push(Line { item, qty, price });
         }
-        if kind == 0 {
-            remember_price(db, item, price);
-        }
+        // سعر آخر شراء بيتسجل وقت الحفظ بس، مش وانت بتكتب الفاتورة
         Ok(())
     }
 
@@ -507,15 +643,13 @@ impl InvSession {
         if kind == 0 && saved && old_qty > q {
             check_purchase_reduction(db, old_item, old_qty - q)?;
         }
+        self.touch(db);
         self.snapshot(db);
         if let Some(inv) = db.invoices.get_mut(self.cur) {
             if let Some(line) = inv.lines.get_mut(row) {
                 line.qty = q;
                 line.price = p;
             }
-        }
-        if kind == 0 {
-            remember_price(db, old_item, p);
         }
         Ok(())
     }
@@ -531,6 +665,7 @@ impl InvSession {
             let l = &inv.lines[row];
             check_purchase_reduction(db, l.item, l.qty)?;
         }
+        self.touch(db);
         self.snapshot(db);
         if let Some(inv) = db.invoices.get_mut(self.cur) {
             inv.lines.remove(row);
@@ -562,6 +697,7 @@ impl InvSession {
             }
         }
         let (_, _, lines) = self.undo.remove(pos);
+        self.touch(db);
         if let Some(inv) = db.invoices.get_mut(self.cur) {
             inv.lines = lines;
         }
@@ -572,13 +708,29 @@ impl InvSession {
     pub fn save(&mut self, db: &mut Db) -> Result<(), String> {
         save_checks(db, self.cur)?;
         let kind = db.invoices[self.cur].kind;
+        // كان فاتورة محفوظة بتتعدل؟ لو كده بنفضل عليها، مش بنفتح مسودة جديدة
+        let was_saved = match &self.pending {
+            Some(p) => p.on_disk && p.committed.saved,
+            None => db.invoices[self.cur].saved,
+        };
+        // مع الحفظ بس: أسعار آخر شراء بتتسجل في تبويب الأصناف من سطور الفاتورة
+        if kind == 0 {
+            for l in db.invoices[self.cur].lines.clone() {
+                remember_price(db, l.item, l.price);
+            }
+        }
         db.invoices[self.cur].saved = true;
-        ensure_draft(db, kind, &self.session_date);
-        self.cur = last_of_kind(db, kind);
+        db.invoices[self.cur].draft = false;
+        self.pending = None;
+        if !was_saved {
+            ensure_draft(db, kind, &self.session_date);
+            self.cur = last_of_kind(db, kind);
+        }
         Ok(())
     }
 
     pub fn delete_invoice(&mut self, db: &mut Db) -> Result<(), String> {
+        self.discard(db);
         invoice_removal_checks(db, self.cur)?;
         let kind = db.invoices[self.cur].kind;
         let no = db.invoices[self.cur].no;
@@ -594,7 +746,8 @@ impl InvSession {
     }
 
     // ---- التنقل ----
-    pub fn go(&mut self, db: &Db, dir: i32) {
+    pub fn go(&mut self, db: &mut Db, dir: i32) {
+        self.discard(db);
         let idxs = kind_indices(db, self.kind);
         if idxs.is_empty() {
             return;
@@ -611,6 +764,7 @@ impl InvSession {
     }
 
     pub fn switch_kind(&mut self, db: &mut Db, kind: u8) {
+        self.discard(db);
         let kind = if kind == 1 { 1u8 } else { 0u8 };
         self.kind = kind;
         ensure_draft(db, kind, &self.session_date);

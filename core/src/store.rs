@@ -5,7 +5,7 @@ use std::fs;
 
 use serde::Serialize;
 
-use crate::db::{db_has_data, load_db, open_db, save_db};
+use crate::db::{db_has_data, load_db, open_db, save_db, save_db_pending};
 use crate::invoice::{available_for_sale, item_code, last_purchase_price, stock, InvSession, InvoiceView};
 use crate::treasury::{
     delete_tx, ep_options, ep_parse, save_add, save_transfer, save_voucher, statement, tx_detail,
@@ -187,7 +187,9 @@ impl Store {
     }
 
     pub fn persist(&self) -> Result<(), String> {
-        save_db(&self.conn, &self.db)
+        // تعديلات شاشة الفاتورة بتفضل معلقة: بنكتب نسخة القرص لحد ما المستخدم يدوس «حفظ الفاتورة»
+        let pending = self.sess.pending_write();
+        save_db_pending(&self.conn, &self.db, &pending)
             .map_err(|e| format!("تعذّر حفظ البيانات: {} — آخر تعديل لسه مش محفوظ على القرص", e))?;
         // لو البرنامج فاضل مفتوح بعد نص الليل: أول حفظ بعد كده بيعمل نسخة اليوم الجديد
         self.auto_backup();
@@ -565,21 +567,6 @@ impl Store {
         })
     }
 
-    pub fn inv_set_header(
-        &mut self,
-        date: Option<String>,
-        account: Option<Option<u32>>,
-        sub: Option<Option<u32>>,
-        treasury: Option<Option<u32>>,
-        notes: Option<String>,
-        credit: Option<bool>,
-    ) -> Result<InvoiceView, String> {
-        self.sess
-            .set_header(&mut self.db, date, account, sub, treasury, notes, credit)?;
-        self.persist()?;
-        Ok(self.sess.view(&self.db))
-    }
-
     pub fn inv_add_line(&mut self, item: u32, qty: String, price: String) -> Result<InvoiceView, String> {
         self.sess.add_line(&mut self.db, item, &qty, &price)?;
         self.persist()?;
@@ -604,7 +591,9 @@ impl Store {
         Ok(self.sess.view(&self.db))
     }
 
-    pub fn inv_save(&mut self) -> Result<InvoiceView, String> {
+    // حفظ الفاتورة: كل حاجة في طلب واحد (ترويسة + سطور)، وبعدها حفظ واحد على القرص
+    pub fn inv_save(&mut self, p: crate::invoice::InvoiceSave) -> Result<InvoiceView, String> {
+        self.sess.apply_save_payload(&mut self.db, &p)?;
         self.sess.save(&mut self.db)?;
         self.persist()?;
         Ok(self.sess.view(&self.db))
@@ -617,7 +606,7 @@ impl Store {
     }
 
     pub fn inv_go(&mut self, dir: i32) -> Result<InvoiceView, String> {
-        self.sess.go(&self.db, dir);
+        self.sess.go(&mut self.db, dir);
         Ok(self.sess.view(&self.db))
     }
 
@@ -633,6 +622,7 @@ impl Store {
             .get(pos)
             .map(|i| i.kind)
             .ok_or_else(|| "الفاتورة غير موجودة".to_string())?;
+        self.sess.discard(&mut self.db); // تعديلات مش محفوظة بترجع زي ما كانت
         self.sess.kind = kind;
         self.sess.cur = pos;
         Ok(self.sess.view(&self.db))
@@ -968,6 +958,8 @@ impl Store {
     ) -> Result<crate::matching::OpeningOutcome, String> {
         use crate::matching::{all_day_keys, ensure_item, parse_file, OPENING_TYPES};
 
+        // الاستيراد بيغيّر ترتيب الفواتير، فتعديلات الشاشة المعلقة بترجع الأول
+        self.sess.discard(&mut self.db);
         let text = fs::read_to_string(path).map_err(|e| format!("تعذّر قراءة الملف: {}", e))?;
         let file = parse_file(&text)?;
         let name = path
@@ -1075,6 +1067,8 @@ impl Store {
             slaughter_plan, ImportInvoice, ImportOutcome, ALIAS_RICE, ITEM_RICE, TYPES,
         };
 
+        // الاستيراد بيغيّر ترتيب الفواتير، فتعديلات الشاشة المعلقة بترجع الأول
+        self.sess.discard(&mut self.db);
         let inv_date = crate::text::parse_date(date)
             .ok_or("تاريخ الفاتورة لازم يكون بالشكل يوم/شهر/سنة")?;
         let main_account = crate::invoice::default_account(&self.db)
@@ -1143,6 +1137,7 @@ impl Store {
                 credit: false,
                 lines: inv_lines,
                 saved,
+                draft: false,
             };
             let pos = place_invoice(&mut self.db, inv);
             // آخر سعر شراء للأصناف زي أي فاتورة شراء عادية
@@ -1197,6 +1192,7 @@ impl Store {
                 credit: false,
                 lines: inv_lines,
                 saved,
+                draft: false,
             };
             let pos = place_invoice(&mut self.db, inv);
             self.sess.kind = 1;

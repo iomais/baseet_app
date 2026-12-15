@@ -14,12 +14,12 @@ fn db() -> Db {
     db.invoices.push(Invoice {
         kind: 0, no: 1, date: "2026-12-13".into(), account: None, sub: None, treasury: Some(1),
         notes: "شراء خراف".into(), credit: false,
-        lines: vec![Line { item: 1, qty: 2.0, price: 1200.0 }], saved: true,
+        lines: vec![Line { item: 1, qty: 2.0, price: 1200.0 }], saved: true, draft: false,
     });
     db.invoices.push(Invoice {
         kind: 1, no: 2, date: "2026-12-14".into(), account: None, sub: None, treasury: Some(1),
         notes: "بيع أرز".into(), credit: false,
-        lines: vec![Line { item: 2, qty: 3.0, price: 150.0 }], saved: true,
+        lines: vec![Line { item: 2, qty: 3.0, price: 150.0 }], saved: true, draft: false,
     });
     db.transactions.push(TreasuryTx { no: 1, date: "2026-12-15".into(), from: None, to: 1, amount: 5000.0, notes: "إيداع".into() });
     db

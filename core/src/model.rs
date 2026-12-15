@@ -18,14 +18,14 @@ pub struct Named {
     pub opening: f64, // الرصيد الافتتاحي: للأصناف = رصيد المخزون قبل أي فاتورة، وللحسابات الفرعية = موجب عليه وسالب له
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize, PartialEq)]
 pub struct Line {
     pub item: u32, // المعرّف الثابت للصنف
     pub qty: f64,
     pub price: f64,
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize, PartialEq)]
 pub struct Invoice {
     #[serde(default)]
     pub kind: u8, // 0 فاتورة شراء، 1 فاتورة بيع
@@ -40,6 +40,9 @@ pub struct Invoice {
     pub credit: bool, // آجل: مش بيحرّك الخزينة، وبيبقى دين على الحساب (نقدي = false)
     pub lines: Vec<Line>,
     pub saved: bool,
+    // مسودة لسه بتتكتب في الشاشة: مش بتتكتب على القرص غير لما تتحفظ
+    #[serde(default)]
+    pub draft: bool,
 }
 
 // إضافة للبنك (from = None) أو تحويل بين خزينتين

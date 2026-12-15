@@ -108,6 +108,7 @@ fn stock_counts_opening_balance() {
         credit: false,
         lines: vec![Line { item: 1, qty: 5.0, price: 1000.0 }],
         saved: true,
+        draft: false,
     });
     db.invoices.push(Invoice {
         kind: 1,
@@ -120,6 +121,7 @@ fn stock_counts_opening_balance() {
         credit: false,
         lines: vec![Line { item: 1, qty: 8.0, price: 0.0 }],
         saved: true,
+        draft: false,
     });
     // 10 افتتاحي + 5 شراء - 8 بيع = 7
     assert_eq!(sahl_core::invoice::stock(&db, 1), 7.0);

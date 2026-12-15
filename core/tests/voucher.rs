@@ -37,6 +37,7 @@ fn db_with_customer() -> Db {
         credit: true,
         lines: vec![Line { item: 1, qty: 1.0, price: 1000.0 }],
         saved: true,
+        draft: false,
     });
     db
 }
@@ -95,6 +96,7 @@ fn payment_voucher_takes_from_treasury_and_settles_supplier() {
         credit: true,
         lines: vec![Line { item: 1, qty: 1.0, price: 900.0 }],
         saved: true,
+        draft: false,
     });
 
     // سند صرف 300 من خزينة البنك

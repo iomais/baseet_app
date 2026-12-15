@@ -71,6 +71,17 @@ pub fn db_has_data(conn: &Connection) -> rusqlite::Result<bool> {
 
 // بيكتب كل البيانات في معاملة واحدة (يا كلها يا ولا حاجة)
 pub fn save_db(conn: &Connection, db: &Db) -> rusqlite::Result<()> {
+    save_db_pending(conn, db, &[])
+}
+
+/// نفس الحفظ، بس مع نسخة «اللي على القرص» من الفاتورة اللي بتتعدل دلوقتي:
+/// `pending` = (ترتيب الفاتورة، نسختها المحفوظة). None معناها مسودة جديدة لسه مكانت على القرص.
+/// كده تعديلات الشاشة بتفضل معلقة لحد «حفظ الفاتورة»، ولو خرج من غير حفظ القرص زي ما هو.
+pub fn save_db_pending(
+    conn: &Connection,
+    db: &Db,
+    pending: &[(usize, Option<&Invoice>)],
+) -> rusqlite::Result<()> {
     let tx = conn.unchecked_transaction()?;
     for t in [
         "meta", "items", "accounts", "sub_accounts", "treasuries", "invoices", "invoice_lines", "treasury_tx",
@@ -115,8 +126,17 @@ pub fn save_db(conn: &Connection, db: &Db) -> rusqlite::Result<()> {
         )?;
         let mut sl = tx.prepare("INSERT INTO invoice_lines (inv_pos, pos, item, qty, price) VALUES (?1, ?2, ?3, ?4, ?5)")?;
         for (p, i) in db.invoices.iter().enumerate() {
-            si.execute(params![p as i64, i.kind, i.no, i.date, i.account, i.sub, i.treasury, i.notes, i.credit, i.saved])?;
-            for (q, l) in i.lines.iter().enumerate() {
+            let src: &Invoice = match pending.iter().find(|(idx, _)| *idx == p) {
+                Some((_, Some(committed))) => committed, // الفاتورة اللي بتتعدل: بنكتب نسخة القرص
+                Some((_, None)) => continue,             // مسودة جديدة، لسه مش على القرص
+                None => i,
+            };
+            // المسودة مش بتتكتب على القرص غير لما تتحفظ
+            if src.draft && !src.saved {
+                continue;
+            }
+            si.execute(params![p as i64, src.kind, src.no, src.date, src.account, src.sub, src.treasury, src.notes, src.credit, src.saved])?;
+            for (q, l) in src.lines.iter().enumerate() {
                 sl.execute(params![p as i64, q as i64, l.item, l.qty, l.price])?;
             }
         }
@@ -246,6 +266,7 @@ pub fn load_db(conn: &Connection) -> rusqlite::Result<Db> {
                     credit: r.get::<_, Option<bool>>(8)?.unwrap_or(false),
                     lines: vec![],
                     saved: r.get(9)?,
+                    draft: false, // اللي بيتقرا من القرص مش مسودة
                 },
             ))
         })?

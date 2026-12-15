@@ -138,24 +138,6 @@ fn item_info(state: State<AppState>, item: u32) -> Result<Option<ItemInfoDto>, S
     Ok(lock(&state)?.item_info(item))
 }
 
-// الصفر معناه "مفيش اختيار" في الحساب الفرعي / الخزينة
-#[tauri::command]
-fn inv_set_header(
-    state: State<AppState>,
-    date: String,
-    account: u32,
-    sub: u32,
-    treasury: u32,
-    notes: String,
-    credit: Option<bool>,
-) -> Result<InvoiceView, String> {
-    let acc = if account == 0 { Some(None) } else { Some(Some(account)) };
-    let sb = if sub == 0 { Some(None) } else { Some(Some(sub)) };
-    let tr = if treasury == 0 { Some(None) } else { Some(Some(treasury)) };
-    let d = if date.trim().is_empty() { None } else { Some(date) };
-    lock(&state)?.inv_set_header(d, acc, sb, tr, Some(notes), credit)
-}
-
 // ---------- تاب الحسابات ----------
 
 #[tauri::command]
@@ -215,8 +197,11 @@ fn inv_undo(state: State<AppState>) -> Result<InvoiceView, String> {
 }
 
 #[tauri::command]
-fn inv_save(state: State<AppState>) -> Result<InvoiceView, String> {
-    lock(&state)?.inv_save()
+fn inv_save(
+    state: State<AppState>,
+    invoice: sahl_core::invoice::InvoiceSave,
+) -> Result<InvoiceView, String> {
+    lock(&state)?.inv_save(invoice)
 }
 
 #[tauri::command]
@@ -687,7 +672,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             lists, add_entry, rename_entry, reorder_entry, delete_entry, save_item, save_person, set_main_account,
             add_sub, set_sub_person, rename_sub, reorder_sub, delete_sub,
-            inv_view, item_info, inv_set_header, inv_add_line, inv_edit_line, inv_delete_line,
+            inv_view, item_info, inv_add_line, inv_edit_line, inv_delete_line,
             inv_undo, inv_save, inv_delete, inv_go, inv_switch_kind, inv_seek,
             accounts_view, account_statement, set_sub_opening,
             statement, item_statement, tx_options, tx_detail, tx_defaults, tx_save_add, tx_save_transfer, tx_delete,

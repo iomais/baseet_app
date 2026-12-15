@@ -37,6 +37,7 @@ fn credit_invoices_and_payments_make_balance() {
         credit: true,
         lines: vec![Line { item: 1, qty: 1.0, price: 1000.0 }],
         saved: true,
+        draft: false,
     });
     // فاتورة شراء نقدي بـ 4000 — المفروض متأثرش على رصيد الحساب
     db.invoices.push(Invoice {
@@ -50,6 +51,7 @@ fn credit_invoices_and_payments_make_balance() {
         credit: false,
         lines: vec![Line { item: 1, qty: 1.0, price: 4000.0 }],
         saved: true,
+        draft: false,
     });
     // سداد 200 من الخزينة للحساب (مدين 200)
     db.person_tx.push(PersonTx {
@@ -136,6 +138,7 @@ fn cash_salary_shows_as_balanced_line() {
         credit: false,
         lines: vec![Line { item: 6, qty: 1.0, price: 3000.0 }],
         saved: true,
+        draft: false,
     });
 
     // الليستة: الرصيد صفر ومفيش له ولا عليه
@@ -189,6 +192,7 @@ fn all_accounts_statement_combines_every_sub() {
             credit: true,
             lines: vec![Line { item: 1, qty: 1.0, price }],
             saved: true,
+            draft: false,
         });
     }
 
