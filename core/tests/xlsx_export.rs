@@ -36,3 +36,35 @@ fn export_treasury_and_stock() {
     assert!(p1.exists() && p2.exists());
     println!("OUT {} {}", p1.display(), p2.display());
 }
+
+// تصدير الحصحصة: ملف واحد فيه التلات أقسام بالترتيب والشكل المطلوب
+#[test]
+fn export_account_has_three_sections() {
+    use std::io::Read;
+    let dir = std::env::temp_dir().join("sahl_xlsx_out");
+    let _ = std::fs::create_dir_all(&dir);
+    let p = dir.join("account.xlsx");
+    let mut d = db();
+    d.treasuries.push(named(2, "خزينة البنك"));
+    xlsx::export_account(&d, "2026-12-01", "2026-12-31", &p).expect("account");
+    assert!(p.exists());
+
+    // نقرا محتوى الملف ونشوف العناوين والتواريخ بصيغة يوم/شهر/سنة من الشمال لليمين
+    let f = std::fs::File::open(&p).unwrap();
+    let mut zip = zip::ZipArchive::new(f).unwrap();
+    let mut xml = String::new();
+    zip.by_name("xl/sharedStrings.xml")
+        .map(|mut s| { s.read_to_string(&mut xml).unwrap(); })
+        .or_else(|_| {
+            let mut s = String::new();
+            zip.by_name("xl/worksheets/sheet1.xml").unwrap().read_to_string(&mut s).unwrap();
+            xml = s;
+            Ok::<(), zip::result::ZipError>(())
+        })
+        .ok();
+    for want in ["حركة الخزينة", "تقرير حركة مخزن", "الخزينة: البنك"] {
+        assert!(xml.contains(want), "ناقص: {} — {}", want, &xml.chars().take(300).collect::<String>());
+    }
+    assert!(xml.contains("\u{200E}01/12/2026"), "التاريخ لازم يوم/شهر/سنة بعلامة LTR");
+    println!("OUT {}", p.display());
+}

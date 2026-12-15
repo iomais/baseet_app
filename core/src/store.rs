@@ -24,6 +24,22 @@ pub struct Store {
     pub reset_names_done: bool,
     pub reset_db_done: bool,
     conn: rusqlite::Connection,
+    // آخر يوم اتعملت فيه النسخة اليومية (عشان مايتعملش أكتر من نسخة في اليوم)
+    backup_day: std::cell::RefCell<Option<String>>,
+    // آخر خطأ في النسخة التلقائية — بيتعرض للمستخدم بدل ما يفشل في السكوت
+    backup_error: std::cell::RefCell<Option<String>>,
+    // اليوم اللي فشلت فيه النسخة: مش بنحاول تاني نفس اليوم (محاولة واحدة في اليوم)
+    backup_failed_day: std::cell::RefCell<Option<String>>,
+}
+
+// حالة النسخ الاحتياطي للعرض في الإعدادات
+#[derive(Serialize, Clone)]
+pub struct BackupStatus {
+    pub dir: String,
+    pub last: String,
+    pub today_done: bool,
+    pub count: usize,
+    pub error: String,
 }
 
 // ====================== أشكال البيانات للواجهة ======================
@@ -113,14 +129,20 @@ impl Store {
         let sess = InvSession::open(&mut db, &today);
         save_db(&conn, &db)
             .map_err(|e| format!("تعذّر حفظ قاعدة البيانات في:\n{}\n\n{}", path.display(), e))?;
-        Ok(Store {
+        let store = Store {
             db,
             settings,
             sess,
             reset_names_done: false,
             reset_db_done: false,
             conn,
-        })
+            backup_day: std::cell::RefCell::new(None),
+            backup_error: std::cell::RefCell::new(None),
+            backup_failed_day: std::cell::RefCell::new(None),
+        };
+        // أول ما البرنامج يفتح: نسخة اليوم (لو لسه مفيش نسخة النهارده)
+        store.auto_backup();
+        Ok(store)
     }
 
 
@@ -166,12 +188,59 @@ impl Store {
 
     pub fn persist(&self) -> Result<(), String> {
         save_db(&self.conn, &self.db)
-            .map_err(|e| format!("تعذّر حفظ البيانات: {} — آخر تعديل لسه مش محفوظ على القرص", e))
+            .map_err(|e| format!("تعذّر حفظ البيانات: {} — آخر تعديل لسه مش محفوظ على القرص", e))?;
+        // لو البرنامج فاضل مفتوح بعد نص الليل: أول حفظ بعد كده بيعمل نسخة اليوم الجديد
+        self.auto_backup();
+        Ok(())
+    }
+
+    // ====================== النسخ الاحتياطي اليومي ======================
+
+    // نسخة يومية واحدة في اليوم، من غير ما توقف الحفظ لو فشلت
+    fn auto_backup(&self) {
+        let day = crate::backup::today();
+        if self.backup_day.borrow().as_deref() == Some(day.as_str()) {
+            return;
+        }
+        // محاولة واحدة في اليوم: لو فشلت قبل كده النهارده، منعيدهاش مع كل حفظ
+        if self.backup_failed_day.borrow().as_deref() == Some(day.as_str()) {
+            return;
+        }
+        match crate::backup::daily(&self.conn, &crate::backup::dir(), &day) {
+            Ok(_) => {
+                *self.backup_day.borrow_mut() = Some(day);
+                *self.backup_error.borrow_mut() = None;
+            }
+            Err(e) => {
+                *self.backup_failed_day.borrow_mut() = Some(day);
+                *self.backup_error.borrow_mut() = Some(e);
+            }
+        }
+    }
+
+    pub fn backup_status(&self) -> BackupStatus {
+        let dir = crate::backup::dir();
+        let files = crate::backup::list(&dir);
+        let today = crate::backup::today();
+        // «آخر نسخة» = آخر نسخة يومية، ولو مفيش نعرض أحدث ملف في المجلد
+        let last = crate::backup::last_daily(&dir)
+            .map(|b| b.label)
+            .or_else(|| files.first().map(|b| b.label.clone()))
+            .unwrap_or_default();
+        BackupStatus {
+            dir: dir.to_string_lossy().to_string(),
+            last,
+            today_done: self.backup_day.borrow().as_deref() == Some(today.as_str())
+                || crate::backup::last_daily(&dir).map(|b| b.day == today).unwrap_or(false),
+            count: files.len(),
+            error: self.backup_error.borrow().clone().unwrap_or_default(),
+        }
     }
 
     pub fn save_settings(&self) -> Result<(), String> {
         crate::settings::save_settings_file(&self.settings)
     }
+
 
     pub fn lists(&self) -> ListsDto {
         ListsDto {

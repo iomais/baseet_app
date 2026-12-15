@@ -27,3 +27,17 @@ pub fn settings_path() -> PathBuf {
 pub fn db_backup_name() -> String {
     format!("قاعدة بيانات المحاسبة {}.db", chrono::Local::now().format("%Y-%m-%d"))
 }
+
+// ====================== النسخ الاحتياطي ======================
+
+// مجلد النسخ اليومية جنب ملف التشغيل
+pub const BACKUP_DIR: &str = "backups";
+
+pub fn backup_dir() -> PathBuf {
+    app_dir().join(BACKUP_DIR)
+}
+
+// نسخة يومية واحدة لكل يوم
+pub fn daily_backup_name(day: &str) -> String {
+    format!("sahl_v2-{}.db", day)
+}

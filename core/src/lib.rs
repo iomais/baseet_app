@@ -1,5 +1,6 @@
 // سهّل — طبقة المنطق والبيانات (مشتركة بين واجهة Slint القديمة وواجهة Tauri الجديدة)
 pub mod accounts;
+pub mod backup;
 pub mod db;
 pub mod invoice;
 pub mod lists;

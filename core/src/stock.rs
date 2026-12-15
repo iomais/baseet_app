@@ -96,6 +96,11 @@ pub fn dto(rows: &[StockRow]) -> Vec<StockRowDto> {
 // الصفوف + ملخص "عدد الأصناف"
 pub fn stock_view(db: &Db, from: NaiveDate, to: NaiveDate) -> (Vec<StockRowDto>, String) {
     let rows = rows(db, from, to);
-    let summary = format!("عدد الأصناف: {}", rows.len());
+    let negative = rows.iter().filter(|r| r.balance < -1e-9).count();
+    let summary = if negative > 0 {
+        format!("عدد الأصناف: {} • فيه {} صنف رصيده سالب", rows.len(), negative)
+    } else {
+        format!("عدد الأصناف: {}", rows.len())
+    };
     (dto(&rows), summary)
 }

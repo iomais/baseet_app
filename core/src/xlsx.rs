@@ -49,7 +49,7 @@ fn f_cell_right() -> Format {
 }
 
 fn f_cell_date() -> Format {
-    f_cell_right().set_num_format("dd/mm/yyyy")
+    f_cell_right()
 }
 
 fn f_num() -> Format {
@@ -62,25 +62,28 @@ fn f_total() -> Format {
         .set_align(FormatAlign::VerticalCenter)
 }
 
-// «2026-12-13» أو «13/12/2026» → خلية تاريخ حقيقي بتظهر يوم/شهر/سنة. لو مش مفهوم بيترجع نص زي ما هو.
+// علامة اتجاه من الشمال لليمين: بتتكتب قبل التاريخ عشان في ورقة عربية
+// مايتقلبش لسنة/شهر/يوم، ويظهر دايمًا يوم/شهر/سنة من الشمال لليمين.
+pub const LRM: &str = "\u{200E}";
+
+// «2026-12-13» أو «13/12/2026» → نص يوم/شهر/سنة ثابت الشكل. لو مش مفهوم بيترجع زي ما هو.
+pub fn date_ltr(text: &str) -> String {
+    for f in ["%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y"] {
+        if let Ok(d) = NaiveDate::parse_from_str(text.trim(), f) {
+            return format!("{}{}", LRM, d.format("%d/%m/%Y"));
+        }
+    }
+    format!("{}{}", LRM, text.trim())
+}
+
 fn write_date_cell(
     ws: &mut rust_xlsxwriter::Worksheet,
     row: u32,
     col: u16,
     text: &str,
-    fallback: &Format,
+    _fallback: &Format,
 ) -> Result<(), XlsxError> {
-    for f in ["%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y"] {
-        if let Ok(d) = NaiveDate::parse_from_str(text.trim(), f) {
-            let y = d.format("%Y").to_string().parse::<u16>().unwrap_or(2026);
-            let m = d.format("%m").to_string().parse::<u8>().unwrap_or(1);
-            let day = d.format("%d").to_string().parse::<u8>().unwrap_or(1);
-            let dt = rust_xlsxwriter::ExcelDateTime::from_ymd(y, m, day)?;
-            ws.write_datetime_with_format(row, col, dt, &f_cell_date())?;
-            return Ok(());
-        }
-    }
-    ws.write_string_with_format(row, col, text, fallback)?;
+    ws.write_string_with_format(row, col, date_ltr(text), &f_cell_date())?;
     Ok(())
 }
 
@@ -292,4 +295,289 @@ pub fn export_statement(
     let rows = statement_data(db, tid, f, t);
     let subtitle = format!("الخزينة: {}", treasury_name(db, tid));
     write_xlsx(path, &subtitle, f, t, &rows).map_err(|e| format!("تعذّر حفظ الملف: {}", e))
+}
+
+// ====================== تصدير الحساب (ملف واحد: خزينة + مخزن + بنك) ======================
+// الشكل مطابق لصورة البرنامج القديم: شريط كحلي لكل قسم، صف عناوين أزرق فاتح،
+// عمود «الرصيد» أصفر فاتح، وسطر إجمالي أخضر في جدولي الخزينة.
+
+const NAVY_BAR: u32 = 0x4B6B82;
+const HEAD_BLUE: u32 = 0xDCE6EF;
+const TOTAL_GREEN: u32 = 0xE4EDE8;
+const BAL_YELLOW: u32 = 0xFEF8E0;
+const CELL_LINE: u32 = 0xB7C4CC;
+
+fn f_report_title() -> Format {
+    Format::new()
+        .set_font_name("Arial")
+        .set_font_size(11.0)
+        .set_bold()
+        .set_align(FormatAlign::Center)
+        .set_align(FormatAlign::VerticalCenter)
+}
+
+fn f_bar() -> Format {
+    Format::new()
+        .set_font_name("Arial")
+        .set_font_size(14.0)
+        .set_bold()
+        .set_font_color(Color::White)
+        .set_background_color(Color::RGB(NAVY_BAR))
+        .set_align(FormatAlign::Center)
+        .set_align(FormatAlign::VerticalCenter)
+}
+
+fn boxed(f: Format) -> Format {
+    f.set_border_top(FormatBorder::Thin)
+        .set_border_bottom(FormatBorder::Thin)
+        .set_border_left(FormatBorder::Thin)
+        .set_border_right(FormatBorder::Thin)
+        .set_border_top_color(Color::RGB(CELL_LINE))
+        .set_border_bottom_color(Color::RGB(CELL_LINE))
+        .set_border_left_color(Color::RGB(CELL_LINE))
+        .set_border_right_color(Color::RGB(CELL_LINE))
+}
+
+fn f_r_head() -> Format {
+    boxed(
+        Format::new()
+            .set_font_name("Arial")
+            .set_font_size(9.0)
+            .set_bold()
+            .set_font_color(Color::RGB(0x1F3A4D))
+            .set_background_color(Color::RGB(HEAD_BLUE)),
+    )
+    .set_align(FormatAlign::Center)
+    .set_align(FormatAlign::VerticalCenter)
+}
+
+fn f_r_txt() -> Format {
+    boxed(Format::new().set_font_name("Arial").set_font_size(9.0))
+        .set_align(FormatAlign::Right)
+        .set_align(FormatAlign::VerticalCenter)
+}
+
+fn f_r_center() -> Format {
+    boxed(Format::new().set_font_name("Arial").set_font_size(9.0))
+        .set_align(FormatAlign::Center)
+        .set_align(FormatAlign::VerticalCenter)
+}
+
+fn f_r_num() -> Format {
+    boxed(
+        Format::new()
+            .set_font_name("Arial")
+            .set_font_size(9.0)
+            .set_num_format("#,##0.##"),
+    )
+    .set_align(FormatAlign::Right)
+    .set_align(FormatAlign::VerticalCenter)
+}
+
+// عمود الرصيد: أصفر فاتح زي الصورة
+fn f_r_bal() -> Format {
+    f_r_num().set_background_color(Color::RGB(BAL_YELLOW))
+}
+
+fn f_r_total_num() -> Format {
+    boxed(
+        Format::new()
+            .set_font_name("Arial")
+            .set_font_size(9.0)
+            .set_bold()
+            .set_num_format("#,##0.##")
+            .set_background_color(Color::RGB(TOTAL_GREEN)),
+    )
+    .set_align(FormatAlign::Right)
+    .set_align(FormatAlign::VerticalCenter)
+}
+
+fn f_r_total_txt() -> Format {
+    boxed(
+        Format::new()
+            .set_font_name("Arial")
+            .set_font_size(9.0)
+            .set_bold()
+            .set_background_color(Color::RGB(TOTAL_GREEN)),
+    )
+    .set_align(FormatAlign::Center)
+    .set_align(FormatAlign::VerticalCenter)
+}
+
+const TREASURY_HEADS: [&str; 8] = ["م", "الحركة", "التاريخ", "وارد", "منصرف", "الرصيد", "الحساب", "ملاحظات"];
+const STOCK_HEADS: [&str; 6] = ["م", "اسم الصنف", "رصيد سابق", "توزيع", "شراء", "الرصيد"];
+
+// جدول حركة خزينة: بيرجع رقم الصف اللي بعده
+fn write_treasury_block(
+    ws: &mut rust_xlsxwriter::Worksheet,
+    mut row: u32,
+    rows: &[Stmt],
+) -> Result<u32, XlsxError> {
+    ws.set_row_height(row, 18.0)?;
+    for (c, h) in TREASURY_HEADS.iter().enumerate() {
+        ws.write_string_with_format(row, c as u16, *h, &f_r_head())?;
+    }
+    row += 1;
+
+    let (mut sum_in, mut sum_out) = (0.0, 0.0);
+    let mut last_bal = 0.0;
+    for r in rows {
+        ws.set_row_height(row, 16.5)?;
+        ws.write_number_with_format(row, 0, r.serial as f64, &f_r_center())?;
+        ws.write_string_with_format(row, 1, &r.movement, &f_r_txt())?;
+        ws.write_string_with_format(row, 2, date_ltr(&r.date), &f_r_txt())?;
+        match r.income {
+            Some(v) => {
+                sum_in += v;
+                ws.write_number_with_format(row, 3, z(v), &f_r_num())?;
+            }
+            None => {
+                ws.write_string_with_format(row, 3, "", &f_r_num())?;
+            }
+        }
+        match r.outgo {
+            Some(v) => {
+                sum_out += v;
+                ws.write_number_with_format(row, 4, z(v), &f_r_num())?;
+            }
+            None => {
+                ws.write_string_with_format(row, 4, "", &f_r_num())?;
+            }
+        }
+        match r.balance {
+            Some(v) => {
+                last_bal = v;
+                ws.write_number_with_format(row, 5, z(v), &f_r_bal())?;
+            }
+            None => {
+                ws.write_string_with_format(row, 5, "", &f_r_bal())?;
+            }
+        }
+        ws.write_string_with_format(row, 6, &r.account, &f_r_txt())?;
+        ws.write_string_with_format(row, 7, &r.notes, &f_r_txt())?;
+        row += 1;
+    }
+
+    // سطر الإجمالي: وارد، منصرف، والرصيد الختامي
+    ws.set_row_height(row, 17.0)?;
+    for c in 0..3u16 {
+        ws.write_string_with_format(row, c, "", &f_r_total_txt())?;
+    }
+    ws.write_number_with_format(row, 3, z(sum_in), &f_r_total_num())?;
+    ws.write_number_with_format(row, 4, z(sum_out), &f_r_total_num())?;
+    ws.write_number_with_format(row, 5, z(last_bal), &f_r_total_num())?;
+    for c in 6..8u16 {
+        ws.write_string_with_format(row, c, "", &f_r_total_txt())?;
+    }
+    Ok(row + 1)
+}
+
+// جدول حركة المخزن: بيرجع رقم الصف اللي بعده
+fn write_stock_block(
+    ws: &mut rust_xlsxwriter::Worksheet,
+    mut row: u32,
+    rows: &[StockRow],
+) -> Result<u32, XlsxError> {
+    ws.set_row_height(row, 18.0)?;
+    for (c, h) in STOCK_HEADS.iter().enumerate() {
+        ws.write_string_with_format(row, c as u16, *h, &f_r_head())?;
+    }
+    row += 1;
+    for (k, r) in rows.iter().enumerate() {
+        ws.set_row_height(row, 16.5)?;
+        ws.write_number_with_format(row, 0, (k + 1) as f64, &f_r_center())?;
+        ws.write_string_with_format(row, 1, &r.name, &f_r_txt())?;
+        ws.write_number_with_format(row, 2, z(r.opening), &f_r_num())?;
+        ws.write_number_with_format(row, 3, z(r.sales), &f_r_num())?;
+        ws.write_number_with_format(row, 4, z(r.purchases), &f_r_num())?;
+        ws.write_number_with_format(row, 5, z(r.balance), &f_r_bal())?;
+        row += 1;
+    }
+    Ok(row)
+}
+
+fn bar(ws: &mut rust_xlsxwriter::Worksheet, row: u32, last_col: u16, text: &str) -> Result<(), XlsxError> {
+    ws.set_row_height(row, 26.0)?;
+    ws.merge_range(row, 0, row, last_col, text, &f_bar())?;
+    Ok(())
+}
+
+// خزينة البنك: أول خزينة اسمها «خزينة البنك» أو «البنك»
+fn bank_treasury(db: &Db) -> Option<u32> {
+    db.treasuries
+        .iter()
+        .find(|t| crate::model::BANK_NAMES.contains(&t.name.as_str()))
+        .map(|t| t.id)
+}
+
+// درج النقدية: أول خزينة اسمها «درج النقدية» (الافتراضية)
+fn drawer_treasury(db: &Db) -> Option<u32> {
+    db.treasuries
+        .iter()
+        .find(|t| t.name == crate::model::DEFAULT_TREASURY)
+        .map(|t| t.id)
+        .or_else(|| db.treasuries.first().map(|t| t.id))
+}
+
+pub fn account_file_name(from: &str, to: &str) -> Result<String, String> {
+    let (f, t) = (parse_day(from)?, parse_day(to)?);
+    Ok(safe_name(&format!(
+        "تصدير الحساب - {} إلى {}.xlsx",
+        f.format("%Y-%m-%d"),
+        t.format("%Y-%m-%d")
+    )))
+}
+
+// الملف الشامل: حركة الخزينة، تقرير حركة مخزن، والخزينة: البنك — تحت بعض في ورقة واحدة
+pub fn export_account(db: &Db, from: &str, to: &str, path: &std::path::Path) -> Result<(), String> {
+    let (f, t) = (parse_day(from)?, parse_day(to)?);
+    write_account_xlsx(db, f, t, path).map_err(|e| format!("تعذّر حفظ الملف: {}", e))
+}
+
+fn write_account_xlsx(
+    db: &Db,
+    f: NaiveDate,
+    t: NaiveDate,
+    path: &std::path::Path,
+) -> Result<(), XlsxError> {
+    let mut wb = Workbook::new();
+    let ws = wb.add_worksheet();
+    setup_sheet(ws, "تصدير الحساب")?;
+
+    for (c, w) in [6.0, 20.0, 14.0, 14.0, 14.0, 14.0, 16.0, 34.0].iter().enumerate() {
+        ws.set_column_width(c as u16, w - 0.7109375)?;
+    }
+
+    let mut row = 0u32;
+    ws.set_row_height(row, 20.0)?;
+    let head = format!("التاريخ :  {} - {}", date_ltr(&f.format("%Y-%m-%d").to_string()), date_ltr(&t.format("%Y-%m-%d").to_string()));
+    ws.merge_range(row, 0, row, 7, head.as_str(), &f_report_title())?;
+    row += 1;
+
+    // ١) حركة الخزينة (درج النقدية)
+    // القسم الأول: حركة درج النقدية (بعنوان «حركة الخزينة» زي الصورة بالحرف)
+    let drawer_rows = match drawer_treasury(db) {
+        Some(tid) => statement_data(db, tid, f, t),
+        None => Vec::new(),
+    };
+    bar(ws, row, 7, "حركة الخزينة")?;
+    row += 1;
+    row = write_treasury_block(ws, row, &drawer_rows)?;
+
+    // ٢) تقرير حركة مخزن
+    let stock_rows = crate::stock::rows(db, f, t);
+    bar(ws, row, 5, "تقرير حركة مخزن")?;
+    row += 1;
+    row = write_stock_block(ws, row, &stock_rows)?;
+
+    // ٣) الخزينة: البنك
+    row += 1; // سطر فاضي زي الصورة
+    let bank_rows = match bank_treasury(db) {
+        Some(tid) => statement_data(db, tid, f, t),
+        None => Vec::new(),
+    };
+    bar(ws, row, 7, "الخزينة: البنك")?;
+    row += 1;
+    write_treasury_block(ws, row, &bank_rows)?;
+    wb.save(path)
 }

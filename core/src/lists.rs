@@ -308,6 +308,17 @@ pub fn save_item(db: &mut Db, uid: u32, name: &str, service: bool) -> Result<(),
     if db.items.iter().enumerate().any(|(i, x)| i != pos && x.name == n) {
         return Err("الاسم موجود بالفعل".into());
     }
+    // صنف خدمي رصيده سالب (من حركات قديمة) مينفعش يبقى صنف بكمية قبل ما الرصيد يتظبط
+    if db.items[pos].service && !service {
+        let st = crate::invoice::stock(db, uid);
+        if st < -1e-9 {
+            return Err(format!(
+                "رصيد «{}» سالب ({})، فمينفعش يبقى صنف بكمية. ظبط الرصيد الأول.",
+                n,
+                crate::text::fmt_qty(st)
+            ));
+        }
+    }
     db.items[pos].name = n.to_string();
     db.items[pos].service = service;
     if service {

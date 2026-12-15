@@ -235,6 +235,28 @@ pub fn save_checks(db: &Db, cur: usize) -> Result<(), String> {
     if !inv.credit && inv.treasury.is_none() {
         return Err("اختر الخزينة".into());
     }
+    // فحص أخير للمخزون: أي صنف بكمية رصيده بيبقى سالب بيمنع الحفظ
+    if inv.kind == 1 {
+        for l in &inv.lines {
+            if db.items.iter().any(|i| i.id == l.item && i.service) {
+                continue;
+            }
+            let st = stock(db, l.item);
+            if st < -1e-9 {
+                let name = db
+                    .items
+                    .iter()
+                    .find(|i| i.id == l.item)
+                    .map(|i| i.name.clone())
+                    .unwrap_or_default();
+                return Err(format!(
+                    "لا يمكن الحفظ: رصيد «{}» هيبقى سالب ({})",
+                    name,
+                    fmt_qty(st)
+                ));
+            }
+        }
+    }
     Ok(())
 }
 

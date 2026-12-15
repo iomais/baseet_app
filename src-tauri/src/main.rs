@@ -462,6 +462,29 @@ fn export_statement_xlsx(
 
 // ---------- نسخة احتياطية من قاعدة البيانات ----------
 
+// ====================== النسخة اليومية التلقائية ======================
+
+#[tauri::command]
+fn backup_status(state: State<AppState>) -> Result<sahl_core::store::BackupStatus, String> {
+    Ok(lock(&state)?.backup_status())
+}
+
+#[tauri::command]
+fn export_account_xlsx(state: State<AppState>, from: String, to: String) -> Result<String, String> {
+    let name = sahl_core::xlsx::account_file_name(&from, &to)?;
+    let Some(path) = rfd::FileDialog::new()
+        .set_title("تصدير الحصحصة")
+        .set_file_name(&name)
+        .add_filter("Excel", &["xlsx"])
+        .save_file()
+    else {
+        return Ok(String::new()); // المستخدم ألغى
+    };
+    let s = lock(&state)?;
+    sahl_core::xlsx::export_account(&s.db, &from, &to, &path)?;
+    Ok(format!("تم تصدير الملف: {}", path.display()))
+}
+
 #[tauri::command]
 fn db_export(state: State<AppState>) -> Result<String, String> {
     let Some(path) = rfd::FileDialog::new()
@@ -673,7 +696,8 @@ fn main() {
             recon_set_field, recon_add, recon_remove,
             export_stock_xlsx, export_statement_xlsx, db_export, db_import,
             matching_open, matching_commit, matching_commit_opening,
-            names_export, names_import, reset_state, db_reset, update_run
+            names_export, names_import, reset_state, db_reset, update_run,
+            backup_status, export_account_xlsx
         ])
         .run(tauri::generate_context!());
 

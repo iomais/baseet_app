@@ -486,6 +486,12 @@ body.ptr-dragging, body.ptr-dragging * { cursor: grabbing !important; user-selec
   font-size: 12.5px;
 }
 
+
+/* صف تواريخ تصدير الحصحصة في الإعدادات */
+.bk-dates {
+  margin: 6px 0 10px;
+}
+
 /* ملاحظات نافذة الإعدادات */
 .dlg-note {
   margin: 10px 0;

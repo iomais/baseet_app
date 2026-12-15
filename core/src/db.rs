@@ -9,7 +9,8 @@ pub fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
          CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
          CREATE TABLE IF NOT EXISTS items (
              pos INTEGER NOT NULL, id INTEGER PRIMARY KEY, name TEXT NOT NULL,
-             service INTEGER NOT NULL DEFAULT 0, last_price REAL);
+             service INTEGER NOT NULL DEFAULT 0, last_price REAL,
+             opening REAL NOT NULL DEFAULT 0);
          CREATE TABLE IF NOT EXISTS accounts (
              pos INTEGER NOT NULL, id INTEGER PRIMARY KEY, name TEXT NOT NULL);
          CREATE TABLE IF NOT EXISTS sub_accounts (
@@ -38,6 +39,8 @@ pub fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
              from_tr INTEGER, to_tr INTEGER,
              vkind INTEGER NOT NULL DEFAULT 0, vno INTEGER NOT NULL DEFAULT 0);",
     )?;
+    // قواعد قديمة: الرصيد الافتتاحي للصنف كان في الذاكرة بس (بيضيع مع إعادة التشغيل)
+    let _ = conn.execute("ALTER TABLE items ADD COLUMN opening REAL NOT NULL DEFAULT 0", []);
     // قواعد قديمة: أضف طرف الخزينة لتحويلات الأشخاص
     // قواعد قديمة: عمود ربط الحساب الفرعي بشخص
     let _ = conn.execute("ALTER TABLE sub_accounts ADD COLUMN person INTEGER", []);
@@ -85,10 +88,14 @@ pub fn save_db(conn: &Connection, db: &Db) -> rusqlite::Result<()> {
     tx.execute("INSERT INTO meta (key, value) VALUES ('next_item_id', ?1)", params![db.next_item_id.to_string()])?;
     tx.execute("INSERT INTO meta (key, value) VALUES ('next_account_id', ?1)", params![db.next_account_id.to_string()])?;
     tx.execute("INSERT INTO meta (key, value) VALUES ('next_treasury_id', ?1)", params![db.next_treasury_id.to_string()])?;
+    if let Some(d) = &db.opening_date {
+        tx.execute("INSERT INTO meta (key, value) VALUES ('opening_date', ?1)", params![d])?;
+    }
     {
-        let mut st = tx.prepare("INSERT INTO items (pos, id, name, service, last_price) VALUES (?1, ?2, ?3, ?4, ?5)")?;
+        let mut st = tx
+            .prepare("INSERT INTO items (pos, id, name, service, last_price, opening) VALUES (?1, ?2, ?3, ?4, ?5, ?6)")?;
         for (p, n) in db.items.iter().enumerate() {
-            st.execute(params![p as i64, n.id, n.name, n.service, n.last_price])?;
+            st.execute(params![p as i64, n.id, n.name, n.service, n.last_price, n.opening])?;
         }
         let mut sa = tx.prepare("INSERT INTO accounts (pos, id, name) VALUES (?1, ?2, ?3)")?;
         let mut ss = tx.prepare("INSERT INTO sub_accounts (account_id, pos, id, name, person, opening) VALUES (?1, ?2, ?3, ?4, ?5, ?6)")?;
@@ -140,6 +147,15 @@ pub fn row_named(r: &rusqlite::Row<'_>) -> rusqlite::Result<Named> {
     Ok(Named { id: r.get(0)?, name: r.get(1)?, service: false, last_price: None, subs: vec![], person: None, opening: 0.0 })
 }
 
+// هل الجدول فيه العمود ده؟ (لقواعد قديمة وملفات نسخ قديمة)
+fn has_column(conn: &Connection, table: &str, column: &str) -> bool {
+    let sql = format!("PRAGMA table_info({})", table);
+    let Ok(mut st) = conn.prepare(&sql) else { return false };
+    let Ok(rows) = st.query_map([], |r| r.get::<_, String>(1)) else { return false };
+    let names: Vec<String> = rows.flatten().collect();
+    names.iter().any(|n| n.eq_ignore_ascii_case(column))
+}
+
 pub fn load_db(conn: &Connection) -> rusqlite::Result<Db> {
     let mut db = Db::default();
     let meta = |k: &str| -> Option<String> {
@@ -152,9 +168,16 @@ pub fn load_db(conn: &Connection) -> rusqlite::Result<Db> {
     db.next_item_id = meta("next_item_id").and_then(|v| v.parse().ok()).unwrap_or(0);
     db.next_account_id = meta("next_account_id").and_then(|v| v.parse().ok()).unwrap_or(0);
     db.next_treasury_id = meta("next_treasury_id").and_then(|v| v.parse().ok()).unwrap_or(0);
+    db.opening_date = meta("opening_date").filter(|d| !d.trim().is_empty());
 
+    // قاعدة قديمة (قبل 0.6.6) مالهاش عمود الرصيد الافتتاحي للصنف — بنقراها عادي وبنعتبره صفر
+    let items_sql = if has_column(conn, "items", "opening") {
+        "SELECT id, name, service, last_price, opening FROM items ORDER BY pos"
+    } else {
+        "SELECT id, name, service, last_price, 0 FROM items ORDER BY pos"
+    };
     db.items = conn
-        .prepare("SELECT id, name, service, last_price FROM items ORDER BY pos")?
+        .prepare(items_sql)?
         .query_map([], |r| {
             Ok(Named {
                 id: r.get(0)?,
@@ -163,7 +186,7 @@ pub fn load_db(conn: &Connection) -> rusqlite::Result<Db> {
                 last_price: r.get(3)?,
                 subs: vec![],
                 person: None,
-                opening: 0.0,
+                opening: r.get::<_, Option<f64>>(4)?.unwrap_or(0.0),
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;
