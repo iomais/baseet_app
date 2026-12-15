@@ -47,6 +47,21 @@ pub fn bank_treasury(db: &Db) -> Option<u32> {
         .map(|t| t.id)
 }
 
+// اسم الحركة للتحويل بين خزينتين حسب الاتجاه:
+// بنك → درج النقدية = «سحب»، درج النقدية → بنك = «إيداع»،
+// وأي اتجاه تاني (درج↔درج، بنك↔بنك، أو خزينة مش معروفة) = «تحويل»
+pub fn transfer_label(db: &Db, from: u32, to: u32) -> &'static str {
+    let bank = bank_treasury(db);
+    let drawer = crate::invoice::default_treasury(db);
+    if bank == Some(from) && drawer == Some(to) {
+        "سحب"
+    } else if drawer == Some(from) && bank == Some(to) {
+        "إيداع"
+    } else {
+        "تحويل"
+    }
+}
+
 pub fn ep_text(db: &Db, ep: Option<Ep>) -> String {
     match ep {
         Some(Ep::Tr(t)) => name_of(&db.treasuries, Some(t)),
@@ -87,14 +102,8 @@ pub fn statement_data(db: &Db, tid: u32, from: NaiveDate, to: NaiveDate) -> Vec<
             date: d,
             kind: 1 + inv.kind,
             no: inv.no,
-            movement: {
-                let base = format!("{} رقم {}", if sale { "فاتورة بيع" } else { "فاتورة شراء" }, inv.no);
-                if all {
-                    format!("{} ({})", base, name_of(&db.treasuries, inv.treasury))
-                } else {
-                    base
-                }
-            },
+            // أسماء مختصرة في عمود الحركة: شراء / بيع (رقم الفاتورة والخزينة مش في الخلية)
+            movement: if sale { "بيع".to_string() } else { "شراء".to_string() },
             income: if sale { Some(t) } else { None },
             outgo: if sale { None } else { Some(t) },
             delta: if sale { -PURCHASE_SIGN * t } else { PURCHASE_SIGN * t },
@@ -125,11 +134,12 @@ pub fn statement_data(db: &Db, tid: u32, from: NaiveDate, to: NaiveDate) -> Vec<
                 }),
                 // التحويل بين الخزائن بيظهر في سطرين منفصلين: منصرف من المصدر، ووارد إلى الهدف
                 Some(f) => {
+                    let label = transfer_label(db, f, tx.to).to_string();
                     evs.push(Ev {
                         date: d,
                         kind: 0,
                         no: tx.no,
-                        movement: format!("تحويل صادر من {}", name_of(&db.treasuries, Some(f))),
+                        movement: label.clone(),
                         income: None,
                         outgo: Some(tx.amount),
                         delta: -tx.amount,
@@ -142,7 +152,7 @@ pub fn statement_data(db: &Db, tid: u32, from: NaiveDate, to: NaiveDate) -> Vec<
                         date: d,
                         kind: 0,
                         no: tx.no,
-                        movement: format!("تحويل وارد إلى {}", name_of(&db.treasuries, Some(tx.to))),
+                        movement: label,
                         income: Some(tx.amount),
                         outgo: None,
                         delta: tx.amount,
@@ -156,7 +166,7 @@ pub fn statement_data(db: &Db, tid: u32, from: NaiveDate, to: NaiveDate) -> Vec<
         } else if tx.to == tid {
             let movement = match tx.from {
                 None => "إضافة".to_string(),
-                Some(f) => format!("تحويل من {}", name_of(&db.treasuries, Some(f))),
+                Some(f) => transfer_label(db, f, tid).to_string(),
             };
             evs.push(Ev {
                 date: d,
@@ -176,7 +186,7 @@ pub fn statement_data(db: &Db, tid: u32, from: NaiveDate, to: NaiveDate) -> Vec<
                 date: d,
                 kind: 0,
                 no: tx.no,
-                movement: format!("تحويل إلى {}", name_of(&db.treasuries, Some(tx.to))),
+                movement: transfer_label(db, tid, tx.to).to_string(),
                 income: None,
                 outgo: Some(tx.amount),
                 delta: -tx.amount,
@@ -196,36 +206,30 @@ pub fn statement_data(db: &Db, tid: u32, from: NaiveDate, to: NaiveDate) -> Vec<
         let Some(d) = parse_date(&t.date) else { continue };
         let (fe, te) = (t.from_ep(), t.to_ep());
         let per_to_per = matches!((fe, te), (Ep::Per(..), Ep::Per(..)));
-        // سند قبض/صرف: بيظهر في الكشف بمصدره ورقمه بدل كلمة «تحويل»
-        let vlabel = voucher_label(t);
+        // أسماء مختصرة في كشف الخزينة: سند قبض = «إضافة»، سند صرف = «صرف»، والباقي «تحويل».
+        // (كشف الحساب بيفضل بيكتب «سند قبض رقم 3» لأنه محتاج المصدر والرقم.)
+        let vlabel: Option<&'static str> = match t.vkind {
+            1 => Some("إضافة"),
+            2 => Some("صرف"),
+            _ => None,
+        };
         for (ep, out) in [(fe, true), (te, false)] {
             let counterpart = if out { te } else { fe };
             let cp_text = ep_text(db, Some(counterpart));
             let (show, movement, account) = match ep {
                 Ep::Tr(x) => {
-                    let name = name_of(&db.treasuries, Some(x));
-                    let mv = if let Some(v) = &vlabel {
-                        if all {
-                            format!("{} — {}", v, name)
-                        } else {
-                            v.clone()
-                        }
-                    } else if all {
-                        if out { format!("تحويل صادر من {}", name) } else { format!("تحويل وارد إلى {}", name) }
-                    } else if out {
-                        format!("تحويل إلى {}", cp_text)
-                    } else {
-                        format!("تحويل من {}", cp_text)
+                    let mv = match vlabel {
+                        Some(v) => v.to_string(),
+                        None => "سحب".to_string(),
                     };
                     let acc = if matches!(counterpart, Ep::Per(..)) { cp_text.clone() } else { String::new() };
                     (all || tid == x, mv, acc)
                 }
                 Ep::Per(..) => {
                     let name = ep_text(db, Some(ep));
-                    let mv = match &vlabel {
-                        Some(v) => format!("{} — {}", v, name),
-                        None if out => format!("تحويل صادر من {}", name),
-                        None => format!("تحويل وارد إلى {}", name),
+                    let mv = match vlabel {
+                        Some(v) => v.to_string(),
+                        None => "سحب".to_string(),
                     };
                     let on_this = if per_to_per {
                         match drawer {

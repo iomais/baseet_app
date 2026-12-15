@@ -161,3 +161,50 @@ fn cash_salary_shows_as_balanced_line() {
     assert_eq!(st.debit_total_text, "3,000");
     assert_eq!(st.credit_total_text, "3,000");
 }
+
+// «كل الحسابات»: كشف واحد بيجمع كل الحسابات الفرعية، وكل سطر بيبان اسم صاحبه
+#[test]
+fn all_accounts_statement_combines_every_sub() {
+    let mut db = Db::default();
+    let mut acc = named(1, "موردين");
+    let mut s1 = named(11, "تاجر أ");
+    s1.opening = -500.0;
+    let mut s2 = named(12, "تاجر ب");
+    s2.opening = 200.0;
+    acc.subs.push(s1);
+    acc.subs.push(s2);
+    db.accounts.push(acc);
+    db.treasuries.push(named(1, "درج النقدية"));
+
+    // فاتورة آجلة على تاجر أ 1000، وفاتورة آجلة على تاجر ب 300
+    for (no, sub, price) in [(1u32, 11u32, 1000.0), (2, 12, 300.0)] {
+        db.invoices.push(Invoice {
+            kind: 0,
+            no,
+            date: "2026-12-01".to_string(),
+            account: Some(1),
+            sub: Some(sub),
+            treasury: Some(1),
+            notes: String::new(),
+            credit: true,
+            lines: vec![Line { item: 1, qty: 1.0, price }],
+            saved: true,
+        });
+    }
+
+    let all = account_statement(&db, 0, 0, "2026-12-01", "2026-12-31").unwrap();
+    assert_eq!(all.title, "كل الحسابات");
+    // الافتتاحي = مجموع افتتاحي الفرعين: -500 + 200 = -300 (له 300)
+    assert_eq!(all.opening_text, "-300");
+    // الحركات: سطرين لكل فاتورة + سطر الافتتاحي
+    let moves: Vec<&str> = all.rows.iter().map(|r| r.movement.as_str()).collect();
+    assert!(moves.iter().any(|m| m.contains("تاجر أ")), "اسم الحساب في البيان");
+    assert!(moves.iter().any(|m| m.contains("تاجر ب")), "اسم الحساب في البيان");
+    // الرصيد = -300 + (-1000) + (-300) = -1600 (له)، لأن فواتير الشراء الآجلة دائن
+    assert_eq!(all.balance, -1600.0);
+
+    // كشف حساب واحد بس زي الأول
+    let one = account_statement(&db, 1, 11, "2026-12-01", "2026-12-31").unwrap();
+    assert_eq!(one.balance, -1500.0);
+    assert!(one.rows.iter().all(|r| !r.movement.contains("تاجر ب")));
+}

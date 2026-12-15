@@ -71,10 +71,13 @@ function tidyDateField(id) {
 function bindDateField(id, onChange) {
   const e = el(id);
   if (!e) return;
+  attachDatePicker(e);
   e.addEventListener('blur', () => { tidyDateField(id); if (onChange) onChange(); });
   e.addEventListener('keydown', (ev) => {
     if (ev.key === 'Enter') { tidyDateField(id); if (onChange) onChange(); }
   });
+  // التاريخ اللي بيتختار من التقويم بيوصل هنا
+  e.addEventListener('change', () => { tidyDateField(id); if (onChange) onChange(); });
 }
 
 function setStatus(text, isError) {
@@ -175,8 +178,8 @@ function renderRow(cfg, item, index) {
   }
   if (cfg.kind === 'persons') {
     const roles = [];
-    if (item.supplier) roles.push('مورد');
     if (item.customer) roles.push('عميل');
+    if (item.supplier) roles.push('مورد');
     if (item.employee) roles.push('موظف');
     if (roles.length) {
       const b = document.createElement('span');
@@ -333,10 +336,12 @@ function dateField(labelText, value) {
   f.input.maxLength = 10;
   f.input.placeholder = 'يوم/شهر/سنة';
   f.input.dataset.iso = value || '';
+  attachDatePicker(f.input);
   f.input.addEventListener('blur', () => tidyInput(f.input));
   f.input.addEventListener('keydown', (ev) => {
     if (ev.key === 'Enter') tidyInput(f.input);
   });
+  f.input.addEventListener('change', () => tidyInput(f.input));
   return f;
 }
 
@@ -378,6 +383,16 @@ function confirmDialog(title, text, okLabel) {
       })
     );
   });
+}
+
+// علامة التاج: + في غير المختار و× في المختار، مرسومين SVG عشان يبقوا في نص سطر الاسم بالظبط
+function chipSignSvg(on) {
+  const d = on ? 'M2.6 2.6l6.8 6.8M9.4 2.6l-6.8 6.8' : 'M6 2.4v7.2M2.4 6h7.2';
+  return (
+    '<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">' +
+    '<path d="' + d + '" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>' +
+    '</svg>'
+  );
 }
 
 function check(labelText, checked) {
@@ -444,28 +459,36 @@ function radio(labelText, value, name, checked) {
 
 function openPersonDialog(item, index) {
   const { box, err, actions } = dialogShell('بيانات الشخص');
+  // كل بيانات الشخص في سطر واحد: الاسم + النوع + موظف.
+  // عميل ومورد تشيك بوكس، واحد بس منهم أو ولا واحد: تعليم واحد بيشيل التاني،
+  // وموظف تشيك بوكس مستقل بيتعلم مع أي حالة.
   const name = field('اسم الشخص', item.name);
-  const roleNow = item.role || (item.customer && !item.supplier ? 'customer' : 'supplier');
-  const roles = document.createElement('div');
-  roles.className = 'radios';
-  const supplier = radio('مورد', 'supplier', 'person-role', roleNow === 'supplier');
-  const customer = radio('عميل', 'customer', 'person-role', roleNow === 'customer');
+  // الداتا القديمة ممكن يكون فيها الاتنين مع بعض — بنعرض عميل وبنشيل مورد
+  const wasBoth = item.customer && item.supplier;
+  const customer = check('عميل', item.customer);
+  const supplier = check('مورد', item.supplier && !wasBoth);
+  customer.box.addEventListener('change', () => {
+    if (customer.box.checked) supplier.box.checked = false;
+  });
+  supplier.box.addEventListener('change', () => {
+    if (supplier.box.checked) customer.box.checked = false;
+  });
   const employee = check('موظف', item.employee);
-  const employeeWrap = document.createElement('div');
-  employeeWrap.className = 'checks';
-  employeeWrap.append(employee.wrap);
-  roles.append(supplier.wrap, customer.wrap);
+  const roles = document.createElement('div');
+  roles.className = 'checks person-roles';
+  roles.append(customer.wrap, supplier.wrap);
   const rolesField = document.createElement('div');
-  rolesField.className = 'field';
+  rolesField.className = 'field person-kinds';
   const rolesLabel = document.createElement('label');
   rolesLabel.textContent = 'النوع';
   rolesField.append(rolesLabel, roles);
   const empField = document.createElement('div');
-  empField.className = 'field';
-  empField.append(employeeWrap);
-  box.insertBefore(name.wrap, err.nextSibling);
-  box.insertBefore(rolesField, err.nextSibling);
-  box.insertBefore(empField, err.nextSibling);
+  empField.className = 'field person-emp';
+  empField.append(employee.wrap);
+  const row = document.createElement('div');
+  row.className = 'field-row';
+  row.append(name.wrap, rolesField, empField);
+  box.insertBefore(row, err.nextSibling);
 
   actions.append(
     button('حذف الشخص', 'danger', async () => {
@@ -479,8 +502,8 @@ function openPersonDialog(item, index) {
         state.lists = await invoke('save_person', {
           id: item.id,
           name: name.input.value,
-          supplier: customer.input.checked ? false : true,
-          customer: customer.input.checked,
+          supplier: supplier.box.checked,
+          customer: customer.box.checked,
           employee: employee.box.checked,
         });
         setStatus('تم الحفظ');
@@ -964,14 +987,91 @@ document.addEventListener('contextmenu', (e) => {
 refresh();
 
 
-// حقول التاريخ: الضغط في أي مكان في الحقل يفتح التقويم، والتاريخ المختار بيظهر في نفس الحقل
-document.addEventListener('click', (e) => {
-  const t = e.target;
-  if (!(t instanceof HTMLInputElement) || t.type !== 'date') return;
-  if (typeof t.showPicker !== 'function') return;
-  try {
-    t.showPicker();
-  } catch (_) {
-    /* المتصفح بيرفض لو الحقل مش في حالة تسمح — بنسيب السلوك الافتراضي */
+// ====================== تقويم خانات التاريخ ======================
+// الخانة نفسها بتفضل نص dd/mm/yyyy (كتابة يدوية وأرقام عربية)، وزر التقويم جنبها
+// بيفتح منتقي التاريخ الأصلي في ويندوز، واللي يتختار بيتكتب في الخانة ويتنشر كـ change.
+const DP_ICON =
+  '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">' +
+  '<rect x="2.2" y="3.2" width="11.6" height="10.6" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.3"/>' +
+  '<path d="M2.2 6.4h11.6M5.4 1.8v2.4M10.6 1.8v2.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>' +
+  '</svg>';
+
+let dpHidden = null;
+let dpTarget = null;
+
+function dpTodayIso() {
+  const t = new Date();
+  return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
+}
+
+function dpEnsure() {
+  if (dpHidden) return dpHidden;
+  dpHidden = document.createElement('input');
+  dpHidden.type = 'date';
+  dpHidden.className = 'dp-hidden';
+  dpHidden.tabIndex = -1;
+  dpHidden.setAttribute('aria-hidden', 'true');
+  dpHidden.addEventListener('change', () => {
+    const iso = dpHidden.value;
+    const target = dpTarget;
+    if (!iso || !target) return;
+    target.value = isoToDmy(iso);
+    target.dataset.iso = iso;
+    target.classList.remove('bad');
+    target.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  document.body.appendChild(dpHidden);
+  return dpHidden;
+}
+
+function dpOpen(input) {
+  const hid = dpEnsure();
+  dpTarget = input;
+  const iso = isoOf(input);
+  hid.value = iso || dpTodayIso();
+  // بنحط الحقل المخفي فوق خانة التاريخ، فالمنتقي يفتح في مكانها
+  const r = input.getBoundingClientRect();
+  hid.style.left = r.left + 'px';
+  hid.style.top = r.top + 'px';
+  hid.style.width = Math.max(1, Math.round(r.width)) + 'px';
+  hid.style.height = Math.max(1, Math.round(r.height)) + 'px';
+  if (typeof hid.showPicker === 'function') {
+    try {
+      hid.showPicker();
+      return;
+    } catch (_) {
+      /* لو المتصفح رفض، بنكمل بالطريقة التانية */
+    }
   }
-});
+  hid.focus();
+  hid.click();
+}
+
+// بيركّب زر التقويم على خانة تاريخ موجودة
+function attachDatePicker(input) {
+  if (!input || input.dataset.dp === '1') return;
+  input.dataset.dp = '1';
+  const wrap = document.createElement('span');
+  wrap.className = 'dp-wrap';
+  if (input.parentNode) {
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+  }
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'dp-btn';
+  btn.tabIndex = -1;
+  btn.title = 'اختار من التقويم';
+  btn.setAttribute('aria-label', 'اختار من التقويم');
+  btn.innerHTML = DP_ICON;
+  btn.addEventListener('mousedown', (ev) => ev.preventDefault());
+  btn.addEventListener('click', (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    dpOpen(input);
+  });
+  wrap.appendChild(btn);
+}
+
+// كل خانات التاريخ في الشاشات الثابتة
+document.querySelectorAll('input[placeholder="يوم/شهر/سنة"]').forEach(attachDatePicker);

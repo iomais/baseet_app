@@ -572,6 +572,45 @@ fn treasury_opening_shows_in_the_statement() {
     assert_eq!(rows[0].date, "2026-11-30");
 }
 
+// اسم الحركة للتحويل حسب الاتجاه: بنك → درج = سحب، درج → بنك = إيداع، وأي حاجة تانية = تحويل
+#[test]
+fn transfer_names_follow_direction() {
+    let mut db = Db::default();
+    db.treasuries.push(item(1, "درج النقدية", false));
+    db.treasuries.push(item(2, "خزينة البنك", false));
+    db.treasuries.push(item(3, "خزينة تانية", false));
+    db.transactions.push(sahl_core::model::TreasuryTx {
+        no: 1,
+        date: "2026-12-03".to_string(),
+        from: Some(2),
+        to: 1,
+        amount: 500.0,
+        notes: String::new(),
+    });
+    db.transactions.push(sahl_core::model::TreasuryTx {
+        no: 2,
+        date: "2026-12-04".to_string(),
+        from: Some(1),
+        to: 2,
+        amount: 300.0,
+        notes: String::new(),
+    });
+    assert_eq!(sahl_core::treasury::transfer_label(&db, 2, 1), "سحب");
+    assert_eq!(sahl_core::treasury::transfer_label(&db, 1, 2), "إيداع");
+    assert_eq!(sahl_core::treasury::transfer_label(&db, 1, 3), "تحويل");
+    assert_eq!(sahl_core::treasury::transfer_label(&db, 2, 3), "تحويل");
+
+    // في كشف درج النقدية: البنك → الدرج وارد باسم «سحب»، والدرج → البنك منصرف باسم «إيداع»
+    let from = sahl_core::text::parse_date("2026-12-01").unwrap();
+    let to = sahl_core::text::parse_date("2026-12-31").unwrap();
+    let rows = sahl_core::treasury::statement_data(&db, 1, from, to);
+    let withdraw = rows.iter().find(|r| r.movement == "سحب").expect("سطر السحب");
+    assert_eq!(withdraw.income, Some(500.0));
+    let deposit = rows.iter().find(|r| r.movement == "إيداع").expect("سطر الإيداع");
+    assert_eq!(deposit.outgo, Some(300.0));
+    assert!(rows.iter().all(|r| r.movement != "تحويل"));
+}
+
 // بعد استيراد matching، سطر «رصيد سابق» بيتاريخ بيوم الاستيراد مش اليوم اللي قبله
 #[test]
 fn treasury_opening_row_takes_the_import_day() {

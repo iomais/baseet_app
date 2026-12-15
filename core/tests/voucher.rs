@@ -60,7 +60,8 @@ fn receipt_voucher_adds_to_treasury_and_settles_account() {
     let from = chrono::NaiveDate::from_ymd_opt(2026, 12, 1).unwrap();
     let to = chrono::NaiveDate::from_ymd_opt(2026, 12, 31).unwrap();
     let rows = statement_data(&db, 1, from, to);
-    let row = rows.iter().find(|r| r.movement.contains("سند قبض")).expect("سطر السند في كشف الخزينة");
+    // كشف الخزينة بيكتب الاسم المختصر بس: سند القبض = «إضافة»
+    let row = rows.iter().find(|r| r.movement == "إضافة").expect("سطر السند في كشف الخزينة");
     assert_eq!(row.income, Some(400.0));
     assert_eq!(row.outgo, None);
     assert_eq!(row.account, "العملاء / عيسى");
@@ -103,7 +104,8 @@ fn payment_voucher_takes_from_treasury_and_settles_supplier() {
     let from = chrono::NaiveDate::from_ymd_opt(2026, 12, 1).unwrap();
     let to = chrono::NaiveDate::from_ymd_opt(2026, 12, 31).unwrap();
     let rows = statement_data(&db, 2, from, to);
-    let row = rows.iter().find(|r| r.movement.contains("سند صرف")).expect("سطر السند في كشف الخزينة");
+    // سند الصرف = «صرف»
+    let row = rows.iter().find(|r| r.movement == "صرف").expect("سطر السند في كشف الخزينة");
     assert_eq!(row.outgo, Some(300.0));
     assert_eq!(rows.last().unwrap().balance, Some(-300.0));
 

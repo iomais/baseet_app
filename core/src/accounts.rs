@@ -18,7 +18,8 @@ pub fn person_role(db: &Db, p: &Person) -> String {
         return "customer".into();
     }
     if !p.supplier && !p.customer {
-        return "supplier".into(); // الافتراضي
+        // مش عميل ولا مورد (موظف، ممرض، أي طبيعة تانية) — بنسميه «حساب» في السندات
+        return "other".into();
     }
     // مسجل الاتنين: بنختار من غير ما نغيّر الداتا — عميل لو حساباته عليها فواتير بيع بس
     let mut sale = false;
@@ -227,14 +228,31 @@ fn counterpart_text(db: &Db, ep: Ep) -> String {
 pub fn account_statement(db: &Db, acc: u32, sub: u32, from: &str, to: &str) -> Result<AccountStmt, String> {
     let f = parse_date(from).ok_or("تاريخ البداية غير صحيح")?;
     let t = parse_date(to).ok_or("تاريخ النهاية غير صحيح")?;
-    let ep = Ep::Per(acc, sub);
+    // acc = 0 و sub = 0 معناها كشف كل الحسابات مع بعض (الافتراضي لما تفتح الشاشة)
+    let all = acc == 0 && sub == 0;
+    let mut targets: Vec<(u32, u32)> = Vec::new();
+    if all {
+        for a in &db.accounts {
+            for s in &a.subs {
+                targets.push((a.id, s.id));
+            }
+        }
+    } else {
+        targets.push((acc, sub));
+    }
     let mut evs: Vec<Ev> = Vec::new();
+
+    for (ta, ts) in &targets {
+    let ep = Ep::Per(*ta, *ts);
+    // في كشف «كل الحسابات» بنحط اسم الحساب في أول البيان عشان تعرف السطر لأي حساب
+    let who = if all { account_text(&db.accounts, Some(*ta), Some(*ts)) } else { String::new() };
+    let mv = |m: String| if all { format!("{} — {}", who, m) } else { m };
 
     for (pos, inv) in db.invoices.iter().enumerate() {
         if !inv.saved {
             continue;
         }
-        if inv.account != Some(acc) || inv.sub != Some(sub) {
+        if inv.account != Some(*ta) || inv.sub != Some(*ts) {
             continue;
         }
         let Some(d) = parse_date(&inv.date) else { continue };
@@ -261,7 +279,7 @@ pub fn account_statement(db: &Db, acc: u32, sub: u32, from: &str, to: &str) -> R
             date: d,
             order: if sale { 1 } else { 2 },
             no: inv.no,
-            movement,
+            movement: mv(movement),
             debit,
             credit,
             inv: pos as i32,
@@ -279,10 +297,10 @@ pub fn account_statement(db: &Db, acc: u32, sub: u32, from: &str, to: &str) -> R
                 date: d,
                 order: 3,
                 no: tx.no,
-                movement: match &voucher {
+                movement: mv(match &voucher {
                     Some(v) => format!("{} — من {}", v, counterpart_text(db, fe)),
                     None => format!("سداد للحساب — من {}", counterpart_text(db, fe)),
-                },
+                }),
                 debit: tx.amount,
                 credit: 0.0,
                 inv: -1,
@@ -294,16 +312,18 @@ pub fn account_statement(db: &Db, acc: u32, sub: u32, from: &str, to: &str) -> R
                 date: d,
                 order: 3,
                 no: tx.no,
-                movement: match &voucher {
+                movement: mv(match &voucher {
                     Some(v) => format!("{} — إلى {}", v, counterpart_text(db, te)),
                     None => format!("تحصيل من الحساب — إلى {}", counterpart_text(db, te)),
-                },
+                }),
                 debit: 0.0,
                 credit: tx.amount,
                 inv: -1,
                 tx: tx.no as i32,
             });
         }
+    }
+
     }
 
     evs.sort_by(|a, b| {
@@ -313,7 +333,7 @@ pub fn account_statement(db: &Db, acc: u32, sub: u32, from: &str, to: &str) -> R
             .then(a.no.cmp(&b.no))
     });
 
-    let opening = sub_opening(db, acc, sub);
+    let opening: f64 = targets.iter().map(|(a, s)| sub_opening(db, *a, *s)).sum();
     let before: f64 = evs
         .iter()
         .filter(|e| e.date < f)
@@ -354,7 +374,11 @@ pub fn account_statement(db: &Db, acc: u32, sub: u32, from: &str, to: &str) -> R
     }
 
     Ok(AccountStmt {
-        title: account_text(&db.accounts, Some(acc), Some(sub)),
+        title: if all {
+            "كل الحسابات".to_string()
+        } else {
+            account_text(&db.accounts, Some(acc), Some(sub))
+        },
         from: f.to_string(),
         to: t.to_string(),
         opening_text: fmt_money(opening),

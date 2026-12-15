@@ -43,14 +43,19 @@ function renderAccounts() {
   const mains = acMains();
   const sel = el('acc-main');
   sel.textContent = '';
+  // زي فلتر الخزائن: «كل الحسابات» أول اختيار، وهو الافتراضي لما الشاشة تفتح
+  const allOpt = document.createElement('option');
+  allOpt.value = '0';
+  allOpt.textContent = 'كل الحسابات';
+  sel.appendChild(allOpt);
   mains.forEach((m) => {
     const o = document.createElement('option');
     o.value = String(m.id);
     o.textContent = m.name;
     sel.appendChild(o);
   });
-  if (!mains.some((m) => m.id === acState.main)) {
-    acState.main = mains.length ? mains[0].id : 0;
+  if (acState.main !== 0 && !mains.some((m) => m.id === acState.main)) {
+    acState.main = 0;
     acState.cur = null;
   }
   sel.value = String(acState.main);
@@ -63,6 +68,14 @@ function renderAccounts() {
 function renderChips() {
   const wrap = el('acc-chips');
   wrap.textContent = '';
+  // «كل الحسابات»: مفيش تاجات ولا حساب مفتوح — الكشف بيجمع الكل
+  if (acState.main === 0) {
+    wrap.hidden = true;
+    el('acc-chips-empty').hidden = true;
+    acState.cur = { acc: 0, sub: 0 };
+    return;
+  }
+  wrap.hidden = false;
   const subs = acSubs();
   el('acc-chips-empty').hidden = subs.length > 0;
 
@@ -81,7 +94,7 @@ function renderChips() {
     name.textContent = r.sub_name;
     const sign = document.createElement('span');
     sign.className = 'sign';
-    sign.textContent = on ? '×' : '+';
+    sign.innerHTML = chipSignSvg(on);
     chip.appendChild(name);
     chip.appendChild(sign);
     chip.addEventListener('click', () => {
@@ -132,8 +145,10 @@ function renderAccountStmt(dto) {
   setDateField('acc-from', dto.from);
   setDateField('acc-to', dto.to);
   el('acc-stmt-title').textContent = 'كشف حساب: ' + dto.title;
-  el('acc-pay').disabled = false;
-  el('acc-collect').disabled = false;
+  // السداد والتحصيل بيحصلوا على حساب فرعي واحد، فمش متاحين في «كل الحسابات»
+  const onAll = !!(acState.cur && acState.cur.acc === 0);
+  el('acc-pay').disabled = onAll;
+  el('acc-collect').disabled = onAll;
 
   const body = el('acc-stmt-rows');
   body.textContent = '';

@@ -51,7 +51,7 @@ function fillSubs() {
     name.textContent = s.name;
     const sign = document.createElement('span');
     sign.className = 'sign';
-    sign.textContent = on ? '×' : '+';
+    sign.innerHTML = chipSignSvg(on);
     chip.appendChild(name);
     chip.appendChild(sign);
     chip.addEventListener('click', () => {

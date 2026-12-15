@@ -506,7 +506,13 @@ function openMatchingDialog(prev) {
       r.date = isoOf(dateInput);
       refresh();
     });
+    dateInput.addEventListener('change', () => {
+      tidyInput(dateInput);
+      r.date = isoOf(dateInput);
+      refresh();
+    });
     tdDate.appendChild(dateInput);
+    attachDatePicker(dateInput);
 
     const tdWho = document.createElement('td');
     tdWho.className = 'imp-who';
@@ -700,7 +706,13 @@ function openMatchingDialog(prev) {
         d.date = isoOf(dateInput);
         refresh();
       });
+      dateInput.addEventListener('change', () => {
+        tidyInput(dateInput);
+        d.date = isoOf(dateInput);
+        refresh();
+      });
       tdDate.appendChild(dateInput);
+      attachDatePicker(dateInput);
 
       const cell = (key, value, placeholder) => {
         const td = document.createElement('td');
