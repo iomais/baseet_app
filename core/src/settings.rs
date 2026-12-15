@@ -27,6 +27,9 @@ pub struct MatchingImport {
     pub file: String,
     #[serde(default)]
     pub seen: Vec<String>,
+    // اتسجل رصيد افتتاحي من أول استيراد؟ (بعد كده الاستيراد بقى فواتير أيام جديدة بس)
+    #[serde(default)]
+    pub opened: bool,
 }
 
 pub fn load_settings() -> Settings {

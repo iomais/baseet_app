@@ -17,6 +17,9 @@ pub const KIND_SHEEP: &str = "sheep";
 pub const KIND_GOATS: &str = "goats";
 pub const KIND_COWS: &str = "cows";
 pub const KIND_SERVICE: &str = "service";
+// الرز والمصاحف: أصناف مخزون (كميات) مش خدمات
+pub const KIND_RICE: &str = "rice";
+pub const KIND_MUSHAF: &str = "mushaf";
 // رصيد افتتاحي / ترحيل: بيتعرض في النافذة بس مش بيتستورد
 pub const KIND_CARRY: &str = "carry";
 
@@ -26,6 +29,7 @@ pub const ITEM_GOATS: &str = "معز";
 pub const ITEM_COWS: &str = "أبقار";
 pub const ITEM_SERVICE: &str = "خدمات";
 pub const ITEM_RICE: &str = "رز";
+pub const ITEM_MUSHAF: &str = "مصاحف";
 
 // أسماء بديلة بنقبلها لو المستخدم سمّى الصنف بشكل تاني
 static ALIAS_SHEEP: [&str; 4] = ["خراف", "خروف", "غنم", "ضأن"];
@@ -33,6 +37,7 @@ static ALIAS_GOATS: [&str; 3] = ["معز", "ماعز", "ماعزة"];
 static ALIAS_COWS: [&str; 4] = ["أبقار", "بقر", "بقرة", "عجل"];
 static ALIAS_SERVICE: [&str; 2] = ["خدمات", "خدمة"];
 pub static ALIAS_RICE: [&str; 2] = ["رز", "أرز"];
+pub static ALIAS_MUSHAF: [&str; 2] = ["مصاحف", "مصحف"];
 
 pub struct TypeDef {
     pub kind: &'static str,
@@ -129,6 +134,11 @@ pub struct MatchingFile {
     // الذبح اليومي: بيتحوّل فواتير بيع بسعر زيرو (تبرع)
     #[serde(default)]
     pub daily: Vec<MatchingDay>,
+    // أرصدة الخزائن في صفحة الملخص: بنك البرنامج ونقدية البرنامج
+    #[serde(default, deserialize_with = "de_num")]
+    pub program_bank: Option<f64>,
+    #[serde(default, deserialize_with = "de_num")]
+    pub program_cash: Option<f64>,
 }
 
 pub fn parse_file(text: &str) -> Result<MatchingFile, String> {
@@ -216,6 +226,167 @@ pub fn seen_keys(lines: &[ImportLine], slaughter: &[SlaughterLine], opening: &[O
         }
     }
     out
+}
+
+// ====================== الرصيد الافتتاحي (أول استيراد) ======================
+
+// أنواع الرصيد الافتتاحي: الحيوانات + الرز + المصاحف
+pub struct OpeningType {
+    pub kind: &'static str,
+    pub aliases: &'static [&'static str],
+    pub name: &'static str,
+}
+
+pub static OPENING_TYPES: [OpeningType; 5] = [
+    OpeningType { kind: KIND_SHEEP, aliases: &ALIAS_SHEEP, name: ITEM_SHEEP },
+    OpeningType { kind: KIND_GOATS, aliases: &ALIAS_GOATS, name: ITEM_GOATS },
+    OpeningType { kind: KIND_COWS, aliases: &ALIAS_COWS, name: ITEM_COWS },
+    OpeningType { kind: KIND_RICE, aliases: &ALIAS_RICE, name: ITEM_RICE },
+    OpeningType { kind: KIND_MUSHAF, aliases: &ALIAS_MUSHAF, name: ITEM_MUSHAF },
+];
+
+// سطر في جدول الرصيد الافتتاحي اللي بيتعرض في نافذة أول استيراد
+#[derive(Serialize, Clone)]
+pub struct OpeningBalanceRow {
+    pub kind: String,
+    pub label: String,
+    pub qty: f64,
+    pub qty_text: String,
+    // الصنف موجود في سهل خلاص؟
+    pub existing: bool,
+    // "file" = الكمية محسوبة من الملف، "manual" = المستخدم بيكتبها بنفسه
+    pub source: String,
+}
+
+// رصيد خزينة افتتاحي (بنك البرنامج / نقدية البرنامج) + الخزينة اللي هيروح لها
+#[derive(Serialize, Clone)]
+pub struct OpeningTreasuryRow {
+    pub key: String,
+    pub label: String,
+    pub amount: f64,
+    pub amount_text: String,
+    // الخزينة الافتراضية (يقدر المستخدم يغيّرها في النافذة)
+    pub treasury: u32,
+    pub treasury_name: String,
+}
+
+// خزينة للاختيار في النافذة
+#[derive(Serialize, Clone)]
+pub struct TreasuryOption {
+    pub id: u32,
+    pub name: String,
+}
+
+// ملاحظة السطر بتساوي اسم الصنف؟ (بعد توحيد الاسم)
+fn note_is(note: &str, aliases: &[&str]) -> bool {
+    let n = norm_name(note);
+    !n.is_empty() && aliases.iter().any(|a| norm_name(a) == n)
+}
+
+// الرصيد الافتتاحي = صافي اللي في الملف: كل المشتريات (بما فيها الترحيل) − الذبح
+// لكل نوع، مهما كانت الفترة. الكميات بس، من غير أسعار.
+pub fn opening_balance(db: &crate::model::Db, file: &MatchingFile) -> Vec<OpeningBalanceRow> {
+    let mut sums: HashMap<&'static str, f64> = HashMap::new();
+    for c in &file.customers {
+        for r in &c.rows {
+            *sums.entry(KIND_SHEEP).or_insert(0.0) += num(r.sheep);
+            *sums.entry(KIND_GOATS).or_insert(0.0) += num(r.goats);
+            *sums.entry(KIND_COWS).or_insert(0.0) += num(r.cows);
+        }
+    }
+    // الذبح بيقلّل الحيوانات
+    for d in &file.daily {
+        *sums.entry(KIND_SHEEP).or_insert(0.0) -= num(d.sheep);
+        *sums.entry(KIND_GOATS).or_insert(0.0) -= num(d.goats);
+        *sums.entry(KIND_COWS).or_insert(0.0) -= num(d.cows);
+    }
+    OPENING_TYPES
+        .iter()
+        .map(|t| {
+            // الرز والمصاحف مش موجودين في matching كرصيد مخزون، فبناخدهم من المستخدم
+            let manual = t.kind == KIND_RICE || t.kind == KIND_MUSHAF;
+            // الرصيد الافتتاحي ما ينفعش يكون بالسالب
+            let qty = if manual { 0.0 } else { sums.get(t.kind).copied().unwrap_or(0.0).max(0.0) };
+            OpeningBalanceRow {
+                kind: t.kind.to_string(),
+                label: t.name.to_string(),
+                qty,
+                qty_text: fmt_qty(qty),
+                existing: find_item(db, t.aliases).is_some(),
+                source: if manual { "manual".to_string() } else { "file".to_string() },
+            }
+        })
+        .collect()
+}
+
+// أرصدة الخزائن الافتتاحية: بنك البرنامج ونقدية البرنامج،
+// والافتراضي خزينة البنك ودرج النقدية (والمستخدم يقدر يغيّرهم في النافذة)
+pub fn opening_treasury(db: &crate::model::Db, file: &MatchingFile) -> Vec<OpeningTreasuryRow> {
+    let bank = crate::treasury::bank_treasury(db);
+    let cash = crate::invoice::default_treasury(db)
+        .or_else(|| if db.treasuries.len() == 1 { db.treasuries.first().map(|t| t.id) } else { None });
+    let rows = [
+        ("bank", "بنك البرنامج", num(file.program_bank), bank),
+        ("cash", "نقدية البرنامج", num(file.program_cash), cash),
+    ];
+    rows.iter()
+        .map(|(key, label, amount, tr)| OpeningTreasuryRow {
+            key: key.to_string(),
+            label: label.to_string(),
+            amount: *amount,
+            amount_text: fmt_money(*amount),
+            treasury: tr.unwrap_or(0),
+            treasury_name: tr
+                .and_then(|id| db.treasuries.iter().find(|t| t.id == id))
+                .map(|t| t.name.clone())
+                .unwrap_or_default(),
+        })
+        .collect()
+}
+
+// كل الخزائن للاختيار في نافذة الاستيراد
+pub fn treasury_options(db: &crate::model::Db) -> Vec<TreasuryOption> {
+    db.treasuries
+        .iter()
+        .map(|t| TreasuryOption { id: t.id, name: t.name.clone() })
+        .collect()
+}
+
+// كل أيام الملف (شراء وبيع) — بتتسجل «مستوردة» مع الرصيد الافتتاحي،
+// عشان الاستيراد اللي بعده ياخد الأيام الجديدة بس
+pub fn all_day_keys(file: &MatchingFile) -> Vec<String> {
+    fn push(out: &mut Vec<String>, key: String) {
+        if !out.iter().any(|k| k == &key) {
+            out.push(key);
+        }
+    }
+    let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+    let mut out: Vec<String> = Vec::new();
+    for c in &file.customers {
+        let first_known = c.rows.iter().filter_map(|r| r.date.clone()).min();
+        for r in &c.rows {
+            let date = r.date.clone().or_else(|| first_known.clone()).unwrap_or_else(|| today.clone());
+            push(&mut out, buy_day_key(&date));
+        }
+    }
+    for d in &file.daily {
+        if let Some(date) = d.date.clone() {
+            push(&mut out, sale_day_key(&date));
+        }
+    }
+    out
+}
+
+// نتيجة أول استيراد (رصيد افتتاحي)
+#[derive(Serialize)]
+pub struct OpeningOutcome {
+    pub message: String,
+    pub opening_note: String,
+    pub created_items: Vec<String>,
+    // وصف أرصدة الخزائن اللي اتسجلت
+    pub treasury_note: String,
+    // عدد الأيام اللي اتسجلت مستوردة
+    pub days: usize,
 }
 
 // السعر بالآلاف للكتابة في الملاحظات: 78,000 ← 78
@@ -345,6 +516,18 @@ pub struct ImportPreview {
     // مجموع إجماليات السطور الجديدة (من غير الترحيل)
     pub total: f64,
     pub total_text: String,
+    // أول استيراد (الداتابيز فاضية): رصيد افتتاحي بس، من غير أي فواتير
+    pub first_import: bool,
+    // مسار الملف اللي اتقرا (الواجهة بترجعه في التأكيد)
+    pub path: String,
+    // جدول الرصيد الافتتاحي (في وضع أول استيراد)
+    pub opening_balance: Vec<OpeningBalanceRow>,
+    // أرصدة الخزائن الافتتاحية (بنك البرنامج / نقدية البرنامج)
+    pub opening_treasury: Vec<OpeningTreasuryRow>,
+    // الخزائن اللي المستخدم يختار منها
+    pub treasuries: Vec<TreasuryOption>,
+    // عدد الأيام اللي هتتسجل مستوردة مع الرصيد الافتتاحي
+    pub opening_days: usize,
 }
 
 fn make_row(
@@ -437,7 +620,50 @@ pub fn build_preview(
     file: &MatchingFile,
     seen: &[String],
     last_import: &str,
+    first_import: bool,
 ) -> ImportPreview {
+    // أول استيراد والداتابيز فاضية: كل اللي في الملف يدخل رصيد افتتاحي كميات بس،
+    // مهما كانت الفترة، ومن غير أي فواتير شراء
+    if first_import {
+        let opening_balance = opening_balance(db, file);
+        let days = all_day_keys(file);
+        let opening_treasury = opening_treasury(db, file);
+        let treasuries = treasury_options(db);
+        let main_account = crate::invoice::default_account(db);
+        return ImportPreview {
+            file_name: file_name.to_string(),
+            rows: Vec::new(),
+            customers: Vec::new(),
+            last_import: last_import.to_string(),
+            known_days: seen.len(),
+            new_days: 0,
+            ignored_days: 0,
+            ignored_slaughter: 0,
+            skipped_rows: 0,
+            new_items: Vec::new(),
+            opening: Vec::new(),
+            slaughter: Vec::new(),
+            slaughter_empty: 0,
+            main_account: main_account
+                .and_then(|id| db.accounts.iter().find(|a| a.id == id))
+                .map(|a| a.name.clone())
+                .unwrap_or_default(),
+            main_account_id: main_account.unwrap_or(0),
+            treasury: crate::invoice::default_treasury(db)
+                .and_then(|id| db.treasuries.iter().find(|t| t.id == id))
+                .map(|t| t.name.clone())
+                .unwrap_or_default(),
+            invoice_date: chrono::Local::now().format("%Y-%m-%d").to_string(),
+            total: 0.0,
+            total_text: fmt_money(0.0),
+            first_import: true,
+            path: String::new(),
+            opening_balance,
+            opening_treasury,
+            treasuries,
+            opening_days: days.len(),
+        };
+    }
     // بصمات الأيام المستوردة قبل كده (buy|YYYY-MM-DD و sale|YYYY-MM-DD)
     let seen_days: std::collections::HashSet<&str> = seen.iter().map(|s| s.as_str()).collect();
     let today = chrono::Local::now().format("%Y-%m-%d").to_string();
@@ -610,6 +836,12 @@ pub fn build_preview(
         invoice_date,
         total,
         total_text: fmt_money(total),
+        first_import: false,
+        path: String::new(),
+        opening_balance: Vec::new(),
+        opening_treasury: Vec::new(),
+        treasuries: Vec::new(),
+        opening_days: 0,
     }
 }
 
@@ -632,9 +864,16 @@ pub fn ensure_item(
     Ok(it.id)
 }
 
-// صنف الخدمة باسمها هي (دواء، بنزين، أوراق…) — يتضاف لو مش موجود
+// صنف الخدمة باسمها هي (دواء، بنزين، أوراق…) — يتضاف لو مش موجود.
+// الرز والمصاحف أصناف مخزون مش خدمات، فبتتحط على صنف الكمية بتاعها (وبتطابق أسماءها البديلة)
 pub fn ensure_service_item(db: &mut crate::model::Db, name: &str, created: &mut Vec<String>) -> Result<u32, String> {
     let name = service_name(name);
+    if note_is(&name, &ALIAS_RICE) {
+        return ensure_item(db, &ALIAS_RICE, ITEM_RICE, false, created);
+    }
+    if note_is(&name, &ALIAS_MUSHAF) {
+        return ensure_item(db, &ALIAS_MUSHAF, ITEM_MUSHAF, false, created);
+    }
     if let Some(id) = find_item_by_name(db, &name) {
         return Ok(id);
     }
@@ -671,6 +910,17 @@ pub struct ImportLine {
     pub account: u32,
     #[serde(default)]
     pub sub: u32,
+}
+
+// رصيد خزينة افتتاحي جاي من الواجهة بعد التعديل
+#[derive(Deserialize)]
+pub struct OpeningTreasuryLine {
+    #[serde(default)]
+    pub key: String,
+    #[serde(default)]
+    pub amount: String,
+    #[serde(default)]
+    pub treasury: u32,
 }
 
 // رصيد افتتاحي جاي من الواجهة بعد التعديل

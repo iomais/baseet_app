@@ -81,6 +81,10 @@ pub struct ListsDto {
     pub treasuries: Vec<TreasuryDto>,
     pub persons: Vec<PersonDto>,
     pub db_path: String,
+    // الحساب اللي المستخدم علّم عليه (فاضي = مفيش تعليم)
+    pub main_account: Option<u32>,
+    // الحساب الرئيسي اللي البرنامج بيستخدمه فعلًا (المعلّم عليه أو fallback بالاسم)
+    pub main_account_effective: Option<u32>,
 }
 
 impl Store {
@@ -243,7 +247,20 @@ impl Store {
                 })
                 .collect(),
             db_path: db_path().display().to_string(),
+            main_account: self.db.main_account,
+            main_account_effective: crate::invoice::default_account(&self.db),
         }
+    }
+
+    // تعليم حساب كـ«الحساب الرئيسي» (0 = إلغاء التعليم).
+    // الاستيراد من matching والفواتير الجديدة بتمشي على الحساب المعلّم عليه.
+    pub fn set_main_account(&mut self, account: u32) -> Result<ListsDto, String> {
+        if account != 0 && !self.db.accounts.iter().any(|a| a.id == account) {
+            return Err("الحساب غير موجود".to_string());
+        }
+        self.db.main_account = if account == 0 { None } else { Some(account) };
+        self.persist()?;
+        Ok(self.lists())
     }
 
     // ====================== التبويب الأول ======================
@@ -860,13 +877,117 @@ impl Store {
             .file_name()
             .map(|n| n.to_string_lossy().to_string())
             .unwrap_or_default();
-        let (seen, last) = self
+        let (seen, last, opened) = self
             .settings
             .matching_import
             .as_ref()
-            .map(|m| (m.seen.clone(), m.at.clone()))
+            .map(|m| (m.seen.clone(), m.at.clone(), m.opened))
             .unwrap_or_default();
-        Ok(crate::matching::build_preview(&self.db, &name, &file, &seen, &last))
+        // أول استيراد = مفيش أي فاتورة محفوظة ومفيش رصيد افتتاحي اتسجل قبل كده
+        let first_import = !opened && !self.db.invoices.iter().any(|i| i.saved);
+        let mut preview = crate::matching::build_preview(&self.db, &name, &file, &seen, &last, first_import);
+        preview.path = path.to_string_lossy().to_string();
+        Ok(preview)
+    }
+
+    // أول استيراد: رصيد افتتاحي للمخزون من الملف كله (كميات بس)، من غير أي فواتير
+    pub fn matching_commit_opening(
+        &mut self,
+        path: &std::path::Path,
+        lines: &[crate::matching::OpeningLine],
+        treasury: &[crate::matching::OpeningTreasuryLine],
+    ) -> Result<crate::matching::OpeningOutcome, String> {
+        use crate::matching::{all_day_keys, ensure_item, parse_file, OPENING_TYPES};
+
+        let text = fs::read_to_string(path).map_err(|e| format!("تعذّر قراءة الملف: {}", e))?;
+        let file = parse_file(&text)?;
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default();
+
+        let mut created: Vec<String> = Vec::new();
+        let mut parts: Vec<String> = Vec::new();
+        for l in lines {
+            let Some(t) = OPENING_TYPES.iter().find(|t| t.kind == l.kind) else {
+                continue;
+            };
+            // الرصيد الافتتاحي ما ينفعش يكون بالسالب
+            let qty = crate::text::parse_num(&l.qty).unwrap_or(0.0).max(0.0);
+            let item = ensure_item(&mut self.db, t.aliases, t.name, false, &mut created)?;
+            if let Some(it) = self.db.items.iter_mut().find(|i| i.id == item) {
+                it.opening = qty;
+            }
+            if qty > 0.0 {
+                parts.push(format!("{} {}", crate::text::fmt_qty(qty), t.name));
+            }
+        }
+
+        // أرصدة الخزائن: بنك البرنامج ونقدية البرنامج على الخزينة اللي اختارها
+        let mut treasury_parts: Vec<String> = Vec::new();
+        for t in treasury {
+            let amount = crate::text::parse_num(&t.amount).unwrap_or(0.0);
+            if t.treasury == 0 {
+                if amount.abs() > 0.005 {
+                    return Err("اختار الخزينة اللي المبلغ هيتسجل عليها".to_string());
+                }
+                continue;
+            }
+            let Some(tr_name) = self
+                .db
+                .treasuries
+                .iter()
+                .find(|x| x.id == t.treasury)
+                .map(|x| x.name.clone())
+            else {
+                return Err("الخزينة المختارة غير موجودة".to_string());
+            };
+            if let Some(tr) = self.db.treasuries.iter_mut().find(|x| x.id == t.treasury) {
+                tr.opening = amount;
+            }
+            treasury_parts.push(format!("{} {}", tr_name, crate::text::fmt_money(amount)));
+        }
+        self.persist()?;
+
+        // كل أيام الملف بتتسجل مستوردة، عشان الاستيراد اللي بعده ياخد الجديد بس
+        let days = all_day_keys(&file);
+        let mut all = self
+            .settings
+            .matching_import
+            .as_ref()
+            .map(|m| m.seen.clone())
+            .unwrap_or_default();
+        for k in &days {
+            if !all.iter().any(|x| x == k) {
+                all.push(k.clone());
+            }
+        }
+        self.settings.matching_import = Some(crate::settings::MatchingImport {
+            at: chrono::Local::now().format("%Y-%m-%d %H:%M").to_string(),
+            file: name,
+            seen: all,
+            opened: true,
+        });
+        self.save_settings()?;
+
+        let opening_note = parts.join(" + ");
+        let treasury_note = treasury_parts.join(" | ");
+        let mut message = if opening_note.is_empty() {
+            "تم تسجيل الرصيد الافتتاحي: مفيش كميات".to_string()
+        } else {
+            format!("تم تسجيل الرصيد الافتتاحي: {}", opening_note)
+        };
+        if !treasury_note.is_empty() {
+            message.push_str(" | أرصدة الخزائن: ");
+            message.push_str(&treasury_note);
+        }
+        Ok(crate::matching::OpeningOutcome {
+            message,
+            opening_note,
+            created_items: created,
+            treasury_note,
+            days: days.len(),
+        })
     }
 
     // تكوين فاتورة الشراء من السطور اللي المستخدم أكدها بعد التعديل
@@ -1051,6 +1172,7 @@ impl Store {
                 at: chrono::Local::now().format("%Y-%m-%d %H:%M").to_string(),
                 file: file.to_string(),
                 seen: all,
+                opened: true,
             });
             self.save_settings()?;
         }

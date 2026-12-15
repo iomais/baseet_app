@@ -259,7 +259,14 @@ pub fn statement_data(db: &Db, tid: u32, from: NaiveDate, to: NaiveDate) -> Vec<
     evs.sort_by_key(|e| (e.date, e.kind, e.no));
 
     // الرصيد الختامي لليوم اللي قبل تاريخ البداية
-    let opening: f64 = evs.iter().filter(|e| e.date < from).map(|e| e.delta).sum();
+    // رصيد الخزينة الافتتاحي (اللي جاي من matching أو اللي المستخدم ظبطه) + حركات قبل الفترة
+    let base: f64 = if tid == ALL_TR {
+        db.treasuries.iter().map(|t| t.opening).sum()
+    } else {
+        db.treasuries.iter().find(|t| t.id == tid).map(|t| t.opening).unwrap_or(0.0)
+    };
+    let before: f64 = evs.iter().filter(|e| e.date < from).map(|e| e.delta).sum();
+    let opening: f64 = base + before;
     let prev_day = from.pred_opt().unwrap_or(from);
 
     let mut rows = vec![Stmt {

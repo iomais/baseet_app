@@ -17,7 +17,8 @@ pub fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
              person INTEGER, opening REAL NOT NULL DEFAULT 0,
              PRIMARY KEY (account_id, id));
          CREATE TABLE IF NOT EXISTS treasuries (
-             pos INTEGER NOT NULL, id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+             pos INTEGER NOT NULL, id INTEGER PRIMARY KEY, name TEXT NOT NULL,
+             opening REAL NOT NULL DEFAULT 0);
          CREATE TABLE IF NOT EXISTS invoices (
              pos INTEGER PRIMARY KEY, kind INTEGER NOT NULL, no INTEGER NOT NULL, date TEXT NOT NULL,
              account INTEGER, sub INTEGER, treasury INTEGER, notes TEXT NOT NULL DEFAULT '',
@@ -48,6 +49,8 @@ pub fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
     // قواعد قديمة: نوع السند ورقمه (سند قبض/صرف). الافتراضي 0 = تحويل عادي
     let _ = conn.execute("ALTER TABLE person_tx ADD COLUMN vkind INTEGER NOT NULL DEFAULT 0", []);
     let _ = conn.execute("ALTER TABLE person_tx ADD COLUMN vno INTEGER NOT NULL DEFAULT 0", []);
+    // قواعد قديمة: رصيد افتتاحي للخزينة (بيجي من matching أو بيتكتب بإيد)
+    let _ = conn.execute("ALTER TABLE treasuries ADD COLUMN opening REAL NOT NULL DEFAULT 0", []);
     Ok(())
 }
 
@@ -95,9 +98,9 @@ pub fn save_db(conn: &Connection, db: &Db) -> rusqlite::Result<()> {
                 ss.execute(params![a.id, q as i64, s.id, s.name, s.person, s.opening])?;
             }
         }
-        let mut stt = tx.prepare("INSERT INTO treasuries (pos, id, name) VALUES (?1, ?2, ?3)")?;
+        let mut stt = tx.prepare("INSERT INTO treasuries (pos, id, name, opening) VALUES (?1, ?2, ?3, ?4)")?;
         for (p, n) in db.treasuries.iter().enumerate() {
-            stt.execute(params![p as i64, n.id, n.name])?;
+            stt.execute(params![p as i64, n.id, n.name, n.opening])?;
         }
         let mut si = tx.prepare(
             "INSERT INTO invoices (pos, kind, no, date, account, sub, treasury, notes, credit, saved)
@@ -190,8 +193,18 @@ pub fn load_db(conn: &Connection) -> rusqlite::Result<Db> {
     db.accounts = accs;
 
     db.treasuries = conn
-        .prepare("SELECT id, name FROM treasuries ORDER BY pos")?
-        .query_map([], row_named)?
+        .prepare("SELECT id, name, opening FROM treasuries ORDER BY pos")?
+        .query_map([], |r| {
+            Ok(Named {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                service: false,
+                last_price: None,
+                subs: vec![],
+                person: None,
+                opening: r.get::<_, Option<f64>>(2)?.unwrap_or(0.0),
+            })
+        })?
         .collect::<Result<Vec<_>, _>>()?;
 
     let heads = conn

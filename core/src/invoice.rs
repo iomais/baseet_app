@@ -146,8 +146,15 @@ pub fn next_no(db: &Db, kind: u8) -> u32 {
 
 // الحساب الافتراضي في الفواتير (لو لسه موجود)
 pub fn default_account(db: &Db) -> Option<u32> {
-    db.main_account
-        .filter(|u| db.accounts.iter().any(|a| a.id == *u))
+    // الحساب اللي المستخدم علّم عليه في شاشة الحسابات
+    if let Some(id) = db.main_account.filter(|u| db.accounts.iter().any(|a| a.id == *u)) {
+        return Some(id);
+    }
+    // مفيش حساب معلّم: نرجع لحساب اسمه «الرئيس» أو «الرئيسي» (توفيق قديم بالاسم)
+    db.accounts
+        .iter()
+        .find(|a| matches!(a.name.trim(), "الرئيس" | "الرئيسي"))
+        .map(|a| a.id)
 }
 
 pub fn default_treasury(db: &Db) -> Option<u32> {

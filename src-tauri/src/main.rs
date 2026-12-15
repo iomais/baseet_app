@@ -23,6 +23,12 @@ fn lists(state: State<AppState>) -> Result<ListsDto, String> {
     Ok(lock(&state)?.lists())
 }
 
+// تعليم حساب كـ«الحساب الرئيسي» (0 = إلغاء التعليم)
+#[tauri::command]
+fn set_main_account(state: State<AppState>, account: u32) -> Result<ListsDto, String> {
+    lock(&state)?.set_main_account(account)
+}
+
 #[tauri::command]
 fn add_entry(state: State<AppState>, kind: String, name: String) -> Result<ListsDto, String> {
     lock(&state)?.add(&kind, &name)
@@ -402,6 +408,17 @@ fn matching_commit(
     lock(&state)?.matching_commit(&date, &lines, &slaughter, &opening, &file)
 }
 
+// أول استيراد: رصيد افتتاحي للمخزون من الملف كله، من غير أي فواتير
+#[tauri::command]
+fn matching_commit_opening(
+    state: State<AppState>,
+    path: String,
+    opening: Vec<sahl_core::matching::OpeningLine>,
+    treasury: Vec<sahl_core::matching::OpeningTreasuryLine>,
+) -> Result<sahl_core::matching::OpeningOutcome, String> {
+    lock(&state)?.matching_commit_opening(std::path::Path::new(&path), &opening, &treasury)
+}
+
 // ---------- تصدير Excel ----------
 
 // بنختار مكان الحفظ الأول (بدون ما نمسك البيانات)، وبعدين نصدّر
@@ -645,7 +662,7 @@ fn main() {
     let result = tauri::Builder::default()
         .manage(AppState(Mutex::new(store)))
         .invoke_handler(tauri::generate_handler![
-            lists, add_entry, rename_entry, reorder_entry, delete_entry, save_item, save_person,
+            lists, add_entry, rename_entry, reorder_entry, delete_entry, save_item, save_person, set_main_account,
             add_sub, set_sub_person, rename_sub, reorder_sub, delete_sub,
             inv_view, item_info, inv_set_header, inv_add_line, inv_edit_line, inv_delete_line,
             inv_undo, inv_save, inv_delete, inv_go, inv_switch_kind, inv_seek,
@@ -655,7 +672,7 @@ fn main() {
             stock_view, recon_view, recon_toggle, recon_set_name, recon_set_amount,
             recon_set_field, recon_add, recon_remove,
             export_stock_xlsx, export_statement_xlsx, db_export, db_import,
-            matching_open, matching_commit,
+            matching_open, matching_commit, matching_commit_opening,
             names_export, names_import, reset_state, db_reset, update_run
         ])
         .run(tauri::generate_context!());

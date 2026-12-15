@@ -135,9 +135,198 @@ function impTable(headers) {
   return { scroll, tbody };
 }
 
+// ====================== أول استيراد: رصيد افتتاحي ======================
+
+// أول استيراد والداتابيز فاضية: كل اللي في الملف بيتحوّل رصيد افتتاحي كميات بس.
+// مفيش فواتير، ولا أسعار، ولا حركة خزينة، والرصيد بيتسجل على الحساب الرئيسي.
+function openOpeningDialog(prev) {
+  const { box, err, actions } = dialogShell('استيراد أول من matching — رصيد افتتاحي');
+  box.classList.add('wide');
+  const content = document.createElement('div');
+  content.className = 'imp-content';
+  box.insertBefore(content, err.nextSibling);
+
+  const rows = (prev.opening_balance || []).map((o) => ({
+    kind: o.kind,
+    label: o.label,
+    // الرز والمصاحف مش في matching: بنسأل المستخدم عنهم، مش بنحط صفر
+    manual: o.source === 'manual',
+    qtyText: o.source === 'manual' ? '' : mNum(o.qty),
+    existing: !!o.existing,
+  }));
+  const trRows = (prev.opening_treasury || []).map((t) => ({
+    key: t.key,
+    label: t.label,
+    amountText: mMoney(t.amount),
+    treasury: t.treasury || 0,
+  }));
+  const trOptions = prev.treasuries || [];
+
+  const meta = document.createElement('div');
+  meta.className = 'imp-meta';
+  const addMeta = (text) => {
+    const s = document.createElement('span');
+    s.textContent = text;
+    meta.appendChild(s);
+  };
+  addMeta('الملف: ' + (prev.file_name || 'hesabat_data.json'));
+  addMeta('أيام الملف: ' + (prev.opening_days || 0) + ' يوم — هتتسجل مستوردة');
+  addMeta('الحساب الرئيسي: ' + (prev.main_account || 'مش معلّم — علّم عليه من تبويب الحسابات'));
+  addMeta('مفيش فواتير هتتكوّن');
+  content.appendChild(meta);
+
+  const hint = document.createElement('div');
+  hint.className = 'imp-hint';
+  hint.textContent =
+    'الحيوانات بتتقرا من الملف (المشتريات − الذبح). الرز والمصاحف مش موجودين في matching، اكتب كميتهم انت. أرصدة الخزائن جاية من صفحة الملخص، وكل واحد تقدر تغيّر الخزينة اللي هيروح لها.';
+  content.appendChild(hint);
+
+  const { tbody } = impTable([
+    { text: 'النوع', cls: '' },
+    { text: 'الكمية', cls: 'imp-num' },
+    { text: 'المصدر / الصنف', cls: '' },
+  ]);
+  const inputs = [];
+  rows.forEach((r) => {
+    const tr = document.createElement('tr');
+    const tdName = document.createElement('td');
+    tdName.className = 'imp-note';
+    tdName.textContent = r.label;
+    const tdQty = document.createElement('td');
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.className = 'imp-num';
+    inp.inputMode = 'decimal';
+    inp.value = r.qtyText;
+    if (r.manual) inp.placeholder = 'اكتب الكمية';
+    inp.addEventListener('input', () => {
+      r.qtyText = inp.value;
+      refresh();
+    });
+    tdQty.appendChild(inp);
+    inputs.push({ r, inp });
+    const tdFlag = document.createElement('td');
+    tdFlag.className = r.manual ? 'imp-inv' : '';
+    tdFlag.textContent = r.manual
+      ? 'مش في matching — اكتبها انت'
+      : (r.existing ? 'من الملف — موجود' : 'من الملف — هيتضاف');
+    tr.append(tdName, tdQty, tdFlag);
+    tbody.appendChild(tr);
+  });
+  content.appendChild(tbody.closest('.imp-scroll') || tbody);
+
+  const sum = document.createElement('div');
+  sum.className = 'imp-hint';
+  content.appendChild(sum);
+
+  // أرصدة الخزائن: المبلغ + الخزينة اللي هيروح لها
+  const trSect = document.createElement('div');
+  trSect.className = 'imp-sect';
+  const trTitle = document.createElement('span');
+  trTitle.className = 'imp-sect-title';
+  trTitle.textContent = 'أرصدة الخزائن الافتتاحية';
+  const trHint = document.createElement('span');
+  trHint.className = 'imp-sect-hint';
+  trHint.textContent = 'من صفحة الملخص في matching — غيّر الخزينة لو حبيت';
+  trSect.append(trTitle, trHint);
+  content.appendChild(trSect);
+
+  const { tbody: trBody } = impTable([
+    { text: 'البند', cls: '' },
+    { text: 'المبلغ', cls: 'imp-num' },
+    { text: 'الخزينة', cls: 'imp-acc' },
+  ]);
+  const trInputs = [];
+  trRows.forEach((t) => {
+    const tr = document.createElement('tr');
+    const tdName = document.createElement('td');
+    tdName.className = 'imp-note';
+    tdName.textContent = t.label;
+    const tdAmt = document.createElement('td');
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.className = 'imp-num';
+    inp.inputMode = 'decimal';
+    inp.value = t.amountText;
+    inp.addEventListener('input', () => {
+      t.amountText = inp.value;
+    });
+    tdAmt.appendChild(inp);
+    const tdTr = document.createElement('td');
+    tdTr.className = 'imp-acc';
+    const sel = document.createElement('select');
+    const none = document.createElement('option');
+    none.value = '0';
+    none.textContent = '— اختار خزينة —';
+    sel.appendChild(none);
+    trOptions.forEach((o) => {
+      const op = document.createElement('option');
+      op.value = String(o.id);
+      op.textContent = o.name;
+      sel.appendChild(op);
+    });
+    sel.value = String(t.treasury || 0);
+    sel.addEventListener('change', () => {
+      t.treasury = Number(sel.value) || 0;
+    });
+    tdTr.appendChild(sel);
+    tr.append(tdName, tdAmt, tdTr);
+    trBody.appendChild(tr);
+    trInputs.push({ t, inp, sel });
+  });
+  content.appendChild(trBody.closest('.imp-scroll') || trBody);
+
+  const animalKinds = ['sheep', 'goats', 'cows'];
+  function refresh() {
+    let animals = 0;
+    let parts = [];
+    inputs.forEach(({ r, inp }) => {
+      const q = mParse(inp.value);
+      if (q > 0) parts.push(mNum(q) + ' ' + r.label);
+      if (animalKinds.indexOf(r.kind) >= 0) animals += q;
+    });
+    sum.textContent = (parts.length ? 'الرصيد: ' + parts.join(' + ') + ' | ' : '') + 'مجموع الحيوانات: ' + mNum(animals);
+  }
+  refresh();
+
+  const confirmBtn = button('تأكيد الرصيد الافتتاحي', 'primary', async () => {
+    // الرز والمصاحف لازم يكتبهم بنفسه (حتى لو صفر) — مش بنفترض عنهم
+    const missing = inputs.filter(({ r, inp }) => r.manual && String(inp.value).trim() === '');
+    if (missing.length) {
+      err.textContent = 'اكتب كمية ' + missing.map(({ r }) => r.label).join(' و') + ' (اكتب 0 لو مفيش)';
+      return;
+    }
+    const noTr = trInputs.filter(({ t, inp }) => mParse(inp.value) !== 0 && !t.treasury);
+    if (noTr.length) {
+      err.textContent = 'اختار الخزينة اللي مبلغ «' + noTr.map(({ t }) => t.label).join('» و«') + '» هيتسجل عليها';
+      return;
+    }
+    confirmBtn.disabled = true;
+    try {
+      const out = await invoke('matching_commit_opening', {
+        path: prev.path || '',
+        opening: inputs.map(({ r, inp }) => ({ kind: r.kind, qty: String(inp.value) })),
+        treasury: trInputs.map(({ t, inp }) => ({ key: t.key, amount: String(inp.value), treasury: t.treasury || 0 })),
+      });
+      closeDialog();
+      // نوديه على تبويب حركة المخزن عشان يشوف الرصيد، وبعدها نعرض رسالة التأكيد
+      await showTab(3);
+      setStatus(out.message || 'تم تسجيل الرصيد الافتتاحي');
+    } catch (e) {
+      confirmBtn.disabled = false;
+      err.textContent = typeof e === 'string' ? e : (e && e.message) || String(e);
+    }
+  });
+  actions.append(button('إلغاء', 'ghost', closeDialog), confirmBtn);
+}
+
 // ====================== نافذة المراجعة ======================
 
 function openMatchingDialog(prev) {
+  if (prev && prev.first_import) {
+    openOpeningDialog(prev);
+    return;
+  }
   const { box, err, actions } = dialogShell('استيراد من matching');
   box.classList.add('wide');
   // كل حاجة بتتحط في حاوية واحدة بالترتيب (الـ dialog فيه العنوان والخطأ والأزرار)

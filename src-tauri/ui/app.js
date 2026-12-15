@@ -186,6 +186,33 @@ function renderRow(cfg, item, index) {
     }
   }
 
+  // الحساب الرئيسي: راديو بيعلّم عليه المستخدم، والاستيراد من matching والفواتير الجديدة بتمشي عليه
+  if (cfg.kind === 'accounts') {
+    const marked = !!(state.lists && state.lists.main_account === item.id);
+    const effective = !!(state.lists && state.lists.main_account_effective === item.id);
+    const mark = document.createElement('label');
+    mark.className = 'main-mark' + (marked ? ' on' : '');
+    mark.title = 'الحساب الرئيسي — الاستيراد من matching والفواتير الجديدة بتمشي عليه';
+    const radio = document.createElement('input');
+    radio.type = 'radio';
+    radio.name = 'main-account';
+    radio.checked = marked;
+    radio.addEventListener('click', (e) => e.stopPropagation());
+    radio.addEventListener('change', async () => {
+      try {
+        state.lists = await invoke('set_main_account', { account: item.id });
+        setStatus('الحساب الرئيسي: ' + item.name);
+        render();
+      } catch (err) {
+        showError(err);
+      }
+    });
+    const lbl = document.createElement('span');
+    lbl.textContent = marked ? 'رئيسي' : effective ? 'افتراضي' : '';
+    mark.append(radio, lbl);
+    row.insertBefore(mark, row.firstChild);
+  }
+
   row.addEventListener('click', () => {
     if (ptrJustDragged) return;
     openDialog(cfg.kind, index);
