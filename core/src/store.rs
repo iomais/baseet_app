@@ -876,7 +876,6 @@ impl Store {
         lines: &[crate::matching::ImportLine],
         slaughter: &[crate::matching::SlaughterLine],
         opening: &[crate::matching::OpeningLine],
-        seen: Vec<String>,
         file: &str,
     ) -> Result<crate::matching::ImportOutcome, String> {
         use crate::matching::{
@@ -1034,7 +1033,8 @@ impl Store {
         }
         self.persist()?;
 
-        // بصمات السطور بتتحفظ بس لما الفواتير تتحفظ فعلًا، عشان محدش يضيع له سطر
+        // بصمات الأيام بتتحفظ بس لما الفواتير تتحفظ فعلًا، عشان محدش يضيع له يوم.
+        // البصمة على مستوى اليوم (اليوم + نوع الفاتورة)، مش تفاصيل السطور
         if saved {
             let mut all = self
                 .settings
@@ -1042,7 +1042,11 @@ impl Store {
                 .as_ref()
                 .map(|m| m.seen.clone())
                 .unwrap_or_default();
-            all.extend(seen);
+            for key in crate::matching::seen_keys(lines, slaughter, opening) {
+                if !all.iter().any(|k| k == &key) {
+                    all.push(key);
+                }
+            }
             self.settings.matching_import = Some(crate::settings::MatchingImport {
                 at: chrono::Local::now().format("%Y-%m-%d %H:%M").to_string(),
                 file: file.to_string(),

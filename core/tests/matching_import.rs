@@ -29,6 +29,7 @@ fn line(kind: &str, qty: &str, price: &str, total: &str, note: &str, account: u3
     ImportLine {
         key: String::new(),
         date: String::new(),
+        orig_date: String::new(),
         kind: kind.to_string(),
         qty: qty.to_string(),
         price: price.to_string(),
@@ -129,10 +130,86 @@ fn second_import_has_nothing_new() {
     let file = parse_file(FILE).unwrap();
     let db = db();
     let p = build_preview(&db, "f", &file, &[], "");
-    let seen: Vec<String> = p.rows.iter().map(|r| r.row_key.clone()).collect();
+    // بصمة كل يوم اتستورد (اليوم + نوع الفاتورة)
+    let seen: Vec<String> = p.rows.iter().map(|r| buy_day_key(&r.date)).collect();
     let again = build_preview(&db, "f", &file, &seen, "2026-12-14 22:40");
     assert!(again.rows.is_empty());
+    assert_eq!(again.total, 0.0);
+    assert!(again.ignored_days > 0);
     assert_eq!(again.last_import, "2026-12-14 22:40");
+}
+
+// اليوم اللي اتستورد بيتجاهل بالكامل حتى لو اتغيرت أرقامه
+#[test]
+fn imported_day_is_ignored_even_if_its_numbers_change() {
+    let file = parse_file(FILE).unwrap();
+    let db = db();
+    let first = build_preview(&db, "f", &file, &[], "");
+    let days: Vec<String> = first.rows.iter().map(|r| buy_day_key(&r.date)).collect();
+    // نفس الأيام بس بكمية وسعر أعلى في يوم 22 سبتمبر
+    let changed = parse_file(&FILE.replace("\"sheep\": 5, \"price\": 60000", "\"sheep\": 9, \"price\": 99000")).unwrap();
+    let p = build_preview(&db, "f", &changed, &days, "2026-12-14 22:40");
+    assert!(p.rows.is_empty(), "يوم قديم اتعرض تاني رغم إنه اتستورد");
+    assert_eq!(p.total, 0.0);
+}
+
+// الأيام الجديدة بس هي اللي تظهر، والأيام القديمة تفضل متجاهلة
+#[test]
+fn only_new_days_show_up() {
+    let file = parse_file(FILE).unwrap();
+    let db = db();
+    let seen = vec![buy_day_key("2026-09-22"), buy_day_key("2026-09-23")];
+    let p = build_preview(&db, "f", &file, &seen, "2026-12-14 22:40");
+    assert!(p.rows.iter().all(|r| r.date != "2026-09-22" && r.date != "2026-09-23"));
+    assert!(p.rows.iter().any(|r| r.kind == KIND_SERVICE));
+    assert!(p.rows.iter().any(|r| r.kind == KIND_COWS));
+    assert_eq!(p.ignored_days, 2);
+    assert!(p.new_days >= 2);
+    // يوم الترحيل اللي اتستورد ما بيرجعش يتحسب رصيد افتتاحي تاني
+    assert!(p.opening.is_empty());
+}
+
+// أيام الذبح بتتقارن باليوم برضه: اليوم المستورد بيتجاهل، والجديد بس هو اللي يظهر
+#[test]
+fn slaughter_days_are_skipped_by_day() {
+    let file = parse_file(
+        r#"{"customers":[],"daily":[
+        {"date":"2026-11-01","sheep":20,"goats":6,"cows":0},
+        {"date":"2026-11-02","sheep":5,"goats":0,"cows":0}]}"#,
+    )
+    .unwrap();
+    let db = db();
+    let p = build_preview(&db, "f", &file, &[], "");
+    assert_eq!(p.slaughter.len(), 2);
+    let seen = vec![sale_day_key("2026-11-01")];
+    let p2 = build_preview(&db, "f", &file, &seen, "2026-12-14 22:40");
+    assert_eq!(p2.slaughter.len(), 1);
+    assert_eq!(p2.slaughter[0].date, "2026-11-02");
+    assert_eq!(p2.ignored_slaughter, 1);
+}
+
+// البصمة المحفوظة بعد التأكيد = اليوم + نوع الفاتورة (والأيام المعدّلة كمان)
+#[test]
+fn seen_keys_use_day_and_type() {
+    let mut l = line("sheep", "4", "78000", "312000", "", 0, 0);
+    l.date = "2026-11-05".into();
+    l.orig_date = "2026-11-01".into();
+    let day = SlaughterLine {
+        key: String::new(),
+        date: "2026-11-02".into(),
+        orig_date: "2026-11-02".into(),
+        sheep: "3".into(),
+        goats: "0".into(),
+        cows: "0".into(),
+        rice: String::new(),
+    };
+    let opening = vec![OpeningLine { kind: "sheep".into(), qty: "10".into(), date: "2026-09-22".into() }];
+    let keys = seen_keys(&[l], &[day], &opening);
+    assert_eq!(keys.len(), 4);
+    assert!(keys.contains(&"buy|2026-11-01".to_string()));
+    assert!(keys.contains(&"buy|2026-11-05".to_string()));
+    assert!(keys.contains(&"sale|2026-11-02".to_string()));
+    assert!(keys.contains(&"buy|2026-09-22".to_string()));
 }
 
 #[test]
@@ -150,9 +227,9 @@ fn notes_follow_agreed_format() {
 #[test]
 fn each_day_gets_its_own_invoice() {
     let lines = vec![
-        ImportLine { key: String::new(), date: "2026-11-01".into(), kind: "sheep".into(), qty: "4".into(), price: "78000".into(), total: "312000".into(), note: String::new(), account: 0, sub: 0 },
-        ImportLine { key: String::new(), date: "2026-11-02".into(), kind: "sheep".into(), qty: "2".into(), price: "80000".into(), total: "160000".into(), note: String::new(), account: 0, sub: 0 },
-        ImportLine { key: String::new(), date: "2026-11-01".into(), kind: "goats".into(), qty: "1".into(), price: "70000".into(), total: "70000".into(), note: String::new(), account: 0, sub: 0 },
+        ImportLine { key: String::new(), date: "2026-11-01".into(), orig_date: String::new(), kind: "sheep".into(), qty: "4".into(), price: "78000".into(), total: "312000".into(), note: String::new(), account: 0, sub: 0 },
+        ImportLine { key: String::new(), date: "2026-11-02".into(), orig_date: String::new(), kind: "sheep".into(), qty: "2".into(), price: "80000".into(), total: "160000".into(), note: String::new(), account: 0, sub: 0 },
+        ImportLine { key: String::new(), date: "2026-11-01".into(), orig_date: String::new(), kind: "goats".into(), qty: "1".into(), price: "70000".into(), total: "70000".into(), note: String::new(), account: 0, sub: 0 },
     ];
     let groups = group_lines(&lines, 1, "").unwrap();
     assert_eq!(groups.len(), 2);
@@ -165,8 +242,9 @@ fn each_day_gets_its_own_invoice() {
 #[test]
 fn slaughter_makes_a_zero_price_sale() {
     let day = SlaughterLine {
-        key: "daily|2026-11-01".into(),
+        key: "sale|2026-11-01".into(),
         date: "2026-11-01".into(),
+        orig_date: "2026-11-01".into(),
         sheep: "20".into(),
         goats: "6".into(),
         cows: "0".into(),
@@ -242,6 +320,7 @@ fn real_file_total_matches_matching() {
         .map(|r| ImportLine {
             key: r.key.clone(),
             date: r.date.clone(),
+            orig_date: r.date.clone(),
             kind: r.kind.clone(),
             qty: r.qty.to_string(),
             price: r.price.to_string(),
@@ -271,6 +350,23 @@ fn real_file_total_matches_matching() {
     );
     assert!((total - p.total).abs() < 0.005, "الإجمالي مش مطابق: {} ≠ {}", total, p.total);
     assert!(p.total > 0.0);
+
+    // لو استوردنا كل الأيام اللي في الملف، مفيش أي حاجة جديدة تظهر تاني
+    let mut seen: Vec<String> = p.rows.iter().map(|r| buy_day_key(&r.date)).collect();
+    seen.extend(p.slaughter.iter().map(|d| sale_day_key(&d.date)));
+    let again = build_preview(&db, &path, &file, &seen, "2026-12-14 22:40");
+    println!(
+        "بعد استيراد كل الأيام: سطور {} | ذبح {} | افتتاحي {} | إجمالي {} | أيام اتجاهلت {}",
+        again.rows.len(),
+        again.slaughter.len(),
+        again.opening.len(),
+        again.total_text,
+        again.ignored_days
+    );
+    assert!(again.rows.is_empty(), "رجعت سطور بعد استيراد كل الأيام");
+    assert!(again.slaughter.is_empty(), "رجعت أيام ذبح بعد استيرادها");
+    assert!(again.opening.is_empty(), "رجع رصيد افتتاحي بعد استيراده");
+    assert_eq!(again.total, 0.0);
 
     // الرصيد الافتتاحي من سطور الترحيل + كل حركة (شراء/بيع) بالترتيب: لازم ما يبقاش سالب
     let mut opening = std::collections::HashMap::new();

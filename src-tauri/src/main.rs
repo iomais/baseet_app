@@ -398,9 +398,8 @@ fn matching_commit(
     lines: Vec<sahl_core::matching::ImportLine>,
     slaughter: Vec<sahl_core::matching::SlaughterLine>,
     opening: Vec<sahl_core::matching::OpeningLine>,
-    seen: Vec<String>,
 ) -> Result<sahl_core::matching::ImportOutcome, String> {
-    lock(&state)?.matching_commit(&date, &lines, &slaughter, &opening, seen, &file)
+    lock(&state)?.matching_commit(&date, &lines, &slaughter, &opening, &file)
 }
 
 // ---------- تصدير Excel ----------

@@ -1,7 +1,7 @@
 // استيراد من برنامج matching (ملف hesabat_data.json) إلى فاتورة شراء في سهل.
 //
 // matching بيرصد سطور التاجر (خراف/معز/أبقار/خدمات) في ملف JSON. هنا بنقرا الملف،
-// بنطلّع السطور الجديدة بس (اللي ملهاش بصمة محفوظة من آخر استيراد)، ونعرضها للتعديل،
+// بنطلّع أيامه الجديدة بس (اليوم اللي اتستورد قبل كده بيتجاهل بالكامل)، ونعرضها للتعديل،
 // وبعد التأكيد بنكوّن فاتورة شراء: بند لكل نوع بمتوسط سعره، والخدمات بأسمائها،
 // والملاحظات بالشكل: شراء 4 خـ * 78 + 2 مـ * 40 + 1 بـ * 430 + دواء * 10
 
@@ -170,26 +170,52 @@ pub fn is_carry(r: &MatchingRow) -> bool {
     note.trim() == "ترحيل" || r.total_override.is_some()
 }
 
-fn trim_num(v: f64) -> String {
-    let s = format!("{:.4}", v);
-    let s = s.trim_end_matches('0').trim_end_matches('.');
-    if s == "-0" { "0".to_string() } else { s.to_string() }
+// اليوم بصيغة ISO مهما كان اللي جاي (من الملف أو من الواجهة)
+fn day_of(date: &str) -> String {
+    let t = date.trim();
+    match crate::text::parse_date(t) {
+        Some(d) => d.format("%Y-%m-%d").to_string(),
+        None => t.to_string(),
+    }
 }
 
-// بصمة السطر: الحقول اللي بتعرّف العملية (من غير المدفوع والملاحظات،
-// عشان تسجيل دفعة أو تصحيح ملاحظة في matching ما يعملش استيراد مكرر)
-fn row_key(customer: &str, r: &MatchingRow) -> String {
-    format!(
-        "{}|{}|{}|{}|{}|{}|{}|{}",
-        customer.trim(),
-        r.date.clone().unwrap_or_default(),
-        trim_num(num(r.qty)),
-        trim_num(num(r.cows)),
-        trim_num(num(r.goats)),
-        trim_num(num(r.sheep)),
-        trim_num(num(r.price)),
-        r.total_override.map(trim_num).unwrap_or_default()
-    )
+// بصمة اليوم = اليوم + نوع الفاتورة، مش تفاصيل السطور.
+// أي يوم اتستورد قبل كده بيتجاهل بالكامل حتى لو اتغيرت فيه كمية أو سعر أو تاريخ سطر،
+// وأي يوم جديد بيتستورد كله مرة واحدة.
+pub fn buy_day_key(date: &str) -> String {
+    format!("buy|{}", day_of(date))
+}
+
+pub fn sale_day_key(date: &str) -> String {
+    format!("sale|{}", day_of(date))
+}
+
+// بصمات الأيام اللي اتستوردت فعلًا عند التأكيد: بنسجّل تاريخ matching الأصلي،
+// وتاريخ اليوم اللي المستخدم كتبه لو عدّله — عشان اليوم ما يرجعش يظهر في الحالتين
+pub fn seen_keys(lines: &[ImportLine], slaughter: &[SlaughterLine], opening: &[OpeningLine]) -> Vec<String> {
+    fn push(out: &mut Vec<String>, key: String) {
+        if key.rsplit('|').next().unwrap_or("").trim().is_empty() {
+            return;
+        }
+        if !out.iter().any(|k| k == &key) {
+            out.push(key);
+        }
+    }
+    let mut out: Vec<String> = Vec::new();
+    for l in lines {
+        push(&mut out, buy_day_key(&l.orig_date));
+        push(&mut out, buy_day_key(&l.date));
+    }
+    for s in slaughter {
+        push(&mut out, sale_day_key(&s.orig_date));
+        push(&mut out, sale_day_key(&s.date));
+    }
+    for o in opening {
+        if parse_num(&o.qty).unwrap_or(0.0) > 0.0 {
+            push(&mut out, buy_day_key(&o.date));
+        }
+    }
+    out
 }
 
 // السعر بالآلاف للكتابة في الملاحظات: 78,000 ← 78
@@ -245,8 +271,6 @@ pub fn build_note(verb: &str, parts: &[NotePart]) -> String {
 pub struct ImportRow {
     // مفتاح فريد للسطر المعروض (السطر الواحد ممكن يتقسم لنوعين)
     pub key: String,
-    // بصمة سطر matching الأصلي (بتتحفظ كـ "اتستورد")
-    pub row_key: String,
     pub customer: String,
     pub date: String,
     pub kind: String,
@@ -268,6 +292,8 @@ pub struct ImportRow {
 pub struct OpeningRow {
     pub kind: String,
     pub label: String,
+    // اليوم اللي جاي منه سطر الترحيل (بيتسجل «اتستورد» عشان ما يتكررش)
+    pub date: String,
     pub qty: f64,
     pub qty_text: String,
 }
@@ -294,7 +320,14 @@ pub struct ImportPreview {
     pub customers: Vec<String>,
     // آخر استيراد: "2026-12-14 22:40" (فاضي = أول استيراد)
     pub last_import: String,
-    pub known_rows: usize,
+    // عدد الأيام المحفوظة من الاستيرادات السابقة
+    pub known_days: usize,
+    // عدد أيام الشراء الجديدة اللي بتتعرض
+    pub new_days: usize,
+    // أيام شراء قديمة اتجاهلت بالكامل
+    pub ignored_days: usize,
+    // أيام ذبح قديمة اتجاهلت بالكامل
+    pub ignored_slaughter: usize,
     // سطور فاضية (مفيش ماشية ولا مبلغ) اتخطّت
     pub skipped_rows: usize,
     // أصناف هتتضاف لأنها مش موجودة في سهل
@@ -317,7 +350,7 @@ pub struct ImportPreview {
 fn make_row(
     customer: &str,
     date: &str,
-    key: &str,
+    key: String,
     kind: &str,
     qty: f64,
     price: f64,
@@ -326,8 +359,7 @@ fn make_row(
     carry: bool,
 ) -> ImportRow {
     ImportRow {
-        key: format!("{}#{}", key, kind),
-        row_key: key.to_string(),
+        key,
         customer: customer.to_string(),
         date: date.to_string(),
         kind: kind.to_string(),
@@ -354,15 +386,21 @@ pub fn service_name(note: &str) -> String {
 }
 
 // سطر matching واحد ← سطر (أو أكتر) في نافذة المراجعة
-fn display_rows(customer: &str, date: &str, key: &str, r: &MatchingRow) -> Vec<ImportRow> {
+fn display_rows(customer: &str, date: &str, seq: &mut usize, r: &MatchingRow) -> Vec<ImportRow> {
     let price = num(r.price);
     let note = r.note.clone().unwrap_or_default().trim().to_string();
     let mut out = Vec::new();
+    // مفتاح العرض: اليوم والتاجر والنوع ورقم متزايد (اليوم الواحد ممكن يطلع منه أكتر من سطر)
+    let mut mk = |kind: &str, qty: f64, price: f64, total: f64, note: String, carry: bool| {
+        *seq += 1;
+        let key = format!("{}|{}|{}#{}", date, customer, kind, *seq);
+        make_row(customer, date, key, kind, qty, price, total, note, carry)
+    };
 
     if is_carry(r) {
         let counts = num(r.qty) + num(r.cows) + num(r.goats) + num(r.sheep);
         let qty = if counts > 0.0 { counts } else { 1.0 };
-        out.push(make_row(customer, date, key, KIND_CARRY, qty, 0.0, row_total(r), note, true));
+        out.push(mk(KIND_CARRY, qty, 0.0, row_total(r), note, true));
         return out;
     }
 
@@ -372,12 +410,12 @@ fn display_rows(customer: &str, date: &str, key: &str, r: &MatchingRow) -> Vec<I
         (KIND_COWS, num(r.cows)),
     ] {
         if count > 0.0 {
-            out.push(make_row(customer, date, key, kind, count, price, count * price, note.clone(), false));
+            out.push(mk(kind, count, price, count * price, note.clone(), false));
         }
     }
     // الكمية اللي مش ماشية = خدمة (بنزين، أوراق، رواتب…)
     if num(r.qty) > 0.0 {
-        out.push(make_row(customer, date, key, KIND_SERVICE, num(r.qty), price, num(r.qty) * price, note, false));
+        out.push(mk(KIND_SERVICE, num(r.qty), price, num(r.qty) * price, note, false));
     }
     out
 }
@@ -400,16 +438,17 @@ pub fn build_preview(
     seen: &[String],
     last_import: &str,
 ) -> ImportPreview {
-    let mut seen_count: HashMap<&str, usize> = HashMap::new();
-    for k in seen {
-        *seen_count.entry(k.as_str()).or_insert(0) += 1;
-    }
-    let mut used: HashMap<String, usize> = HashMap::new();
+    // بصمات الأيام المستوردة قبل كده (buy|YYYY-MM-DD و sale|YYYY-MM-DD)
+    let seen_days: std::collections::HashSet<&str> = seen.iter().map(|s| s.as_str()).collect();
     let today = chrono::Local::now().format("%Y-%m-%d").to_string();
     let mut rows: Vec<ImportRow> = Vec::new();
-    let mut opening_sums: HashMap<&'static str, f64> = HashMap::new();
+    // (العدد، أول يوم جاي منه سطر الترحيل) لكل نوع
+    let mut opening_sums: HashMap<&'static str, (f64, String)> = HashMap::new();
     let mut customers: Vec<String> = Vec::new();
+    let mut new_days: Vec<String> = Vec::new();
+    let mut ignored_days: Vec<String> = Vec::new();
     let mut skipped = 0usize;
+    let mut seq = 0usize;
     let mut total = 0.0f64;
 
     for c in &file.customers {
@@ -417,13 +456,17 @@ pub fn build_preview(
         // سطور matching اللي من غير تاريخ بتتحسب في أول شهر معروف للعميل (نفس قاعدة matching)
         let first_known = c.rows.iter().filter_map(|r| r.date.clone()).min();
         for r in &c.rows {
-            let key = row_key(&c.id, r);
-            let n = used.entry(key.clone()).or_insert(0);
-            *n += 1;
-            if *n <= seen_count.get(key.as_str()).copied().unwrap_or(0) {
+            let date = r.date.clone().or_else(|| first_known.clone()).unwrap_or_else(|| today.clone());
+            // اليوم اللي اتستورد قبل كده بيتجاهل بالكامل: لا سطوره تتعرض ولا أرقامه تتغير
+            if seen_days.contains(buy_day_key(&date).as_str()) {
+                if !ignored_days.iter().any(|d| d == &date) {
+                    ignored_days.push(date);
+                }
                 continue;
             }
-            let date = r.date.clone().or_else(|| first_known.clone()).unwrap_or_else(|| today.clone());
+            if !new_days.iter().any(|d| d == &date) {
+                new_days.push(date.clone());
+            }
             if is_carry(r) {
                 for (kind, count) in [
                     (KIND_SHEEP, num(r.sheep)),
@@ -431,11 +474,15 @@ pub fn build_preview(
                     (KIND_COWS, num(r.cows)),
                 ] {
                     if count > 0.0 {
-                        *opening_sums.entry(kind).or_insert(0.0) += count;
+                        let e = opening_sums.entry(kind).or_insert((0.0, date.clone()));
+                        e.0 += count;
+                        if date.as_str() < e.1.as_str() {
+                            e.1 = date.clone();
+                        }
                     }
                 }
             }
-            let mut made = display_rows(&name, &date, &key, r);
+            let mut made = display_rows(&name, &date, &mut seq, r);
             if made.is_empty() {
                 skipped += 1;
             }
@@ -472,14 +519,16 @@ pub fn build_preview(
     // (تعديل الأعداد في نفس اليوم ما يعملش فاتورة تانية)
     let mut slaughter: Vec<SlaughterRow> = Vec::new();
     let mut slaughter_empty = 0usize;
+    let mut ignored_slaughter = 0usize;
     let mut days: Vec<(String, f64, f64, f64)> = Vec::new();
     for d in &file.daily {
         let date = match d.date.clone() {
             Some(x) => x,
             None => continue,
         };
-        let key = format!("daily|{}", date);
-        if seen.iter().any(|k| k == &key) {
+        // يوم الذبح اللي اتستورد قبل كده بيتجاهل بالكامل، والبصمة (بيع + اليوم)
+        if seen_days.contains(sale_day_key(&date).as_str()) {
+            ignored_slaughter += 1;
             continue;
         }
         if days.iter().any(|(x, _, _, _)| x == &date) {
@@ -495,7 +544,7 @@ pub fn build_preview(
             continue;
         }
         slaughter.push(SlaughterRow {
-            key: format!("daily|{}", date),
+            key: sale_day_key(&date),
             date,
             sheep,
             goats,
@@ -514,11 +563,12 @@ pub fn build_preview(
         if t.service {
             continue;
         }
-        let qty = opening_sums.get(t.kind).copied().unwrap_or(0.0);
+        let (qty, day) = opening_sums.get(t.kind).cloned().unwrap_or((0.0, String::new()));
         if qty > 0.0 {
             opening.push(OpeningRow {
                 kind: t.kind.to_string(),
                 label: t.name.to_string(),
+                date: day,
                 qty,
                 qty_text: fmt_qty(qty),
             });
@@ -538,7 +588,10 @@ pub fn build_preview(
         rows,
         customers,
         last_import: last_import.to_string(),
-        known_rows: seen.len(),
+        known_days: seen.len(),
+        new_days: new_days.len(),
+        ignored_days: ignored_days.len(),
+        ignored_slaughter,
         skipped_rows: skipped,
         new_items,
         opening,
@@ -599,8 +652,12 @@ pub fn ensure_service_item(db: &mut crate::model::Db, name: &str, created: &mut 
 pub struct ImportLine {
     #[serde(default)]
     pub key: String,
+    // تاريخ اليوم اللي المستخدم شايفه (ممكن يكون عدّله)
     #[serde(default)]
     pub date: String,
+    // تاريخ matching الأصلي للسطر
+    #[serde(default)]
+    pub orig_date: String,
     pub kind: String,
     pub qty: String,
     #[serde(default)]
@@ -622,6 +679,9 @@ pub struct OpeningLine {
     pub kind: String,
     #[serde(default)]
     pub qty: String,
+    // اليوم اللي جاي منه سطر الترحيل
+    #[serde(default)]
+    pub date: String,
 }
 
 // يوم ذبح جاي من الواجهة بعد التعديل (والرز اللي المستخدم كتبه)
@@ -630,6 +690,9 @@ pub struct SlaughterLine {
     #[serde(default)]
     pub key: String,
     pub date: String,
+    // تاريخ يوم الذبح الأصلي في matching
+    #[serde(default)]
+    pub orig_date: String,
     #[serde(default)]
     pub sheep: String,
     #[serde(default)]

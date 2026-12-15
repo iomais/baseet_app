@@ -148,9 +148,9 @@ function openMatchingDialog(prev) {
   const mainAccount = prev.main_account_id || 0;
   const rows = (prev.rows || []).map((r) => ({
     key: r.key,
-    rowKey: r.row_key,
     customer: r.customer,
     date: r.date,
+    origDate: r.date,
     kind: r.kind,
     qtyText: mNum(r.qty),
     priceText: r.kind === 'carry' ? '' : mMoney(r.price),
@@ -162,10 +162,11 @@ function openMatchingDialog(prev) {
     on: !r.carry,
     totalManual: false,
   }));
-  const opening = (prev.opening || []).map((o) => ({ kind: o.kind, label: o.label, qtyText: mNum(o.qty) }));
+  const opening = (prev.opening || []).map((o) => ({ kind: o.kind, label: o.label, date: o.date || '', qtyText: mNum(o.qty) }));
   const days = (prev.slaughter || []).map((d) => ({
     key: d.key,
     date: d.date,
+    origDate: d.date,
     sheepText: mNum(d.sheep),
     goatsText: mNum(d.goats),
     cowsText: mNum(d.cows),
@@ -182,9 +183,11 @@ function openMatchingDialog(prev) {
     meta.appendChild(s);
   };
   addMeta('الملف: ' + (prev.file_name || 'hesabat_data.json'));
-  addMeta(prev.last_import ? 'آخر استيراد: ' + prev.last_import : 'أول استيراد — مفيش سطور محفوظة قبل كده');
-  addMeta('سطور جديدة: ' + rows.length + ' من ' + (prev.customers || []).length + ' تاجر');
+  addMeta(prev.last_import ? 'آخر استيراد: ' + prev.last_import : 'أول استيراد — مفيش أيام محفوظة قبل كده');
+  addMeta('أيام شراء جديدة: ' + (prev.new_days || 0) + ' يوم — ' + rows.length + ' سطر');
   if (days.length) addMeta('أيام ذبح جديدة: ' + days.length);
+  if (prev.ignored_days) addMeta('أيام شراء قديمة اتجاهلت: ' + prev.ignored_days);
+  if (prev.ignored_slaughter) addMeta('أيام ذبح قديمة اتجاهلت: ' + prev.ignored_slaughter);
   if (prev.skipped_rows) addMeta('سطور فاضية اتخطّت: ' + prev.skipped_rows);
   content.appendChild(meta);
 
@@ -192,7 +195,7 @@ function openMatchingDialog(prev) {
     const none = document.createElement('div');
     none.className = 'imp-none';
     none.textContent = prev.last_import
-      ? 'مفيش جديد من آخر استيراد (' + prev.last_import + '). كل سطور matching متسجلة عندك في سهل.'
+      ? 'مفيش أيام جديدة من آخر استيراد (' + prev.last_import + '). أي يوم اتستورد قبل كده بيتجاهل بالكامل.'
       : 'الملف مفيهوش سطور تستورد.';
     content.appendChild(none);
     actions.append(button('تمام', 'primary', closeDialog));
@@ -613,6 +616,7 @@ function openMatchingDialog(prev) {
     const lines = chosen.map((r) => ({
       key: r.key,
       date: r.date,
+      origDate: r.origDate || r.date,
       kind: r.kind,
       qty: String(r.qtyText),
       price: String(r.priceText),
@@ -621,17 +625,16 @@ function openMatchingDialog(prev) {
       account: r.kind === 'service' ? r.account || 0 : 0,
       sub: r.kind === 'service' ? r.sub || 0 : 0,
     }));
-    const openingLines = opening.map((o) => ({ kind: o.kind, qty: String(o.qtyText) }));
+    const openingLines = opening.map((o) => ({ kind: o.kind, qty: String(o.qtyText), date: o.date || '' }));
     const slaughter = chosenDays.map((d) => ({
       key: d.key,
       date: d.date,
+      origDate: d.origDate || d.date,
       sheep: String(d.sheepText),
       goats: String(d.goatsText),
       cows: String(d.cowsText),
       rice: String(d.riceText),
     }));
-    // كل السطور المعروضة بتتسجل «اتستوردت» عشان ما ترجعش تاني (حتى اللي مش مختارة)
-    const seen = rows.map((r) => r.rowKey).concat(days.map((d) => d.key));
     confirmBtn.disabled = true;
     try {
       const out = await invoke('matching_commit', {
@@ -640,7 +643,6 @@ function openMatchingDialog(prev) {
         lines,
         slaughter,
         opening: openingLines,
-        seen,
       });
       closeDialog();
       const first = (out.invoices || []).find((i) => i.kind === 0) || (out.invoices || [])[0];
