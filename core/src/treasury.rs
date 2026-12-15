@@ -269,12 +269,21 @@ pub fn statement_data(db: &Db, tid: u32, from: NaiveDate, to: NaiveDate) -> Vec<
     let opening: f64 = base + before;
     let prev_day = from.pred_opt().unwrap_or(from);
 
+    // تاريخ سطر «رصيد سابق»: يوم تسجيل الرصيد الافتتاحي (يوم استيراد matching) لو موجود،
+    // وإلا اليوم اللي قبل بداية الكشف زي الأول
+    let opening_day = db
+        .opening_date
+        .clone()
+        .filter(|d| !d.trim().is_empty())
+        .unwrap_or_else(|| prev_day.format("%Y-%m-%d").to_string());
+
     let mut rows = vec![Stmt {
         serial: 1,
         movement: "رصيد سابق".to_string(),
-        date: prev_day.format("%Y-%m-%d").to_string(),
-        income: if opening >= 0.0 { Some(opening) } else { None },
-        outgo: if opening < 0.0 { Some(-opening) } else { None },
+        date: opening_day,
+        // الرصيد السابق بيتعرض كرصيد افتتاحي بس: مش وارد ولا منصرف
+        income: None,
+        outgo: None,
         balance: Some(opening),
         account: String::new(),
         notes: String::new(),

@@ -219,6 +219,43 @@ function openOpeningDialog(prev) {
   sum.className = 'imp-hint';
   content.appendChild(sum);
 
+  // حساب الرصيد بالتفصيل — نفس سطور صفحة الملخص في matching للمراجعة
+  const parts = prev.opening_parts || [];
+  if (parts.length) {
+    const sect = document.createElement('div');
+    sect.className = 'imp-sect';
+    const t = document.createElement('span');
+    t.className = 'imp-sect-title';
+    t.textContent = 'حساب الرصيد';
+    const h = document.createElement('span');
+    h.className = 'imp-sect-hint';
+    h.textContent = 'نفس معادلة matching — قارنها بصفحة الملخص';
+    sect.append(t, h);
+    content.appendChild(sect);
+    const { tbody: partsBody } = impTable([
+      { text: 'البند', cls: '' },
+      { text: 'خرفان', cls: 'imp-num' },
+      { text: 'معاز', cls: 'imp-num' },
+      { text: 'أبقار', cls: 'imp-num' },
+    ]);
+    parts.forEach((p) => {
+      const tr = document.createElement('tr');
+      if (p.strong) tr.className = 'carry';
+      const c0 = document.createElement('td');
+      c0.className = 'imp-note';
+      c0.textContent = p.label;
+      const cells = [p.sheep, p.goats, p.cows].map((v) => {
+        const td = document.createElement('td');
+        td.className = 'imp-num';
+        td.textContent = v;
+        return td;
+      });
+      tr.append(c0, ...cells);
+      partsBody.appendChild(tr);
+    });
+    content.appendChild(partsBody.closest('.imp-scroll') || partsBody);
+  }
+
   // أرصدة الخزائن: المبلغ + الخزينة اللي هيروح لها
   const trSect = document.createElement('div');
   trSect.className = 'imp-sect';

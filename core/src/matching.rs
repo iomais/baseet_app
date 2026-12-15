@@ -74,9 +74,11 @@ where
     D: serde::Deserializer<'de>,
 {
     let v = Option::<serde_json::Value>::deserialize(d)?;
+    // نفس تسامح matching (to_num): نص فيه مسافات أو فاصلة عادي، والقيمة الغريبة = صفر
     Ok(v.and_then(|x| match x {
         serde_json::Value::Number(n) => n.as_f64(),
-        serde_json::Value::String(s) => parse_num(&s),
+        serde_json::Value::String(s) => parse_num(s.trim()),
+        serde_json::Value::Bool(b) => Some(if b { 1.0 } else { 0.0 }),
         _ => None,
     }))
 }
@@ -311,14 +313,24 @@ fn note_is(note: &str, aliases: &[&str]) -> bool {
 
 // الرصيد الافتتاحي = صافي اللي في الملف: كل المشتريات (بما فيها الترحيل) − الذبح
 // لكل نوع، مهما كانت الفترة. الكميات بس، من غير أسعار.
-pub fn opening_balance(db: &crate::model::Db, file: &MatchingFile) -> Vec<OpeningBalanceRow> {
-    // نفس معادلة «الرصيد الحالي» في matching بالحرف:
-    // الافتتاحي + مشتريات العملاء اللي in_summary − الذبح السنوي − ذبح الشهر الحالي
-    // (واللي بيساوي في الإجمالي: الافتتاحي + المشتريات − annual − daily كلها)
-    let cur = chrono::Local::now().format("%Y-%m").to_string();
+// مكوّنات حساب رصيد الحيوانات (نفس معادلة «الرصيد الحالي» في matching)
+pub struct StockCalc {
+    pub opening: HashMap<&'static str, f64>,
+    pub received: HashMap<&'static str, f64>,
+    pub annual: HashMap<&'static str, f64>,
+    pub now: HashMap<&'static str, f64>,
+}
+
+pub fn stock_calc(file: &MatchingFile) -> StockCalc {
+    // الافتتاحي اللي matching بيبدأ منه
+    let base = file.opening.clone().unwrap_or_default();
+    let mut opening: HashMap<&'static str, f64> = HashMap::new();
+    opening.insert(KIND_SHEEP, num(base.sheep));
+    opening.insert(KIND_GOATS, num(base.goats));
+    opening.insert(KIND_COWS, num(base.cows));
+    // المشتريات: العملاء اللي في الملخص بس
     let mut received: HashMap<&'static str, f64> = HashMap::new();
     for c in &file.customers {
-        // في matching: العميل اللي مش in_summary مش داخل في رصيد الملخص
         if !c.in_summary {
             continue;
         }
@@ -337,6 +349,7 @@ pub fn opening_balance(db: &crate::model::Db, file: &MatchingFile) -> Vec<Openin
     }
     // الذبح اليومي: الشهور اللي خلصت بتتجمّع على السنوي، والشهر الحالي بيفضل لوحده
     // (نفس split_daily في matching، بما فيها احتمال الحساب المزدوج لو حصل تداخل)
+    let cur = chrono::Local::now().format("%Y-%m").to_string();
     let mut now: HashMap<&'static str, f64> = HashMap::new();
     for d in &file.daily {
         let month = d
@@ -349,13 +362,11 @@ pub fn opening_balance(db: &crate::model::Db, file: &MatchingFile) -> Vec<Openin
         *target.entry(KIND_GOATS).or_insert(0.0) += num(d.goats);
         *target.entry(KIND_COWS).or_insert(0.0) += num(d.cows);
     }
-    let base = file.opening.clone().unwrap_or_default();
-    let opening_of = |kind: &str| match kind {
-        KIND_SHEEP => num(base.sheep),
-        KIND_GOATS => num(base.goats),
-        KIND_COWS => num(base.cows),
-        _ => 0.0,
-    };
+    StockCalc { opening, received, annual, now }
+}
+
+pub fn opening_balance(db: &crate::model::Db, file: &MatchingFile) -> Vec<OpeningBalanceRow> {
+    let c = stock_calc(file);
     OPENING_TYPES
         .iter()
         .map(|t| {
@@ -364,9 +375,10 @@ pub fn opening_balance(db: &crate::model::Db, file: &MatchingFile) -> Vec<Openin
             let qty = if manual {
                 0.0
             } else {
-                let q = opening_of(t.kind) + received.get(t.kind).copied().unwrap_or(0.0)
-                    - annual.get(t.kind).copied().unwrap_or(0.0)
-                    - now.get(t.kind).copied().unwrap_or(0.0);
+                let q = c.opening.get(t.kind).copied().unwrap_or(0.0)
+                    + c.received.get(t.kind).copied().unwrap_or(0.0)
+                    - c.annual.get(t.kind).copied().unwrap_or(0.0)
+                    - c.now.get(t.kind).copied().unwrap_or(0.0);
                 // الرصيد الافتتاحي ما ينفعش يكون بالسالب
                 q.max(0.0)
             };
@@ -380,6 +392,36 @@ pub fn opening_balance(db: &crate::model::Db, file: &MatchingFile) -> Vec<Openin
             }
         })
         .collect()
+}
+
+// سطر في جدول حساب الرصيد اللي بيتعرض تحت الكميات (زي صفحة الملخص في matching)
+#[derive(Serialize, Clone)]
+pub struct OpeningPart {
+    pub label: String,
+    pub sheep: String,
+    pub goats: String,
+    pub cows: String,
+    pub strong: bool,
+}
+
+pub fn opening_parts(file: &MatchingFile) -> Vec<OpeningPart> {
+    let c = stock_calc(file);
+    let get = |m: &HashMap<&'static str, f64>, k: &str| m.get(k).copied().unwrap_or(0.0);
+    let row = |label: &str, sheep: f64, goats: f64, cows: f64, strong: bool| OpeningPart {
+        label: label.to_string(),
+        sheep: fmt_qty(sheep),
+        goats: fmt_qty(goats),
+        cows: fmt_qty(cows),
+        strong,
+    };
+    let mut out: Vec<OpeningPart> = Vec::new();
+    out.push(row("الرصيد الافتتاحي", get(&c.opening, KIND_SHEEP), get(&c.opening, KIND_GOATS), get(&c.opening, KIND_COWS), false));
+    out.push(row("+ مستلم من العملاء", get(&c.received, KIND_SHEEP), get(&c.received, KIND_GOATS), get(&c.received, KIND_COWS), false));
+    out.push(row("− الذبح السنوي (المرحل)", get(&c.annual, KIND_SHEEP), get(&c.annual, KIND_GOATS), get(&c.annual, KIND_COWS), false));
+    out.push(row("− ذبح الشهر الحالي", get(&c.now, KIND_SHEEP), get(&c.now, KIND_GOATS), get(&c.now, KIND_COWS), false));
+    let balance = |k: &str| get(&c.opening, k) + get(&c.received, k) - get(&c.annual, k) - get(&c.now, k);
+    out.push(row("= الرصيد الحالي", balance(KIND_SHEEP), balance(KIND_GOATS), balance(KIND_COWS), true));
+    out
 }
 
 // أرصدة الخزائن الافتتاحية: بنك البرنامج ونقدية البرنامج،
@@ -585,6 +627,8 @@ pub struct ImportPreview {
     pub path: String,
     // جدول الرصيد الافتتاحي (في وضع أول استيراد)
     pub opening_balance: Vec<OpeningBalanceRow>,
+    // حساب الرصيد بالتفصيل (نفس سطور صفحة الملخص في matching)
+    pub opening_parts: Vec<OpeningPart>,
     // أرصدة الخزائن الافتتاحية (بنك البرنامج / نقدية البرنامج)
     pub opening_treasury: Vec<OpeningTreasuryRow>,
     // الخزائن اللي المستخدم يختار منها
@@ -722,6 +766,7 @@ pub fn build_preview(
             first_import: true,
             path: String::new(),
             opening_balance,
+            opening_parts: opening_parts(file),
             opening_treasury,
             treasuries,
             opening_days: days.len(),
@@ -902,6 +947,7 @@ pub fn build_preview(
         first_import: false,
         path: String::new(),
         opening_balance: Vec::new(),
+        opening_parts: Vec::new(),
         opening_treasury: Vec::new(),
         treasuries: Vec::new(),
         opening_days: 0,

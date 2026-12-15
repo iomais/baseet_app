@@ -155,6 +155,10 @@ pub struct Db {
     pub transactions: Vec<TreasuryTx>,
     #[serde(default)]
     pub main_account: Option<u32>, // الحساب الرئيس: الافتراضي في الفواتير
+    // يوم تسجيل الرصيد الافتتاحي (يوم استيراد matching): سطر «رصيد سابق» في كشف الخزينة
+    // بيتاريخ بيه بدل ما يتاخد اليوم اللي قبل بداية الكشف
+    #[serde(default)]
+    pub opening_date: Option<String>,
     #[serde(default)]
     pub recon: Recon,
     // عدادات تصاعدية لا يعاد استخدامها بعد حذف آخر عنصر، حتى لا تتصادم مع سجلات التراجع.

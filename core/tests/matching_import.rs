@@ -565,6 +565,85 @@ fn treasury_opening_shows_in_the_statement() {
     let rows = sahl_core::treasury::statement_data(&db, 1, from, to);
     assert_eq!(rows[0].movement, "رصيد سابق");
     assert_eq!(rows[0].balance, Some(5000.0));
+    // الرصيد السابق مش وارد ولا منصرف — بيتعرض كرصيد بس
+    assert_eq!(rows[0].income, None);
+    assert_eq!(rows[0].outgo, None);
+    // من غير استيراد: تاريخه اليوم اللي قبل بداية الكشف
+    assert_eq!(rows[0].date, "2026-11-30");
+}
+
+// بعد استيراد matching، سطر «رصيد سابق» بيتاريخ بيوم الاستيراد مش اليوم اللي قبله
+#[test]
+fn treasury_opening_row_takes_the_import_day() {
+    let mut db = Db::default();
+    db.treasuries.push(item(1, "درج النقدية", false));
+    db.treasuries[0].opening = 5000.0;
+    db.opening_date = Some("2026-12-15".to_string());
+    let from = sahl_core::text::parse_date("2026-12-01").unwrap();
+    let to = sahl_core::text::parse_date("2026-12-31").unwrap();
+    let rows = sahl_core::treasury::statement_data(&db, 1, from, to);
+    assert_eq!(rows[0].movement, "رصيد سابق");
+    assert_eq!(rows[0].date, "2026-12-15");
+    assert_eq!(rows[0].balance, Some(5000.0));
+    assert_eq!(rows[0].income, None);
+    assert_eq!(rows[0].outgo, None);
+}
+
+// تقسيم الذبح اليومي زي matching: الشهر اللي خلص بيتجمّع على السنوي، والشهر الحالي (أو أي شهر جاي) بيفضل لوحده
+#[test]
+fn daily_rows_split_like_matching() {
+    let file = parse_file(
+        r#"{"opening":{"sheep":3,"goats":1,"cows":1},
+        "customers":[{"id":"a","name":"ت","in_summary":true,"rows":[
+          {"date":"2026-06-01","note":"","qty":0,"cows":0,"goats":0,"sheep":10,"price":1000,"total_override":null,"paid":0}]}],
+        "annual":[{"month":6,"sheep":4,"goats":0,"cows":0}],
+        "daily":[{"date":"2000-01-05","sheep":6,"goats":2,"cows":1},
+                 {"date":"2999-01-05","sheep":2,"goats":0,"cows":0}]}"#,
+    )
+    .unwrap();
+    let parts = opening_parts(&file);
+    // السنوي = 4 من جدول الملف + 6 من شهر قديم في اليومي
+    assert_eq!(parts[2].sheep, "10");
+    assert_eq!(parts[2].goats, "2");
+    assert_eq!(parts[2].cows, "1");
+    // الشهر الحالي = 2 بس (الشهر الجاي بيدخل معاه زي matching)
+    assert_eq!(parts[3].sheep, "2");
+    // الرصيد = 3 + 10 − 10 − 2
+    assert_eq!(parts[4].sheep, "1");
+    assert_eq!(parts[4].goats, "-1");
+    assert_eq!(parts[4].cows, "0");
+}
+
+// جدول «حساب الرصيد» بيتطابق مع سطور صفحة الملخص في matching
+#[test]
+fn opening_parts_match_the_summary_rows() {
+    let file = parse_file(
+        r#"{"opening":{"sheep":3,"goats":1,"cows":1},
+        "customers":[{"id":"a","name":"ت","in_summary":true,"rows":[
+          {"date":"2026-06-01","note":"","qty":0,"cows":0,"goats":0,"sheep":10,"price":1000,"total_override":null,"paid":0}]}],
+        "annual":[{"month":6,"sheep":4,"goats":1,"cows":0}],
+        "daily":[{"date":"2026-12-01","sheep":1,"goats":0,"cows":0}]}"#,
+    )
+    .unwrap();
+    let parts = opening_parts(&file);
+    assert_eq!(parts.len(), 5);
+    let get = |i: usize, k: &str| -> String {
+        match k {
+            "sheep" => parts[i].sheep.clone(),
+            "goats" => parts[i].goats.clone(),
+            _ => parts[i].cows.clone(),
+        }
+    };
+    assert_eq!(get(0, "sheep"), "3");
+    assert_eq!(get(1, "sheep"), "10");
+    assert_eq!(get(2, "sheep"), "4");
+    assert_eq!(get(3, "sheep"), "1");
+    assert_eq!(get(4, "sheep"), "8");
+    assert!(parts[4].strong);
+    // وسطر الرصيد الأخير = نفس قيمة جدول الرصيد الافتتاحي
+    let p = build_preview(&db(), "f", &file, &[], "", true);
+    let row = p.opening_balance.iter().find(|o| o.kind == "sheep").unwrap();
+    assert_eq!(row.qty, 8.0);
 }
 
 // بعد أول استيراد كل أيام الملف بتتسجل، فالاستيراد العادي مش بيلاقي حاجة جديدة

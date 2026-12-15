@@ -947,6 +947,8 @@ impl Store {
             }
             treasury_parts.push(format!("{} {}", tr_name, crate::text::fmt_money(amount)));
         }
+        // كل اللي جاي من الملف بيتسجل بتاريخ يوم الاستيراد نفسه
+        self.db.opening_date = Some(chrono::Local::now().format("%Y-%m-%d").to_string());
         self.persist()?;
 
         // كل أيام الملف بتتسجل مستوردة، عشان الاستيراد اللي بعده ياخد الجديد بس
