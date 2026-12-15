@@ -939,11 +939,3 @@ function openMatchingDialog(prev) {
   refresh();
 }
 
-// ====================== الربط ======================
-
-function bindMatchingButton() {
-  const btn = el('inv-import');
-  if (btn) btn.addEventListener('click', matchingImport);
-}
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindMatchingButton);
-else bindMatchingButton();

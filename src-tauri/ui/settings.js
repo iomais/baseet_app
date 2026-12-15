@@ -69,6 +69,18 @@ async function openSettings(message) {
   );
 
   box.appendChild(
+    settingsNote('الاستيراد من matching: بيقرا ملف hesabat_data.json. أول استيراد بيسجّل رصيد افتتاحي للمخزون والخزائن، وبعد كده الأيام الجديدة بس اللي بتتستورد كفواتير.')
+  );
+  box.append(
+    settingsRow([
+      settingsButton('استيراد من matching', '', async () => {
+        closeDialog();
+        await matchingImport();
+      }),
+    ])
+  );
+
+  box.appendChild(
     settingsNote('التحديث: اختار ملف الحزمة اللي وصلّك. البرنامج بيستبدل الملفات اللي اتغيرت بس، ويقفل ويفتح تاني لوحده.')
   );
   box.append(settingsRow([settingsButton('تحديث البرنامج', '', () => settingsRun('update_run', false))]));

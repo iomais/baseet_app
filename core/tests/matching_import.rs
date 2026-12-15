@@ -371,13 +371,26 @@ fn real_file_total_matches_matching() {
     // أول استيراد: رصيد افتتاحي بس، وقيمته = كل المشتريات − الذبح (محسوبة هنا مستقلة)
     let op = build_preview(&db, &path, &file, &[], "", true);
     let g = |k: &str| op.opening_balance.iter().find(|o| o.kind == k).unwrap().qty;
+    // نفس معادلة matching: الافتتاحي + مشتريات in_summary − الذبح السنوي − الذبح اليومي
     let mut exp: std::collections::HashMap<&str, f64> = std::collections::HashMap::new();
+    let base = file.opening.clone().unwrap_or_default();
+    *exp.entry("sheep").or_insert(0.0) += base.sheep.unwrap_or(0.0);
+    *exp.entry("goats").or_insert(0.0) += base.goats.unwrap_or(0.0);
+    *exp.entry("cows").or_insert(0.0) += base.cows.unwrap_or(0.0);
     for c in &file.customers {
+        if !c.in_summary {
+            continue;
+        }
         for r in &c.rows {
             *exp.entry("sheep").or_insert(0.0) += r.sheep.unwrap_or(0.0);
             *exp.entry("goats").or_insert(0.0) += r.goats.unwrap_or(0.0);
             *exp.entry("cows").or_insert(0.0) += r.cows.unwrap_or(0.0);
         }
+    }
+    for a in &file.annual {
+        *exp.entry("sheep").or_insert(0.0) -= a.sheep.unwrap_or(0.0);
+        *exp.entry("goats").or_insert(0.0) -= a.goats.unwrap_or(0.0);
+        *exp.entry("cows").or_insert(0.0) -= a.cows.unwrap_or(0.0);
     }
     for d in &file.daily {
         *exp.entry("sheep").or_insert(0.0) -= d.sheep.unwrap_or(0.0);
@@ -597,4 +610,28 @@ fn main_account_is_marked_not_named() {
     let mut empty = Db::default();
     empty.accounts.push(item(1, "الموردون", false));
     assert_eq!(default_account(&empty), None, "من غير تعليم ومن غير «الرئيس»: مفيش حساب رئيسي");
+}
+
+// الرصيد الافتتاحي بنفس معادلة matching: افتتاحي + in_summary − annual − daily
+#[test]
+fn opening_balance_follows_matching_current_balance() {
+    let file = parse_file(
+        r#"{"opening":{"sheep":3,"goats":1,"cows":1},
+        "customers":[
+          {"id":"a","name":"داخل","in_summary":true,"rows":[
+            {"date":"2026-06-01","note":"","qty":0,"cows":0,"goats":0,"sheep":10,"price":1000,"total_override":null,"paid":0}]},
+          {"id":"b","name":"بره الملخص","in_summary":false,"rows":[
+            {"date":"2026-06-02","note":"","qty":0,"cows":0,"goats":0,"sheep":99,"price":1000,"total_override":null,"paid":0}]}],
+        "annual":[{"month":6,"sheep":4,"goats":1,"cows":0},{"month":7,"sheep":2,"goats":0,"cows":0}],
+        "daily":[{"date":"2026-12-01","sheep":1,"goats":0,"cows":0}]}"#,
+    )
+    .unwrap();
+    let p = build_preview(&db(), "f", &file, &[], "", true);
+    let get = |k: &str| p.opening_balance.iter().find(|o| o.kind == k).unwrap().qty;
+    // 3 + 10 (التاجر اللي في الملخص بس) − 4 − 2 − 1 = 6
+    assert_eq!(get("sheep"), 6.0);
+    // 1 + 0 − 1 = 0
+    assert_eq!(get("goats"), 0.0);
+    // 1 + 0 − 0 = 1
+    assert_eq!(get("cows"), 1.0);
 }

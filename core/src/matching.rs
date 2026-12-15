@@ -109,8 +109,15 @@ pub struct MatchingCustomer {
     pub id: String,
     #[serde(default)]
     pub name: String,
+    // بيدخل في رصيد الملخص ولا لأ (مatching: in_summary)
+    #[serde(default = "default_true")]
+    pub in_summary: bool,
     #[serde(default)]
     pub rows: Vec<MatchingRow>,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 #[derive(Deserialize, Default, Clone)]
@@ -139,6 +146,25 @@ pub struct MatchingFile {
     pub program_bank: Option<f64>,
     #[serde(default, deserialize_with = "de_num")]
     pub program_cash: Option<f64>,
+    // الرصيد الافتتاحي اللي matching بيبدأ منه (صغير، مش إجمالي المشتريات)
+    #[serde(default)]
+    pub opening: Option<MatchingCounts>,
+    // الذبح السنوي: سطر لكل شهر (month = رقم الشهر)
+    #[serde(default)]
+    pub annual: Vec<MatchingCounts>,
+}
+
+// عدّاد الأنواع الثلاثة (بنستخدمه للرصيد الافتتاحي والذبح السنوي)
+#[derive(Deserialize, Default, Clone)]
+pub struct MatchingCounts {
+    #[serde(default)]
+    pub month: u32,
+    #[serde(default, deserialize_with = "de_num")]
+    pub sheep: Option<f64>,
+    #[serde(default, deserialize_with = "de_num")]
+    pub goats: Option<f64>,
+    #[serde(default, deserialize_with = "de_num")]
+    pub cows: Option<f64>,
 }
 
 pub fn parse_file(text: &str) -> Result<MatchingFile, String> {
@@ -286,27 +312,64 @@ fn note_is(note: &str, aliases: &[&str]) -> bool {
 // الرصيد الافتتاحي = صافي اللي في الملف: كل المشتريات (بما فيها الترحيل) − الذبح
 // لكل نوع، مهما كانت الفترة. الكميات بس، من غير أسعار.
 pub fn opening_balance(db: &crate::model::Db, file: &MatchingFile) -> Vec<OpeningBalanceRow> {
-    let mut sums: HashMap<&'static str, f64> = HashMap::new();
+    // نفس معادلة «الرصيد الحالي» في matching بالحرف:
+    // الافتتاحي + مشتريات العملاء اللي in_summary − الذبح السنوي − ذبح الشهر الحالي
+    // (واللي بيساوي في الإجمالي: الافتتاحي + المشتريات − annual − daily كلها)
+    let cur = chrono::Local::now().format("%Y-%m").to_string();
+    let mut received: HashMap<&'static str, f64> = HashMap::new();
     for c in &file.customers {
+        // في matching: العميل اللي مش in_summary مش داخل في رصيد الملخص
+        if !c.in_summary {
+            continue;
+        }
         for r in &c.rows {
-            *sums.entry(KIND_SHEEP).or_insert(0.0) += num(r.sheep);
-            *sums.entry(KIND_GOATS).or_insert(0.0) += num(r.goats);
-            *sums.entry(KIND_COWS).or_insert(0.0) += num(r.cows);
+            *received.entry(KIND_SHEEP).or_insert(0.0) += num(r.sheep);
+            *received.entry(KIND_GOATS).or_insert(0.0) += num(r.goats);
+            *received.entry(KIND_COWS).or_insert(0.0) += num(r.cows);
         }
     }
-    // الذبح بيقلّل الحيوانات
-    for d in &file.daily {
-        *sums.entry(KIND_SHEEP).or_insert(0.0) -= num(d.sheep);
-        *sums.entry(KIND_GOATS).or_insert(0.0) -= num(d.goats);
-        *sums.entry(KIND_COWS).or_insert(0.0) -= num(d.cows);
+    // الذبح السنوي المسجّل في الملف
+    let mut annual: HashMap<&'static str, f64> = HashMap::new();
+    for a in &file.annual {
+        *annual.entry(KIND_SHEEP).or_insert(0.0) += num(a.sheep);
+        *annual.entry(KIND_GOATS).or_insert(0.0) += num(a.goats);
+        *annual.entry(KIND_COWS).or_insert(0.0) += num(a.cows);
     }
+    // الذبح اليومي: الشهور اللي خلصت بتتجمّع على السنوي، والشهر الحالي بيفضل لوحده
+    // (نفس split_daily في matching، بما فيها احتمال الحساب المزدوج لو حصل تداخل)
+    let mut now: HashMap<&'static str, f64> = HashMap::new();
+    for d in &file.daily {
+        let month = d
+            .date
+            .clone()
+            .map(|x| x.chars().take(7).collect::<String>())
+            .unwrap_or_else(|| cur.clone());
+        let target = if month.as_str() < cur.as_str() { &mut annual } else { &mut now };
+        *target.entry(KIND_SHEEP).or_insert(0.0) += num(d.sheep);
+        *target.entry(KIND_GOATS).or_insert(0.0) += num(d.goats);
+        *target.entry(KIND_COWS).or_insert(0.0) += num(d.cows);
+    }
+    let base = file.opening.clone().unwrap_or_default();
+    let opening_of = |kind: &str| match kind {
+        KIND_SHEEP => num(base.sheep),
+        KIND_GOATS => num(base.goats),
+        KIND_COWS => num(base.cows),
+        _ => 0.0,
+    };
     OPENING_TYPES
         .iter()
         .map(|t| {
             // الرز والمصاحف مش موجودين في matching كرصيد مخزون، فبناخدهم من المستخدم
             let manual = t.kind == KIND_RICE || t.kind == KIND_MUSHAF;
-            // الرصيد الافتتاحي ما ينفعش يكون بالسالب
-            let qty = if manual { 0.0 } else { sums.get(t.kind).copied().unwrap_or(0.0).max(0.0) };
+            let qty = if manual {
+                0.0
+            } else {
+                let q = opening_of(t.kind) + received.get(t.kind).copied().unwrap_or(0.0)
+                    - annual.get(t.kind).copied().unwrap_or(0.0)
+                    - now.get(t.kind).copied().unwrap_or(0.0);
+                // الرصيد الافتتاحي ما ينفعش يكون بالسالب
+                q.max(0.0)
+            };
             OpeningBalanceRow {
                 kind: t.kind.to_string(),
                 label: t.name.to_string(),
