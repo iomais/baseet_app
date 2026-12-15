@@ -257,14 +257,15 @@ fn slaughter_makes_a_zero_price_sale() {
 }
 
 #[test]
-fn services_keep_their_name_and_price() {
+fn services_in_a_mixed_invoice_are_written_by_name_only() {
     let lines = vec![
         line("sheep", "4", "78000", "312000", "", 0, 0),
         line("service", "1", "10000", "10000", "دواء", 0, 0),
         line("service", "2", "50500", "101000", "تذكرة", 0, 0),
     ];
     let groups = group_lines(&lines, 1, "").unwrap();
-    assert_eq!(group_notes(&groups[0]), "شراء 4 خـ * 78 + دواء * 10 + 2 تذكرة * 50.5");
+    // صيغة «شراء … * …» للبنود اللي ليها كمية بس؛ الخدمة ملاحظتها اسمها زي ما هو
+    assert_eq!(group_notes(&groups[0]), "شراء 4 خـ * 78 + دواء + تذكرة");
     let plan = group_plan(&groups[0]);
     // خراف + دواء + تذكرة القطار
     assert_eq!(plan.len(), 3);
@@ -752,4 +753,39 @@ fn opening_balance_follows_matching_current_balance() {
     assert_eq!(get("goats"), 0.0);
     // 1 + 0 − 0 = 1
     assert_eq!(get("cows"), 1.0);
+}
+
+// سطر خدمة لوحده: الملاحظات اسمها بس، من غير «شراء» ولا كمية ولا سعر
+#[test]
+fn service_only_notes_are_just_the_name() {
+    let lines = vec![line("service", "1", "20000", "20000", "إصلاح الإطارات", 2, 0)];
+    let groups = group_lines(&lines, 1, "").unwrap();
+    assert_eq!(groups.len(), 1);
+    // مفيش أي بند حيوان في الفاتورة دي
+    assert!(group_plan(&groups[0]).iter().all(|p| p.3), "دخل بند مش خدمي");
+    assert_eq!(group_notes(&groups[0]), "إصلاح الإطارات");
+}
+
+// أكتر من خدمة: الأسماء بس، مفصولة بـ +
+#[test]
+fn several_services_notes_are_names_only() {
+    let lines = vec![
+        line("service", "1", "20000", "20000", "إصلاح الإطارات", 2, 0),
+        line("service", "3", "5000", "15000", "دواء", 2, 0),
+    ];
+    let groups = group_lines(&lines, 1, "").unwrap();
+    assert_eq!(groups.len(), 1);
+    assert_eq!(group_notes(&groups[0]), "إصلاح الإطارات + دواء");
+}
+
+// حيوانات + خدمة في نفس الفاتورة: صيغة الشراء للحيوانات، والخدمة باسمها
+#[test]
+fn mixed_invoice_keeps_animal_format_and_service_name() {
+    let lines = vec![
+        line("sheep", "4", "78000", "312000", "", 0, 0),
+        line("service", "1", "20000", "20000", "إصلاح الإطارات", 1, 0),
+    ];
+    let groups = group_lines(&lines, 1, "").unwrap();
+    assert_eq!(groups.len(), 1);
+    assert_eq!(group_notes(&groups[0]), "شراء 4 خـ * 78 + إصلاح الإطارات");
 }

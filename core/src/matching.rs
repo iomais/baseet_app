@@ -1227,16 +1227,18 @@ pub fn slaughter_notes(day: &SlaughterLine) -> Result<String, String> {
     Ok(build_note("بيع", &parts))
 }
 
-// ملاحظات فاتورة المجموعة
+// ملاحظات فاتورة الشراء المستوردة:
+// - فيها حيوانات: «شراء 4 خـ * 78 + 2 مـ * 40» — والسطور الخدمية بتتكتب باسمها بس
+// - خدمات بس: اسم الخدمة زي ما هو («إصلاح الإطارات») من غير «شراء» ولا أرقام
 pub fn group_notes(g: &Group) -> String {
-    let mut parts: Vec<NotePart> = Vec::new();
+    let mut animals: Vec<NotePart> = Vec::new();
     for t in TYPES.iter() {
         if t.service {
             continue;
         }
         let s = sum_of(&g.animals, t.kind);
         if s.qty > 0.0 {
-            parts.push(NotePart {
+            animals.push(NotePart {
                 label: t.letter.to_string(),
                 qty: s.qty,
                 price: s.total / s.qty,
@@ -1244,17 +1246,21 @@ pub fn group_notes(g: &Group) -> String {
             });
         }
     }
-    for s in &g.services {
-        if s.sum.qty > 0.0 {
-            parts.push(NotePart {
-                label: s.name.clone(),
-                qty: s.sum.qty,
-                price: s.sum.total / s.sum.qty,
-                show_qty_always: false,
-            });
-        }
+    let services: Vec<String> = g
+        .services
+        .iter()
+        .filter(|s| s.sum.qty > 0.0 && !s.name.trim().is_empty())
+        .map(|s| s.name.trim().to_string())
+        .collect();
+
+    let animals_note = build_note("شراء", &animals);
+    if animals_note.is_empty() {
+        return services.join(" + ");
     }
-    build_note("شراء", &parts)
+    if services.is_empty() {
+        return animals_note;
+    }
+    format!("{} + {}", animals_note, services.join(" + "))
 }
 
 // ====================== نتيجة الاستيراد ======================
