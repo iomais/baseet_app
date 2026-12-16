@@ -221,7 +221,7 @@ fn save_payload_for_another_invoice_is_refused() {
     let e = sess
         .apply_save_payload(&mut db, &payload(first, 0, "متأخرة", &[(1, 9.0, 99.0)]))
         .unwrap_err();
-    assert!(e.contains("اتغيرت"), "{}", e);
+    assert!(e.contains("تغيّرت"), "{}", e);
     let notes_after: Vec<String> = db.invoices.iter().map(|i| i.notes.clone()).collect();
     assert_eq!(notes_before, notes_after, "طلب قديم غيّر البيانات");
 }

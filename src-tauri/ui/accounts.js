@@ -88,7 +88,7 @@ function renderChips() {
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.className = 'tag-chip' + (on ? ' on' : '');
-    chip.title = on ? 'الحساب المفتوح دلوقتي' : 'اضغط لعرض كشف الحساب';
+    chip.title = on ? 'الحساب المفتوح حاليًا' : 'اضغط لعرض كشف الحساب';
     const name = document.createElement('span');
     name.className = 'tag-name';
     name.textContent = r.sub_name;
@@ -177,11 +177,11 @@ function renderAccountStmt(dto) {
     });
     if (r.tx !== -1) {
       tr.classList.add('clickable');
-      tr.title = 'ضغطة تحدد الخانة • ضغطتان تفتحان الحركة';
+      tr.title = 'نقرة تحدد الخانة • نقرتان تفتحان الحركة';
       tr.addEventListener('dblclick', () => openTxRow(r.tx));
     } else if (typeof r.inv === 'number' && r.inv >= 0) {
       tr.classList.add('clickable');
-      tr.title = 'ضغطة تحدد الخانة • ضغطتان تفتحان الفاتورة';
+      tr.title = 'نقرة تحدد الخانة • نقرتان تفتحان الفاتورة';
       tr.addEventListener('dblclick', () => openInvoiceAt(r.inv));
     }
     body.appendChild(tr);

@@ -169,7 +169,7 @@ function creditOn() {
   return !!r && r.value === 'credit';
 }
 
-// فيه تغيير في الترويسة على الشاشة لسه متحفظش؟ (الملاحظات/التاريخ/الحساب/الخزينة/نوع الفاتورة)
+// فيه تغيير في الترويسة على الشاشة لسه متحفظش؟ (الملاحظات/التاريخ/الحساب/الخزينة/طريقة الدفع)
 function headerChanged() {
   const v = invState.view;
   if (!v) return false;
@@ -190,7 +190,9 @@ function updateSaveState() {
   const dirty = !!v.dirty || headerChanged();
   const pill = el('inv-saved');
   pill.hidden = !v.saved;
-  pill.textContent = dirty ? 'تعديلات مش محفوظة' : 'محفوظة';
+  // النص والحجم والمكان ثابتين في الحالتين: «محفوظة» أخضر، و«غير محفوظة» بني زي شريط وضع التعديل
+  pill.textContent = dirty ? 'غير محفوظة' : 'محفوظة';
+  pill.classList.toggle('is-dirty', !!dirty);
   el('inv-save').disabled = v.lines.length === 0 || subRequired() || (v.saved && !dirty);
 }
 
@@ -206,8 +208,11 @@ async function pickItem(id) {
     const info = await invoke('item_info', { item: id });
     if (!info) return;
     el('add-code').value = String(info.code);
-    if (invState.view && invState.view.kind === 0 && info.last_price != null && !el('add-price').value.trim()) {
-      el('add-price').value = info.price_text;
+    // آخر سعر شراء بيتعرض كتلميح باهت (placeholder) مش كقيمة مسجلة،
+    // والقيمة اللي المستخدم كتبها بنفسه بتفضل زي ما هي
+    if (invState.view && invState.view.kind === 0 && info.last_price != null) {
+      const priceField = el('add-price');
+      if (!priceField.value.trim()) priceField.placeholder = info.price_text || '';
     }
     setStatus(
       info.name + (info.service ? ' — صنف خدمي' : ' — المتاح في المخزن: ' + fmtQty(info.available))
@@ -220,12 +225,13 @@ async function pickItem(id) {
 async function addLine() {
   const id = Number(el('add-pick').value);
   if (!id) {
-    setStatus('اختر الصنف أولاً (اكتب الكود أو اختاره من القائمة)', true);
+    setStatus('اختر الصنف أولًا (اكتب الكود أو اختره من القائمة)', true);
     el('add-code').focus();
     return;
   }
   const qty = el('add-qty').value.trim();
-  const price = el('add-price').value.trim();
+  // الخانة فاضية والتلميح موجود: بناخد آخر سعر شراء كسعر فعلي
+  const price = el('add-price').value.trim() || el('add-price').placeholder || '';
   if (!qty) {
     setStatus('اكتب الكمية', true);
     el('add-qty').focus();
@@ -236,6 +242,7 @@ async function addLine() {
     renderInvoice(v);
     el('add-qty').value = '';
     el('add-price').value = '';
+    el('add-price').placeholder = '';
     el('add-code').value = '';
     el('add-pick').value = '0';
     setStatus('تمت إضافة الصنف');
@@ -304,7 +311,7 @@ function openLineDialog(l, cell) {
 // الحفظ طلب واحد: النوع والتاريخ والحساب والخزينة والملاحظات والسطور مع بعض
 async function invSave() {
   if (subRequired()) {
-    showError('اختار الحساب الفرعي الأول — الحساب الرئيسي ده عنده فروع');
+    showError('اختر الحساب الفرعي أولًا — هذا الحساب الرئيسي له فروع');
     return;
   }
   const v = invState.view;
@@ -359,7 +366,7 @@ async function invGo(dir) {
   const wasDirty = !!invState.view && (!!invState.view.dirty || headerChanged());
   try {
     renderInvoice(await invoke('inv_go', { dir }));
-    setStatus(wasDirty ? 'التعديلات اللي مش محفوظة اترجعت — الفاتورة زي ما هي في الداتابيز' : '');
+    setStatus(wasDirty ? 'أُعيدت التعديلات غير المحفوظة — الفاتورة كما هي في قاعدة البيانات' : '');
   } catch (e) {
     showError(e);
   }
@@ -419,13 +426,13 @@ async function showTab(n) {
   el('hint').textContent = isInvoice
     ? 'اضغط على أي صنف في الجدول لتعديل كميته أو سعره • الكود = ترتيب الصنف في تبويب الأصناف'
     : n === 2
-      ? 'اختار الخزينة والفترة • «كل الخزائن» بيجمع حركات كل الخزائن المسجلة'
+      ? 'اختر الخزينة والفترة • «كل الخزائن» يجمع حركات كل الخزائن المسجلة'
       : n === 3
-        ? 'اختار الفترة: الرصيد السابق + مشتريات − مبيعات = الرصيد الحالي (من الفواتير المحفوظة)'
+        ? 'اختر الفترة: الرصيد السابق + المشتريات − المبيعات = الرصيد الحالي (من الفواتير المحفوظة)'
         : n === 5
-          ? 'علّم الحسابات اللي تدخل في المطابقة • اكتب البنوك والنقدية الفعلية • الصافي لازم يكون صفر'
+          ? 'حدد الحسابات التي تدخل في المطابقة • اكتب البنوك والنقدية الفعلية • يجب أن يكون الصافي صفرًا'
           : n === 6
-            ? 'اختار الحساب الرئيسي من الكومبو • اضغط على تاج الحساب الفرعي يفتح كشفه • «سداد» و«تحصيل» بيسجلوا الحركة من وإلى الخزينة'
+            ? 'اختر الحساب الرئيسي من القائمة • اضغط على وسم الحساب الفرعي لفتح كشفه • «سداد» و«تحصيل» يسجلان الحركة من وإلى الخزينة'
             : 'اسحب العنصر لتغيير ترتيبه أو إلى السلة لحذفه • اضغط على صنف أو حساب أو شخص لتعديله';
   setStatus('');
   if (isInvoice) await openInvoice(n === 4 ? 1 : 0);
@@ -488,6 +495,15 @@ el('add-qty').addEventListener('keydown', (e) => {
 });
 el('add-price').addEventListener('keydown', (e) => {
   if (toNotes(e)) return;
+  // Tab والسعر فاضي: التلميح (آخر سعر شراء) بيتحول قيمة مكتوبة، وبعدها نكمّل للخانة اللي بعدها
+  if (e.key === 'Tab' && !e.shiftKey) {
+    const priceField = el('add-price');
+    if (!priceField.value.trim() && priceField.placeholder) {
+      priceField.value = priceField.placeholder;
+      priceField.placeholder = '';
+    }
+    return;
+  }
   if (e.key === 'Enter') {
     e.preventDefault();
     addLine();

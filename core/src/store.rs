@@ -110,7 +110,7 @@ impl Store {
         let db_str = path.to_string_lossy().to_string();
         let conn = open_db(&db_str).map_err(|e| {
             format!(
-                "تعذّر فتح قاعدة البيانات:\n{}\n\n{}\n\nاتأكد إن المجلد موجود وإن الملف مش مفتوح في برنامج تاني، وإن لك صلاحية كتابة فيه.",
+                "تعذّر فتح قاعدة البيانات:\n{}\n\n{}\n\nتأكد من وجود المجلد ومن أن الملف غير مفتوح في برنامج آخر، ومن أن لك صلاحية كتابة فيه.",
                 path.display(),
                 e
             )
@@ -174,7 +174,7 @@ impl Store {
         )
         .map_err(|e| format!("تعذّر فتح الملف: {}", e))?;
         if !db_has_data(&src).unwrap_or(false) {
-            return Err("الملف ليس قاعدة بيانات المحاسبة (أو فاضي)".into());
+            return Err("الملف ليس قاعدة بيانات المحاسبة (أو فارغ)".into());
         }
         let mut db = load_db(&src).map_err(|e| format!("تعذّر قراءة الملف: {}", e))?;
         db.migrate();
@@ -190,7 +190,7 @@ impl Store {
         // تعديلات شاشة الفاتورة بتفضل معلقة: بنكتب نسخة القرص لحد ما المستخدم يدوس «حفظ الفاتورة»
         let pending = self.sess.pending_write();
         save_db_pending(&self.conn, &self.db, &pending)
-            .map_err(|e| format!("تعذّر حفظ البيانات: {} — آخر تعديل لسه مش محفوظ على القرص", e))?;
+            .map_err(|e| format!("تعذّر حفظ البيانات: {} — آخر تعديل لم يُحفظ على القرص بعد", e))?;
         // لو البرنامج فاضل مفتوح بعد نص الليل: أول حفظ بعد كده بيعمل نسخة اليوم الجديد
         self.auto_backup();
         Ok(())
@@ -701,8 +701,8 @@ impl Store {
     }
 
     pub fn statement(&self, tid: u32, from: &str, to: &str) -> Result<StatementDto, String> {
-        let f = crate::text::parse_date(from).ok_or("تاريخ البداية لازم يكون بالشكل 2026-11-11")?;
-        let t = crate::text::parse_date(to).ok_or("تاريخ النهاية لازم يكون بالشكل 2026-11-11")?;
+        let f = crate::text::parse_date(from).ok_or("يجب أن يكون تاريخ البداية بالشكل 2026-11-11")?;
+        let t = crate::text::parse_date(to).ok_or("يجب أن يكون تاريخ النهاية بالشكل 2026-11-11")?;
         if t < f {
             return Err("تاريخ النهاية قبل البداية".into());
         }
@@ -990,7 +990,7 @@ impl Store {
             let amount = crate::text::parse_num(&t.amount).unwrap_or(0.0);
             if t.treasury == 0 {
                 if amount.abs() > 0.005 {
-                    return Err("اختار الخزينة اللي المبلغ هيتسجل عليها".to_string());
+                    return Err("اختر الخزينة التي سيُسجَّل عليها المبلغ".to_string());
                 }
                 continue;
             }
@@ -1043,7 +1043,7 @@ impl Store {
         let opening_note = parts.join(" + ");
         let treasury_note = treasury_parts.join(" | ");
         let mut message = if opening_note.is_empty() {
-            "تم تسجيل الرصيد الافتتاحي: مفيش كميات".to_string()
+            "تم تسجيل الرصيد الافتتاحي: لا توجد كميات".to_string()
         } else {
             format!("تم تسجيل الرصيد الافتتاحي: {}", opening_note)
         };
@@ -1080,12 +1080,12 @@ impl Store {
         // الاستيراد بيغيّر ترتيب الفواتير، فتعديلات الشاشة المعلقة بترجع الأول
         self.sess.discard(&mut self.db);
         let inv_date = crate::text::parse_date(date)
-            .ok_or("تاريخ الفاتورة لازم يكون بالشكل يوم/شهر/سنة")?;
+            .ok_or("يجب أن يكون تاريخ الفاتورة بالشكل يوم/شهر/سنة")?;
         let main_account = crate::invoice::default_account(&self.db)
-            .ok_or("مفيش حساب رئيسي — ظبط «الحساب الرئيس» من تبويب الأصناف والحسابات والخزائن")?;
+            .ok_or("لا يوجد حساب رئيسي — اضبط «الحساب الرئيسي» من تبويب الأصناف والحسابات والخزائن")?;
         let groups = group_lines(lines, main_account, &inv_date.format("%Y-%m-%d").to_string())?;
         if groups.is_empty() && slaughter.is_empty() {
-            return Err("مفيش سطور مختارة للاستيراد".into());
+            return Err("لا توجد سطور مختارة للاستيراد".into());
         }
         // صنف الخدمات: «خدمات» لو موجود، وإلا اللي المستخدم اختاره. مفيش إنشاء صنف في أي حالة.
         let has_services = groups.iter().any(|g| !g.services.is_empty());
@@ -1097,7 +1097,7 @@ impl Store {
                 Some(id) => Some(id),
                 None => {
                     return Err(
-                        "مفيش صنف خدمي اسمه «خدمات». اختار الصنف اللي سطور الخدمات تتحط عليه، أو اعمل صنف «خدمات» من تبويب الأصناف والحسابات والخزائن.".to_string(),
+                        "لا يوجد صنف خدمي باسم «خدمات». اختر الصنف الذي تُسجَّل عليه سطور الخدمات، أو أنشئ صنف «خدمات» من تبويب الأصناف والحسابات والخزائن.".to_string(),
                     )
                 }
             }
@@ -1111,7 +1111,7 @@ impl Store {
             .or_else(|| crate::matching::default_treasury_id(&self.db));
         let Some(treasury) = treasury else {
             return Err(
-                "اختار الخزينة الأول — الاستيراد مش بيعمل فواتير مسودة. اعمل خزينة من تبويب الأصناف والحسابات والخزائن."
+                "اختر الخزينة أولًا — الاستيراد لا ينشئ فواتير مسودة. أنشئ خزينة من تبويب الأصناف والحسابات والخزائن."
                     .to_string(),
             );
         };
@@ -1146,7 +1146,7 @@ impl Store {
             for (kind, qty, price, is_service) in group_plan(g) {
                 let item = if is_service {
                     service_lines += g.service_count;
-                    svc_item.ok_or("مفيش صنف خدمي للاستيراد")?
+                    svc_item.ok_or("لا يوجد صنف خدمي للاستيراد")?
                 } else {
                     existing_type_item(&self.db, &kind)?
                 };
@@ -1195,7 +1195,7 @@ impl Store {
         let mut sales = 0usize;
         for day in slaughter {
             let day_date = crate::text::parse_date(&day.date)
-                .ok_or("تاريخ الذبح لازم يكون بالشكل يوم/شهر/سنة")?;
+                .ok_or("يجب أن يكون تاريخ الذبح بالشكل يوم/شهر/سنة")?;
             let plan = slaughter_plan(day)?;
             if plan.is_empty() {
                 continue;
@@ -1324,7 +1324,7 @@ impl Store {
         }
 
         if invoices.is_empty() {
-            return Err("مفيش سطور مختارة للاستيراد".into());
+            return Err("لا توجد سطور مختارة للاستيراد".into());
         }
         // نوقف على أول فاتورة شراء (الحساب الرئيسي)
         let first_purchase = invoices.iter().find(|i| i.kind == 0).or_else(|| invoices.first());
@@ -1398,7 +1398,7 @@ impl Store {
 
         let svc_name = svc_item.map(|id| item_name(&self.db, id)).unwrap_or_default();
         let message = if !saved {
-            let mut m = "الفواتير اتكوّنت كمسودات — اختار الخزينة واضغط حفظ الفاتورة".to_string();
+            let mut m = "أُنشئت الفواتير كمسودات — اختر الخزينة واضغط حفظ الفاتورة".to_string();
             if service_lines > 0 {
                 m.push_str(&format!(" | {} سطر خدمة على صنف «{}»", service_lines, svc_name));
             }
@@ -1411,10 +1411,10 @@ impl Store {
                 _ => format!("{} فاتورة شراء (حسب الحساب)", buys),
             };
             if sales > 0 {
-                msg.push_str(&format!(" + {} فاتورة بيع للذبح بسعر زيرو", sales));
+                msg.push_str(&format!(" + {} فاتورة بيع للذبح بسعر صفر", sales));
             }
             if adjusted > 0 {
-                msg.push_str(&format!(" + {} فاتورة تعديل لأيام قديمة اتغيّرت", adjusted));
+                msg.push_str(&format!(" + {} فاتورة تعديل لأيام قديمة تغيّرت", adjusted));
             }
             if service_lines > 0 {
                 msg.push_str(&format!(

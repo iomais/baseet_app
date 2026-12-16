@@ -115,10 +115,10 @@ function impTable(headers) {
 
 // ====================== أول استيراد: رصيد افتتاحي ======================
 
-// أول استيراد والداتابيز فاضية: كل اللي في الملف بيتحوّل رصيد افتتاحي كميات بس.
+// أول استيراد والداتابيز فاضية: كل الموجود في الملف بيتحوّل رصيد افتتاحي كميات بس.
 // مفيش فواتير، ولا أسعار، ولا حركة خزينة، والرصيد بيتسجل على الحساب الرئيسي.
 function openOpeningDialog(prev) {
-  const { box, err, actions } = dialogShell('استيراد أول من matching — رصيد افتتاحي');
+  const { box, err, actions } = dialogShell('الاستيراد الأول من matching — رصيد افتتاحي');
   box.classList.add('wide');
   const content = document.createElement('div');
   content.className = 'imp-content';
@@ -148,15 +148,15 @@ function openOpeningDialog(prev) {
     meta.appendChild(s);
   };
   addMeta('الملف: ' + (prev.file_name || 'hesabat_data.json'));
-  addMeta('أيام الملف: ' + (prev.opening_days || 0) + ' يوم — هتتسجل مستوردة');
-  addMeta('الحساب الرئيسي: ' + (prev.main_account || 'مش معلّم — علّم عليه من تبويب الحسابات'));
-  addMeta('مفيش فواتير هتتكوّن');
+  addMeta('أيام الملف: ' + (prev.opening_days || 0) + ' يوم — ستُسجَّل مستوردة');
+  addMeta('الحساب الرئيسي: ' + (prev.main_account || 'غير محدد — حدده من تبويب الحسابات'));
+  addMeta('لن تُنشأ أي فواتير');
   content.appendChild(meta);
 
   const hint = document.createElement('div');
   hint.className = 'imp-hint';
   hint.textContent =
-    'الحيوانات بتتقرا من الملف (المشتريات − الذبح). الرز والمصاحف مش موجودين في matching، اكتب كميتهم انت. أرصدة الخزائن جاية من صفحة الملخص، وكل واحد تقدر تغيّر الخزينة اللي هيروح لها.';
+    'تُقرأ الحيوانات من الملف (المشتريات − الذبح). الرز والمصاحف غير موجودين في matching، فاكتب كميتها بنفسك. أرصدة الخزائن من صفحة الملخص، ولكل بند أن تغيّر الخزينة التي سيُسجَّل عليها.';
   content.appendChild(hint);
 
   const { tbody } = impTable([
@@ -186,8 +186,8 @@ function openOpeningDialog(prev) {
     const tdFlag = document.createElement('td');
     tdFlag.className = r.manual ? 'imp-inv' : '';
     tdFlag.textContent = r.manual
-      ? 'مش في matching — اكتبها انت'
-      : (r.existing ? 'من الملف — موجود' : 'من الملف — هيتضاف');
+      ? 'غير موجود في matching — اكتبها أنت'
+      : (r.existing ? 'من الملف — موجود' : 'من الملف — سيُضاف');
     tr.append(tdName, tdQty, tdFlag);
     tbody.appendChild(tr);
   });
@@ -242,7 +242,7 @@ function openOpeningDialog(prev) {
   trTitle.textContent = 'أرصدة الخزائن الافتتاحية';
   const trHint = document.createElement('span');
   trHint.className = 'imp-sect-hint';
-  trHint.textContent = 'من صفحة الملخص في matching — غيّر الخزينة لو حبيت';
+  trHint.textContent = 'من صفحة الملخص في matching — غيّر الخزينة إن أردت';
   trSect.append(trTitle, trHint);
   content.appendChild(trSect);
 
@@ -272,7 +272,7 @@ function openOpeningDialog(prev) {
     const sel = document.createElement('select');
     const none = document.createElement('option');
     none.value = '0';
-    none.textContent = '— اختار خزينة —';
+    none.textContent = '— اختر خزينة —';
     sel.appendChild(none);
     trOptions.forEach((o) => {
       const op = document.createElement('option');
@@ -308,12 +308,12 @@ function openOpeningDialog(prev) {
     // الرز والمصاحف لازم يكتبهم بنفسه (حتى لو صفر) — مش بنفترض عنهم
     const missing = inputs.filter(({ r, inp }) => r.manual && String(inp.value).trim() === '');
     if (missing.length) {
-      err.textContent = 'اكتب كمية ' + missing.map(({ r }) => r.label).join(' و') + ' (اكتب 0 لو مفيش)';
+      err.textContent = 'اكتب كمية ' + missing.map(({ r }) => r.label).join(' و') + ' (اكتب 0 إن لم يوجد)';
       return;
     }
     const noTr = trInputs.filter(({ t, inp }) => mParse(inp.value) !== 0 && !t.treasury);
     if (noTr.length) {
-      err.textContent = 'اختار الخزينة اللي مبلغ «' + noTr.map(({ t }) => t.label).join('» و«') + '» هيتسجل عليها';
+      err.textContent = 'اختر الخزينة التي سيُسجَّل عليها مبلغ «' + noTr.map(({ t }) => t.label).join('» و«') + '»';
       return;
     }
     confirmBtn.disabled = true;
@@ -390,22 +390,22 @@ function openMatchingDialog(prev) {
     meta.appendChild(s);
   };
   addMeta('الملف: ' + (prev.file_name || 'hesabat_data.json'));
-  addMeta(prev.last_import ? 'آخر استيراد: ' + prev.last_import : 'أول استيراد — مفيش أيام محفوظة قبل كده');
+  addMeta(prev.last_import ? 'آخر استيراد: ' + prev.last_import : 'أول استيراد — لا توجد أيام محفوظة سابقًا');
   addMeta('أيام شراء جديدة: ' + (prev.new_days || 0) + ' يوم — ' + rows.length + ' سطر');
   if (days.length) addMeta('أيام ذبح جديدة: ' + days.length);
-  if (prev.ignored_days) addMeta('أيام شراء قديمة اتجاهلت: ' + prev.ignored_days);
-  if (prev.ignored_slaughter) addMeta('أيام ذبح قديمة اتجاهلت: ' + prev.ignored_slaughter);
-  if (prev.skipped_rows) addMeta('سطور فاضية اتخطّت: ' + prev.skipped_rows);
+  if (prev.ignored_days) addMeta('أيام شراء قديمة تم تجاهلها: ' + prev.ignored_days);
+  if (prev.ignored_slaughter) addMeta('أيام ذبح قديمة تم تجاهلها: ' + prev.ignored_slaughter);
+  if (prev.skipped_rows) addMeta('سطور فارغة تم تخطيها: ' + prev.skipped_rows);
   content.appendChild(meta);
 
   if (!rows.length && !days.length && !opening.length) {
     const none = document.createElement('div');
     none.className = 'imp-none';
     none.textContent = prev.last_import
-      ? 'مفيش أيام جديدة من آخر استيراد (' + prev.last_import + '). أي يوم اتستورد قبل كده بيتجاهل بالكامل.'
-      : 'الملف مفيهوش سطور تستورد.';
+      ? 'لا توجد أيام جديدة من آخر استيراد (' + prev.last_import + '). أي يوم سبق استيراده يُتجاهل بالكامل.'
+      : 'لا يحتوي الملف على سطور للاستيراد.';
     content.appendChild(none);
-    actions.append(button('تمام', 'primary', closeDialog));
+    actions.append(button('حسنًا', 'primary', closeDialog));
     return;
   }
 
@@ -413,9 +413,9 @@ function openMatchingDialog(prev) {
     const ni = document.createElement('div');
     ni.className = 'imp-warn';
     ni.textContent =
-      'أصناف مش موجودة في البرنامج: ' +
+      'أصناف غير موجودة في البرنامج: ' +
       prev.new_items.join('، ') +
-      ' — الاستيراد مش بيعمل أصناف جديدة. سطور الخدمة بتروح على صنف الخدمات اللي تختاره، وأصناف الماشية لازم تكون موجودة من تبويب الأصناف والحسابات والخزائن.';
+      ' — الاستيراد لا ينشئ أصنافًا جديدة. تُسجَّل سطور الخدمة على صنف الخدمات الذي تختاره، ويجب أن تكون أصناف الماشية موجودة من تبويب الأصناف والحسابات والخزائن.';
     content.appendChild(ni);
   }
 
@@ -434,7 +434,7 @@ function openMatchingDialog(prev) {
     return d;
   };
   who.append(
-    mk('الحساب', prev.main_account || 'مفيش حساب رئيسي'),
+    mk('الحساب', prev.main_account || 'لا يوجد حساب رئيسي'),
     mk('الدفع', 'نقدي'),
     mk('التقسيم', 'فاتورة لكل يوم')
   );
@@ -458,7 +458,7 @@ function openMatchingDialog(prev) {
   content.appendChild(head);
   if (!treasuryList.length) {
     err.textContent =
-      'مفيش خزينة في البرنامج — اعمل خزينة من تبويب الأصناف والحسابات والخزائن الأول، والاستيراد مش بيعمل فواتير مسودة.';
+      'لا توجد خزينة في البرنامج — أنشئ خزينة من تبويب الأصناف والحسابات والخزائن أولًا، فالاستيراد لا ينشئ فواتير مسودة.';
   }
 
   // ---------- الحسابات: قوايم بتتحدث كلها لما يتعمل حساب جديد ----------
@@ -504,7 +504,7 @@ function openMatchingDialog(prev) {
   const buyRows = rows.filter((r) => r.kind !== 'service');
   if (buyRows.length) {
     content.appendChild(
-      impSection('سطور الشراء الجديدة', 'علّم السطور اللي تدخل، وكل قيمة قابلة للتعديل — والحساب جنب كل سطر')
+      impSection('سطور الشراء الجديدة', 'حدد السطور التي تدخل، وكل قيمة قابلة للتعديل — والحساب بجانب كل سطر')
     );
   }
   const buy = impTable([
@@ -532,7 +532,7 @@ function openMatchingDialog(prev) {
     cb.type = 'checkbox';
     cb.checked = r.on;
     cb.disabled = r.carry;
-    cb.title = r.carry ? 'رصيد افتتاحي: بيتسجل في الحساب مش في فاتورة شراء' : 'علّم لو عايز السطر يدخل الفاتورة';
+    cb.title = r.carry ? 'رصيد افتتاحي: يُسجَّل في الحساب لا في فاتورة شراء' : 'حدد ما إذا كان السطر يدخل الفاتورة';
     cb.addEventListener('change', () => {
       r.on = cb.checked;
       tr.classList.toggle('off', !r.on);
@@ -659,7 +659,7 @@ function openMatchingDialog(prev) {
     noteInput.type = 'text';
     noteInput.className = 'imp-note';
     noteInput.value = r.note;
-    noteInput.title = 'ملاحظات السطر اللي جاية من matching';
+    noteInput.title = 'ملاحظات السطر القادمة من matching';
     noteInput.addEventListener('input', () => {
       r.note = noteInput.value;
       refresh();
@@ -749,7 +749,7 @@ function openMatchingDialog(prev) {
   if (svcGroups.length) {
     svcGroups.forEach(syncGroup);
     content.appendChild(
-      impSection('بنود الخدمات', 'الاسم المتكرر في سطر واحد — اختار حساب كل بند، والباقي بيتحسب لوحده')
+      impSection('بنود الخدمات', 'الاسم المتكرر في سطر واحد — اختر حساب كل بند، والباقي يُحسب تلقائيًا')
     );
     const svc = impTable([
       { text: 'استيراد', cls: 'c-on' },
@@ -851,7 +851,7 @@ function openMatchingDialog(prev) {
     const itemWrap = document.createElement('div');
     itemWrap.className = 'imp-svc-item';
     const itemLabel = document.createElement('span');
-    itemLabel.textContent = 'سطور الخدمة تتحط على صنف:';
+    itemLabel.textContent = 'تُسجَّل سطور الخدمة على صنف:';
     svcItemSel = document.createElement('select');
     const items = ((invState.lists && invState.lists.items) || []).slice();
     items.sort((a, b) => (a.service === b.service ? 0 : a.service ? -1 : 1));
@@ -892,7 +892,7 @@ function openMatchingDialog(prev) {
         if (added && target && target.sel) target.sel.value = added.id + ':0';
         addInput.value = '';
         err.textContent = '';
-        setStatus(target ? 'تمت إضافة الحساب «' + name + '» واتحط على بند «' + target.name + '»' : 'تمت إضافة الحساب «' + name + '»');
+        setStatus(target ? 'تمت إضافة الحساب «' + name + '» وتم اختياره لبند «' + target.name + '»' : 'تمت إضافة الحساب «' + name + '»');
         refresh();
       } catch (e) {
         err.textContent = typeof e === 'string' ? e : (e && e.message) || String(e);
@@ -910,15 +910,15 @@ function openMatchingDialog(prev) {
 
     function paintSvcTarget() {
       targetNote.textContent = svcFocus
-        ? 'الحساب الجديد هيتحط على بند «' + svcFocus.name + '»'
-        : 'الحساب الجديد هيتحط على بند «' + (svcGroups[0] ? svcGroups[0].name : '') + '»';
+        ? 'سيُختار الحساب الجديد لبند «' + svcFocus.name + '»'
+        : 'سيُختار الحساب الجديد لبند «' + (svcGroups[0] ? svcGroups[0].name : '') + '»';
     }
     paintSvcTarget();
   }
   // ---------- الرصيد الافتتاحي للمخزون ----------
   if (opening.length) {
     content.appendChild(
-      impSection('الرصيد الافتتاحي للمخزون', 'من سطور الترحيل — بيتسجل على الصنف مش كفاتورة شراء')
+      impSection('الرصيد الافتتاحي للمخزون', 'من سطور الترحيل — يُسجَّل على الصنف لا كفاتورة شراء')
     );
     const box = document.createElement('div');
     box.className = 'imp-opening';
@@ -947,7 +947,7 @@ function openMatchingDialog(prev) {
   // ---------- جدول الذبح اليومي ----------
   if (days.length) {
     content.appendChild(
-      impSection('الذبح اليومي — طلعت كام رز في كل يوم؟', 'فاتورة بيع لكل يوم، الحيوانات + الرز، كلها بسعر زيرو')
+      impSection('الذبح اليومي — كم بلغ الرز في كل يوم؟', 'فاتورة بيع لكل يوم: الحيوانات + الرز، جميعها بسعر صفر')
     );
     const sale = impTable([
       { text: 'استيراد', cls: 'c-on' },
@@ -1020,14 +1020,14 @@ function openMatchingDialog(prev) {
         cell('sheepText', d.sheepText),
         cell('goatsText', d.goatsText),
         cell('cowsText', d.cowsText),
-        cell('riceText', d.riceText, 'كام رز؟')
+        cell('riceText', d.riceText, 'كم الرز؟')
       );
       sale.tbody.appendChild(tr);
     });
   }
 
-  // ---------- أيام قديمة اتغيّرت في matching ----------
-  // اليوم اللي اتستورد قبل كده وأرقامه بقت مختلفة: بنعرض الفرق بس، ولو المستخدم علّم
+  // ---------- أيام قديمة تغيّرت في matching ----------
+  // اليوم المستورد سابقًا قبل كده وأرقامه بقت مختلفة: بنعرض الفرق بس، ولو المستخدم علّم
   // عليه بيتضاف الفرق كفاتورة تعديل — اليوم كله مش بيتكرر.
   const changedDays = (prev.changed || []).map((c) => ({
     key: c.key,
@@ -1046,16 +1046,16 @@ function openMatchingDialog(prev) {
   if (changedDays.length) {
     content.appendChild(
       impSection(
-        'أيام قديمة اتغيّرت',
-        'اتستيردت قبل كده والأرقام في matching بقت مختلفة — علّم لو عايز تضيف الفرق بس كفاتورة تعديل'
+        'أيام قديمة تغيّرت',
+        'سُبق استيرادها وتغيّرت أرقامها في matching — حدد إن أردت إضافة الفرق فقط كفاتورة تعديل'
       )
     );
     const ch = impTable([
       { text: 'تعديل', cls: 'c-on' },
       { text: 'اليوم' },
       { text: 'النوع' },
-      { text: 'اللي اتستورد' },
-      { text: 'اللي في الملف' },
+      { text: 'المستورد سابقًا' },
+      { text: 'الموجود في الملف' },
       { text: 'الفرق' },
       { text: 'الإجمالي', cls: 'c-num' },
       { text: 'ملاحظة' },
@@ -1071,8 +1071,8 @@ function openMatchingDialog(prev) {
       cb.checked = false;
       cb.disabled = !c.hasLines;
       cb.title = c.hasLines
-        ? 'علّم لو عايز تضيف الفرق بس كفاتورة تعديل'
-        : 'مفيش كميات تتحط كفرق — ده تغيير في السعر أو في سطور الخدمة';
+        ? 'حدد لإضافة الفرق فقط كفاتورة تعديل'
+        : 'لا توجد كميات تُضاف كفرق — هذا تغيير في السعر أو في سطور الخدمة';
       cb.addEventListener('change', () => {
         c.on = cb.checked;
         tr.classList.toggle('off', !c.on);
@@ -1098,7 +1098,7 @@ function openMatchingDialog(prev) {
       if (c.lessText) {
         const less = document.createElement('span');
         less.className = 'imp-less';
-        less.textContent = ' (ناقص في الملف: ' + c.lessText + ' — مش بيتشال)';
+        less.textContent = ' (ناقص في الملف: ' + c.lessText + ' — لا يُحذف)';
         tdDiff.appendChild(less);
       }
       const tdTotal = document.createElement('td');
@@ -1120,7 +1120,7 @@ function openMatchingDialog(prev) {
   planLines.className = 'imp-plan-lines';
   const planHead = document.createElement('div');
   planHead.className = 'imp-plan-head';
-  planHead.textContent = 'الفواتير اللي هتتكون';
+  planHead.textContent = 'الفواتير التي ستُنشأ';
   const planBody = document.createElement('div');
   planBody.className = 'imp-plan-body';
   planLines.append(planHead, planBody);
@@ -1219,11 +1219,11 @@ function openMatchingDialog(prev) {
     const chosenDays = days.filter((d) => d.on);
     const chosenChanged = changedDays.filter((c) => c.on && c.hasLines).map((c) => c.key);
     if (!chosen.length && !chosenDays.length && !chosenChanged.length) {
-      err.textContent = 'اختار سطر واحد على الأقل';
+      err.textContent = 'اختر سطرًا واحدًا على الأقل';
       return;
     }
     if (!treasuryList.length) {
-      err.textContent = 'مفيش خزينة في البرنامج — اعمل خزينة الأول';
+      err.textContent = 'لا توجد خزينة في البرنامج — أنشئ خزينة أولًا';
       return;
     }
     const lines = chosen.map((r) => ({
@@ -1257,7 +1257,7 @@ function openMatchingDialog(prev) {
       if (lines.some((l) => l.kind === 'service')) {
         serviceItem = Number(svcItemSel && svcItemSel.value) || null;
         if (!serviceItem) {
-          err.textContent = 'اختار الصنف اللي سطور الخدمة تتحط عليه';
+          err.textContent = 'اختر الصنف الذي تُسجَّل عليه سطور الخدمة';
           confirmBtn.disabled = false;
           return;
         }
@@ -1287,7 +1287,7 @@ function openMatchingDialog(prev) {
     // اسم الفاتورة اللي كل سطر بيروح لها
     invCells.forEach(({ r, span }) => {
       if (r.carry || !r.on) {
-        span.textContent = r.carry ? 'رصيد افتتاحي' : 'مش داخل';
+        span.textContent = r.carry ? 'رصيد افتتاحي' : 'غير مُدرج';
         span.className = 'imp-inv muted';
         return;
       }
@@ -1299,7 +1299,7 @@ function openMatchingDialog(prev) {
     // بند الخدمة: عدد الأيام اللي دخلت + الحساب
     svcCells.forEach(({ g, span }) => {
       if (!g.on) {
-        span.textContent = 'مش داخل';
+        span.textContent = 'غير مُدرج';
         span.className = 'imp-inv muted';
         return;
       }
@@ -1342,13 +1342,13 @@ function openMatchingDialog(prev) {
     if (groups.length > shown) {
       const more = document.createElement('div');
       more.className = 'imp-small';
-      more.textContent = '… و' + (groups.length - shown) + ' فاتورة كمان';
+      more.textContent = '… و' + (groups.length - shown) + ' فاتورة أخرى';
       planBody.appendChild(more);
     }
     if (!lineCountAll && !saleCount()) {
       const empty = document.createElement('div');
       empty.className = 'imp-small';
-      empty.textContent = 'مفيش سطور مختارة';
+      empty.textContent = 'لا توجد سطور مختارة';
       planBody.appendChild(empty);
     }
 
@@ -1364,9 +1364,9 @@ function openMatchingDialog(prev) {
       groups.filter((g) => groupLines(g).length).length +
       ' • بنود: ' +
       lineCountAll +
-      ' • فواتير بيع (ذبح، زيرو): ' +
+      ' • فواتير بيع (ذبح، صفر): ' +
       saleCount();
-    // أيام قديمة معلّمة: الفرق بيتضاف كفاتورة تعديل لوحده (مش داخل في إجمالي الفواتير اللي فوق)
+    // أيام قديمة معلّمة: الفرق بيتضاف كفاتورة تعديل لوحده (غير مُدرج في إجمالي الفواتير اللي فوق)
     const changedChecked = changedDays.filter((c) => c.on);
     if (changedChecked.length) {
       const adjMoney = changedChecked.reduce((sum, c) => sum + mParse(c.diffTotalText), 0);
@@ -1393,7 +1393,7 @@ function openMatchingDialog(prev) {
   }
 
   if (!prev.main_account) {
-    err.textContent = 'مفيش حساب رئيسي في البرنامج — ظبط «الحساب الرئيس» من تبويب الأصناف والحسابات والخزائن.';
+    err.textContent = 'لا يوجد حساب رئيسي في البرنامج — اضبط «الحساب الرئيسي» من تبويب الأصناف والحسابات والخزائن.';
   }
 
   actions.append(button('إلغاء', '', closeDialog), confirmBtn);

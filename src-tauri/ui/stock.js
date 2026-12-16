@@ -53,7 +53,7 @@ function renderStock(dto) {
       });
       if (k === 3 || k === 4) {
         // ضغطتين على رقم البيع أو الشراء تعرض الحركات اللي كوّنت الرقم
-        td.title = 'ضغطة تحدد الخانة • ضغطتان تعرضان حركات الفواتير';
+        td.title = 'نقرة تحدد الخانة • نقرتان تعرضان حركات الفواتير';
         td.addEventListener('dblclick', () => drillItem(r.uid, k === 3 ? 1 : 0));
       }
       tr.appendChild(td);

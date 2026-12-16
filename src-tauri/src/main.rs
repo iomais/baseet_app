@@ -633,7 +633,7 @@ fn update_run(app: tauri::AppHandle, state: State<AppState>) -> Result<String, S
         list.push('\n');
     }
     if files.len() > 20 {
-        list.push_str(&format!("... و{} ملف كمان\n", files.len() - 20));
+        list.push_str(&format!("... و{} ملف آخر\n", files.len() - 20));
     }
     let ver = if pkg.version.is_empty() {
         String::new()
@@ -644,7 +644,7 @@ fn update_run(app: tauri::AppHandle, state: State<AppState>) -> Result<String, S
         .set_level(rfd::MessageLevel::Info)
         .set_title("تحديث البرنامج")
         .set_description(format!(
-            "{}الملفات اللي هتتغير ({}):\n\n{}\nالبرنامج هيقفل ويفتح تاني لوحده. لو حصلت مشكلة بيرجع كل حاجة زي ما كانت.\n\nهل تريد المتابعة؟",
+            "{}الملفات التي ستتغير ({}):\n\n{}\nسيُغلق البرنامج ويُفتح تلقائيًا. عند حدوث مشكلة يعود كل شيء كما كان.\n\nهل تريد المتابعة؟",
             ver,
             files.len(),
             list
@@ -669,7 +669,7 @@ fn update_run(app: tauri::AppHandle, state: State<AppState>) -> Result<String, S
         Err(e) => {
             let _ = backup.rollback();
             Err(format!(
-                "الملفات اتغيرت بس تعذّر تشغيل النسخة الجديدة، فرجعت كل حاجة زي ما كانت: {}",
+                "تغيّرت الملفات لكن تعذّر تشغيل النسخة الجديدة، فأُعيد كل شيء كما كان: {}",
                 e
             ))
         }

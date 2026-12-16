@@ -103,12 +103,12 @@ function renderStatement(dto) {
     });
     if (r.tx !== -1) {
       tr.classList.add('clickable');
-      tr.title = 'ضغطة تحدد الخانة • ضغطتان تفتحان الحركة';
+      tr.title = 'نقرة تحدد الخانة • نقرتان تفتحان الحركة';
       tr.addEventListener('dblclick', () => openTxRow(r.tx));
     } else if (typeof r.inv === 'number' && r.inv >= 0 && typeof openInvoiceAt === 'function') {
       // ضغطة واحدة تحدد الخانة، وضغطتان تفتحان الفاتورة المرتبطة بالحركة
       tr.classList.add('clickable');
-      tr.title = 'ضغطة تحدد الخانة • ضغطتان تفتحان الفاتورة';
+      tr.title = 'نقرة تحدد الخانة • نقرتان تفتحان الفاتورة';
       tr.addEventListener('dblclick', () => openInvoiceAt(r.inv));
     }
     body.appendChild(tr);
@@ -173,7 +173,7 @@ async function txAddDialog(existing) {
   const notes = field('ملاحظات', existing ? existing.notes : '');
   const note = document.createElement('div');
   note.className = 'dialog-note';
-  note.textContent = 'بتتضاف على «' + (def.bank || 'خزينة البنك') + '»';
+  note.textContent = 'تُضاف إلى «' + (def.bank || 'خزينة البنك') + '»';
   const frag = document.createDocumentFragment();
   frag.append(date.wrap, amount.wrap, notes.wrap, note);
   box.insertBefore(frag, err.nextSibling);
@@ -351,8 +351,8 @@ async function voucherDialog(vkind, existing, preset) {
   const cashNote = document.createElement('div');
   cashNote.className = 'dialog-note';
   cashNote.textContent =
-    'نقدي = ' + (opts.cash_key ? 'درج النقدية' : 'مش موجود') +
-    ' • بنك = ' + (opts.bank_key ? 'خزينة البنك' : 'مش موجود');
+    'نقدي = ' + (opts.cash_key ? 'درج النقدية' : 'غير موجود') +
+    ' • بنك = ' + (opts.bank_key ? 'خزينة البنك' : 'غير موجود');
 
   const effect = document.createElement('div');
   effect.className = 'dialog-note';
@@ -369,7 +369,7 @@ async function voucherDialog(vkind, existing, preset) {
   if (existing) {
     actions.append(
       button('حذف السند', 'danger', async () => {
-        const ok = await confirmDialog('حذف سند ' + kindWord, 'هيتشال السند وأثره على الخزينة ورصيد الحساب. متأكد؟', 'حذف');
+        const ok = await confirmDialog('حذف سند ' + kindWord, 'سيُحذف السند وأثره على الخزينة ورصيد الحساب. هل أنت متأكد؟', 'حذف');
         if (!ok) return;
         try {
           await invoke('tx_delete', { no: existing.no });
@@ -424,6 +424,6 @@ function showItemMoves(dto) {
   el('st-treasury').value = String(dto.tid);
   renderStatement(dto);
   el('hint').textContent =
-    'دي حركات الفواتير اللي كوّنت الرقم • اضغط على أي سطر تفتح الفاتورة نفسها • «عرض» يرجّعك لكشف الخزينة';
+    'هذه حركات الفواتير التي كوّنت الرقم • اضغط على أي سطر لفتح الفاتورة نفسها • «عرض» يعيدك إلى كشف الخزينة';
   setStatus('');
 }

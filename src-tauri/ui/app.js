@@ -237,7 +237,7 @@ function renderRow(cfg, item, index) {
     const effective = !!(state.lists && state.lists.main_account_effective === item.id);
     const mark = document.createElement('label');
     mark.className = 'main-mark' + (marked ? ' on' : '');
-    mark.title = 'الحساب الرئيسي — الاستيراد من matching والفواتير الجديدة بتمشي عليه';
+    mark.title = 'الحساب الرئيسي — يسير عليه الاستيراد من matching والفواتير الجديدة';
     const radio = document.createElement('input');
     radio.type = 'radio';
     radio.name = 'main-account';
@@ -1031,7 +1031,7 @@ refresh();
 // لو النسخة الاحتياطية اليومية فشلت، نقولها في شريط الحالة بدل ما يفتكر إن فيه نسخ
 invoke('backup_status')
   .then((b) => {
-    if (b && b.error) setStatus('النسخة الاحتياطية اليومية فشلت: ' + b.error, true);
+    if (b && b.error) setStatus('فشلت النسخة الاحتياطية اليومية: ' + b.error, true);
   })
   .catch(() => {});
 
@@ -1110,8 +1110,8 @@ function attachDatePicker(input) {
   btn.type = 'button';
   btn.className = 'dp-btn';
   btn.tabIndex = -1;
-  btn.title = 'اختار من التقويم';
-  btn.setAttribute('aria-label', 'اختار من التقويم');
+  btn.title = 'اختر من التقويم';
+  btn.setAttribute('aria-label', 'اختر من التقويم');
   btn.innerHTML = DP_ICON;
   btn.addEventListener('mousedown', (ev) => ev.preventDefault());
   btn.addEventListener('click', (ev) => {

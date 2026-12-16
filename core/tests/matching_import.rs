@@ -718,8 +718,8 @@ fn import_never_creates_items() {
     // صنف ناقص: رسالة واضحة، ومفيش أي صنف جديد
     let mut no_rice = db();
     let err = existing_type_item(&no_rice, KIND_RICE).unwrap_err();
-    assert!(err.contains("مفيش صنف «رز»"), "{}", err);
-    assert!(err.contains("مبيعملش أصناف"), "{}", err);
+    assert!(err.contains("لا يوجد صنف «رز»"), "{}", err);
+    assert!(err.contains("لا ينشئ أصنافًا"), "{}", err);
     assert_eq!(no_rice.items.len(), before, "مفيش صنف اتضاف");
 
     // الرز والمصاحف أصناف مخزون عادية زي أي نوع تاني

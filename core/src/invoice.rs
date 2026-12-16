@@ -227,7 +227,7 @@ pub fn save_checks(db: &Db, cur: usize) -> Result<(), String> {
         return Err("الفاتورة غير موجودة".into());
     };
     if inv.lines.is_empty() {
-        return Err("الفاتورة فاضية".into());
+        return Err("الفاتورة فارغة".into());
     }
     if inv.account.is_none() {
         return Err("اختر الحساب".into());
@@ -251,7 +251,7 @@ pub fn save_checks(db: &Db, cur: usize) -> Result<(), String> {
                     .map(|i| i.name.clone())
                     .unwrap_or_default();
                 return Err(format!(
-                    "لا يمكن الحفظ: رصيد «{}» هيبقى سالب ({})",
+                    "لا يمكن الحفظ: سيصبح رصيد «{}» سالبًا ({})",
                     name,
                     fmt_qty(st)
                 ));
@@ -495,7 +495,7 @@ impl InvSession {
             }
         }
         if let Some(d) = date {
-            let nd = parse_date(&d).ok_or("التاريخ لازم يكون بالشكل 2026-11-11")?;
+            let nd = parse_date(&d).ok_or("يجب أن يكون التاريخ بالشكل 2026-11-11")?;
             if let Some(inv) = db.invoices.get_mut(self.cur) {
                 inv.date = nd.format("%Y-%m-%d").to_string();
             }
@@ -559,7 +559,7 @@ impl InvSession {
     pub fn apply_save_payload(&mut self, db: &mut Db, p: &InvoiceSave) -> Result<(), String> {
         let cur = db.invoices.get(self.cur).ok_or("الفاتورة غير موجودة")?;
         if cur.no != p.no || cur.kind != p.kind {
-            return Err("الفاتورة اتغيرت — افتحها من جديد".to_string());
+            return Err("تغيّرت الفاتورة — افتحها من جديد".to_string());
         }
         if p.account != 0 && !db.accounts.iter().any(|a| a.id == p.account) {
             return Err("الحساب غير موجود".into());
@@ -578,7 +578,7 @@ impl InvSession {
         if p.treasury != 0 && !db.treasuries.iter().any(|t| t.id == p.treasury) {
             return Err("الخزينة غير موجودة".into());
         }
-        let date = parse_date(&p.date).ok_or("التاريخ لازم يكون بالشكل يوم/شهر/سنة")?;
+        let date = parse_date(&p.date).ok_or("يجب أن يكون التاريخ بالشكل يوم/شهر/سنة")?;
         let mut lines = Vec::with_capacity(p.lines.len());
         for l in &p.lines {
             if !db.items.iter().any(|i| i.id == l.item) {

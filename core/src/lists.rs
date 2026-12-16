@@ -313,7 +313,7 @@ pub fn save_item(db: &mut Db, uid: u32, name: &str, service: bool) -> Result<(),
         let st = crate::invoice::stock(db, uid);
         if st < -1e-9 {
             return Err(format!(
-                "رصيد «{}» سالب ({})، فمينفعش يبقى صنف بكمية. ظبط الرصيد الأول.",
+                "رصيد «{}» سالب ({})، فلا يمكن أن يكون صنفًا بكمية. اضبط الرصيد أولًا.",
                 n,
                 crate::text::fmt_qty(st)
             ));

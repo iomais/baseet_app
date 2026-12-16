@@ -36,7 +36,7 @@ pub fn dir() -> PathBuf {
 fn ensure_dir(dir: &Path) -> Result<(), String> {
     fs::create_dir_all(dir).map_err(|e| {
         format!(
-            "تعذّر إنشاء مجلد النسخ الاحتياطي:\n{}\n\n{}\n\nاتأكد إن لك صلاحية كتابة في مجلد البرنامج.",
+            "تعذّر إنشاء مجلد النسخ الاحتياطي:\n{}\n\n{}\n\nتأكد من أن لك صلاحية كتابة في مجلد البرنامج.",
             dir.display(),
             e
         )

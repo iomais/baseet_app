@@ -713,6 +713,29 @@ html, body { font-size: 13.5px; background: var(--bg); }
 .inv-nav { flex: 0 0 auto; gap: 6px; padding-bottom: 1px; }
 .pos { font-size: 13px; color: #3d3d38; }
 .pill { background: var(--green-soft); color: var(--green-dark); border-radius: 3px; font-size: 11.5px; padding: 2px 8px; }
+/* ليبل حالة الفاتورة: عرض ومساحة ثابتة عشان الصف ما يتحركش، وسطر واحد دايمًا */
+#inv-saved {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 78px;
+  min-width: 78px;
+  box-sizing: border-box;
+  text-align: center;
+  font-size: 11px;
+  line-height: 16px;
+  padding: 1px 0;
+  border: 1px solid transparent;
+  white-space: nowrap;
+  overflow: hidden;
+}
+/* «غير محفوظة» بنفس لون شريط وضع التعديل */
+#inv-saved.is-dirty {
+  background: #fbead0;
+  color: #75550c;
+  border-color: #c2a583;
+}
+/* المساحة محجوزة حتى في فاتورة جديدة: الليبل مستخبي بس مكانه باقي */
+#inv-saved[hidden] { display: inline-block; visibility: hidden; }
 
 .fld span { font-size: 11.5px; color: var(--muted); }
 .fld input, .fld select {
@@ -840,10 +863,18 @@ html, body { font-size: 13.5px; background: var(--bg); }
 
 /* ---------- ترتيب حقول رأس الفاتورة زي الصورة القديمة ---------- */
 /* من اليمين: رقم الفاتورة، التاريخ، الخزينة، ثم الحساب والحساب الفرعي */
+/* كل خانة في ترويسة الفاتورة متسنترة تحت عنوانها */
+.inv-fields .fld { align-items: center; text-align: center; }
+.inv-fields .fld > span { text-align: center; width: 100%; }
+.inv-fields .fld input, .inv-fields .fld select { text-align: center; }
+.inv-fields .f-credit .radios { justify-content: center; }
+.inv-fields .f-no input { font-weight: 700; }
+/* ترتيب الترويسة من اليمين: رقم الفاتورة، طريقة الدفع، التاريخ، الخزينة، الحساب */
 .inv-fields .f-no { order: 1; }
-.inv-fields .f-date { order: 2; }
-.inv-fields .f-treasury { order: 3; }
-.inv-fields .f-acc { order: 4; }
+.inv-fields .f-credit { order: 2; }
+.inv-fields .f-date { order: 3; }
+.inv-fields .f-treasury { order: 4; }
+.inv-fields .f-acc { order: 5; }
 .inv-fields .f-sub { order: 5; }
 
 /* الرصيد الختامي وملخص المخزن: آخر الشريط من الشمال، مش بين أزرار المرجع */

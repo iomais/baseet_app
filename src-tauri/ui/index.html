@@ -36,7 +36,7 @@
           <input id="inv-sub" type="hidden" />
           <label class="fld f-treasury"><span>الخزينة</span><select id="inv-treasury"></select></label>
           <div class="fld f-credit">
-            <span>نوع الفاتورة</span>
+            <span>طريقة الدفع</span>
             <div class="radios">
               <label><input type="radio" name="inv-credit" value="cash" checked /><span>نقدي</span></label>
               <label><input type="radio" name="inv-credit" value="credit" /><span>آجل</span></label>
@@ -52,7 +52,7 @@
           <button class="btn-ghost" data-go="2">التالية</button>
           <button class="btn-ghost" data-go="3">الأخيرة</button>
         </div>
-        <div class="credit-note wide" id="inv-credit-note" hidden>فاتورة آجلة: مش بتأثر على الخزينة، وبتتحسب دين على الحساب لحد ما تتسدد</div>
+        <div class="credit-note wide" id="inv-credit-note" hidden>فاتورة آجلة: لا تؤثر على الخزينة، وتُحسب دينًا على الحساب حتى تُسدد</div>
       </div>
 
       <div class="inv-sub-bar" id="inv-sub-bar" hidden>
@@ -181,7 +181,7 @@
       <div class="inv-body">
         <div class="recon-cols">
           <div class="recon-col">
-            <div class="recon-head">الحسابات الفرعية (علّم اللي يدخل في المطابقة)</div>
+            <div class="recon-head">الحسابات الفرعية (حدد ما يدخل في المطابقة)</div>
             <div id="rc-subs" class="recon-list"></div>
             <div class="recon-head">بنود أخرى (المبلغ بالسالب لو عليك)</div>
             <div id="rc-extras" class="recon-list"></div>
@@ -217,7 +217,7 @@
       </div>
 
       <div class="acc-chips" id="acc-chips"></div>
-      <div class="inv-empty" id="acc-chips-empty" hidden>لا توجد حسابات فرعية في الحساب الرئيسي ده — أضفها من تبويب الأصناف والحسابات والخزائن</div>
+      <div class="inv-empty" id="acc-chips-empty" hidden>لا توجد حسابات فرعية في هذا الحساب الرئيسي — أضفها من تبويب الأصناف والحسابات والخزائن</div>
 
       <div class="acc-stmt-head">
         <div class="acc-stmt-title" id="acc-stmt-title">كشف الحساب</div>

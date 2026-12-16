@@ -394,7 +394,7 @@ pub fn read_package(zip_path: &Path, staging: &Path) -> Result<Package, String> 
     let mut files: Vec<String> = Vec::new();
     walk_all(staging, staging, 0, &mut files);
     if files.is_empty() {
-        return Err("الحزمة فاضية".into());
+        return Err("الحزمة فارغة".into());
     }
     let mut version = String::new();
     if let Ok(text) = fs::read_to_string(staging.join("manifest.json")) {
@@ -435,7 +435,7 @@ pub fn plan_package(app_dir: &Path, pkg: &Package) -> Result<Vec<(PathBuf, Strin
         out.push((src, rel.clone()));
     }
     if out.is_empty() {
-        return Err("مفيش أي ملف اتغير: البرنامج محدّث بالفعل".into());
+        return Err("لم يتغير أي ملف: البرنامج محدّث بالفعل".into());
     }
     Ok(out)
 }

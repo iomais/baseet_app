@@ -98,7 +98,7 @@ pub fn stock_view(db: &Db, from: NaiveDate, to: NaiveDate) -> (Vec<StockRowDto>,
     let rows = rows(db, from, to);
     let negative = rows.iter().filter(|r| r.balance < -1e-9).count();
     let summary = if negative > 0 {
-        format!("عدد الأصناف: {} • فيه {} صنف رصيده سالب", rows.len(), negative)
+        format!("عدد الأصناف: {} • به {} صنف رصيده سالب", rows.len(), negative)
     } else {
         format!("عدد الأصناف: {}", rows.len())
     };

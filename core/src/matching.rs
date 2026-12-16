@@ -259,7 +259,7 @@ pub fn seen_keys(lines: &[ImportLine], slaughter: &[SlaughterLine], opening: &[O
 // ====================== اليوم القديم اللي اتغيّر ======================
 // الأيام اللي اتستيردت قبل كده بنحفظ أرقامها وقت الاستيراد (settings::SeenDay).
 // بعد كده لو matching زوّد كميات في يوم قديم، بنعرض الفرق بس في قسم لوحده،
-// والاستيراد بيضيف الفرق كفاتورة تعديل — مش اليوم كله (عشان مفيش دبل).
+// والاستيراد بيضيف الفرق كفاتورة تعديل — مش اليوم كله (عشان لا يوجد دبل).
 
 // مجموع يوم شراء من الملف: الكميات والإجماليات لكل نوع + إجمالي اليوم.
 // سطور الترحيل مش داخلة (مش عملية شراء)، والخدمة داخلة في إجمالي اليوم بس.
@@ -372,7 +372,7 @@ fn counts_text(sheep: f64, goats: f64, cows: f64) -> String {
         }
     }
     if parts.is_empty() {
-        "مفيش".to_string()
+        "لا يوجد".to_string()
     } else {
         parts.join(" + ")
     }
@@ -429,7 +429,7 @@ pub fn changed_days(file: &MatchingFile, snaps: &[crate::settings::SeenDay]) -> 
         if !sale {
             let extra = (now.total - s.total) - diff_total;
             if extra.abs() > 0.5 {
-                note = format!("فرق كمان في اليوم مش من الحيوانات: {}", fmt_money(extra));
+                note = format!("فرق آخر في اليوم ليس من الحيوانات: {}", fmt_money(extra));
             }
         }
         if diff_parts.is_empty() && note.is_empty() {
@@ -803,7 +803,7 @@ pub struct ImportPreview {
     pub ignored_days: usize,
     // أيام ذبح قديمة اتجاهلت بالكامل
     pub ignored_slaughter: usize,
-    // سطور فاضية (مفيش ماشية ولا مبلغ) اتخطّت
+    // سطور فاضية (لا يوجد ماشية ولا مبلغ) اتخطّت
     pub skipped_rows: usize,
     // أصناف هتتضاف لأنها مش موجودة في سهل
     pub new_items: Vec<String>,
@@ -811,7 +811,7 @@ pub struct ImportPreview {
     pub opening: Vec<OpeningRow>,
     // أيام الذبح الجديدة (فاتورة بيع لكل يوم، كلها بسعر زيرو)
     pub slaughter: Vec<SlaughterRow>,
-    // أيام ذبح مفيش فيها حيوانات (اتخطّت)
+    // أيام ذبح لا يوجد فيها حيوانات (اتخطّت)
     pub slaughter_empty: usize,
     pub main_account: String,
     pub main_account_id: u32,
@@ -1170,7 +1170,7 @@ pub fn build_preview(
 
 pub fn missing_item_message(name: &str) -> String {
     format!(
-        "مفيش صنف «{}» في البرنامج. الاستيراد بيملأ الفواتير ومبيعملش أصناف — اعمل الأصناف الناقصة من تبويب الأصناف والحسابات والخزائن وبعدها استورد",
+        "لا يوجد صنف «{}» في البرنامج. الاستيراد يملأ الفواتير ولا ينشئ أصنافًا — أنشئ الأصناف الناقصة من تبويب الأصناف والحسابات والخزائن ثم استورد",
         name
     )
 }
@@ -1337,7 +1337,7 @@ pub fn group_lines(lines: &[ImportLine], main_account: u32, fallback_date: &str)
             None => qty * parse_num(&l.price).unwrap_or(0.0),
         };
         if total < 0.0 {
-            return Err("الإجمالي ما ينفعش يكون بالسالب".into());
+            return Err("لا يمكن أن يكون الإجمالي سالبًا".into());
         }
         let (account, sub) = match l.kind.as_str() {
             KIND_SERVICE | KIND_SHEEP | KIND_GOATS | KIND_COWS => {
