@@ -256,6 +256,204 @@ pub fn seen_keys(lines: &[ImportLine], slaughter: &[SlaughterLine], opening: &[O
     out
 }
 
+// ====================== اليوم القديم اللي اتغيّر ======================
+// الأيام اللي اتستيردت قبل كده بنحفظ أرقامها وقت الاستيراد (settings::SeenDay).
+// بعد كده لو matching زوّد كميات في يوم قديم، بنعرض الفرق بس في قسم لوحده،
+// والاستيراد بيضيف الفرق كفاتورة تعديل — مش اليوم كله (عشان مفيش دبل).
+
+// مجموع يوم شراء من الملف: الكميات والإجماليات لكل نوع + إجمالي اليوم.
+// سطور الترحيل مش داخلة (مش عملية شراء)، والخدمة داخلة في إجمالي اليوم بس.
+#[derive(Default, Clone)]
+pub struct DaySums {
+    pub sheep: f64,
+    pub goats: f64,
+    pub cows: f64,
+    pub sheep_total: f64,
+    pub goats_total: f64,
+    pub cows_total: f64,
+    pub total: f64,
+}
+
+pub fn buy_day_sums(file: &MatchingFile, date: &str) -> DaySums {
+    let mut out = DaySums::default();
+    let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+    for c in &file.customers {
+        let first_known = c.rows.iter().filter_map(|r| r.date.clone()).min();
+        for r in &c.rows {
+            let d = r.date.clone().or_else(|| first_known.clone()).unwrap_or_else(|| today.clone());
+            if day_of(&d) != day_of(date) || is_carry(r) {
+                continue;
+            }
+            let price = num(r.price);
+            let (sh, go, co) = (num(r.sheep), num(r.goats), num(r.cows));
+            out.sheep += sh;
+            out.goats += go;
+            out.cows += co;
+            out.sheep_total += sh * price;
+            out.goats_total += go * price;
+            out.cows_total += co * price;
+            out.total += (sh + go + co + num(r.qty)) * price;
+        }
+    }
+    out
+}
+
+// مجموع يوم ذبح: أول صف لليوم (نفس قاعدة المعاينة)
+pub fn sale_day_sums(file: &MatchingFile, date: &str) -> DaySums {
+    let mut out = DaySums::default();
+    for d in &file.daily {
+        let Some(x) = d.date.clone() else { continue };
+        if day_of(&x) != day_of(date) {
+            continue;
+        }
+        out.sheep = num(d.sheep);
+        out.goats = num(d.goats);
+        out.cows = num(d.cows);
+        break;
+    }
+    out
+}
+
+// هل اليوم ده موجود في الملف دلوقتي؟ (بنستخدمه عشان ما نمسحش صورة يوم مش في الملف)
+pub fn has_day(file: &MatchingFile, key: &str) -> bool {
+    let Some((kind, date)) = key.split_once('|') else { return false };
+    if kind == "sale" {
+        return file
+            .daily
+            .iter()
+            .any(|d| d.date.as_deref().map(|x| day_of(x) == day_of(date)).unwrap_or(false));
+    }
+    let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+    file.customers.iter().any(|c| {
+        let first_known = c.rows.iter().filter_map(|r| r.date.clone()).min();
+        c.rows.iter().any(|r| {
+            let d = r.date.clone().or_else(|| first_known.clone()).unwrap_or_else(|| today.clone());
+            !is_carry(r) && day_of(&d) == day_of(date)
+        })
+    })
+}
+
+// سطر فرق جاهز لفاتورة التعديل
+#[derive(Serialize, Clone)]
+pub struct ChangedLine {
+    pub kind: String,
+    pub qty: f64,
+    pub price: f64,
+    pub total: f64,
+}
+
+// يوم قديم اتغيّر في matching
+#[derive(Serialize, Clone)]
+pub struct ChangedDay {
+    pub key: String,
+    pub date: String,
+    pub sale: bool,
+    pub kind_label: String,
+    // اللي اتستورد وقتها
+    pub old_text: String,
+    // اللي في الملف دلوقتي
+    pub new_text: String,
+    // الزيادة (اللي هتتضاف)
+    pub diff_text: String,
+    // الناقص في الملف (مش بيتشال تلقائي)
+    pub less_text: String,
+    // تنبيه: فرق مش من الحيوانات
+    pub note: String,
+    pub diff_total: f64,
+    pub diff_total_text: String,
+    pub lines: Vec<ChangedLine>,
+}
+
+fn counts_text(sheep: f64, goats: f64, cows: f64) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    for (qty, label) in [(sheep, "خراف"), (goats, "معز"), (cows, "أبقار")] {
+        if qty > 0.0 {
+            parts.push(format!("{} {}", fmt_qty(qty), label));
+        }
+    }
+    if parts.is_empty() {
+        "مفيش".to_string()
+    } else {
+        parts.join(" + ")
+    }
+}
+
+// ملاحظات فاتورة تعديل ليوم قديم اتغيّر: نفس صيغة الملاحظات + بادئة «تعديل يوم …»
+pub fn changed_notes(date: &str, sale: bool, lines: &[ChangedLine]) -> String {
+    let mut parts: Vec<NotePart> = Vec::new();
+    for l in lines {
+        let letter = TYPES.iter().find(|t| t.kind == l.kind).map(|t| t.letter).unwrap_or("");
+        parts.push(NotePart {
+            label: letter.to_string(),
+            qty: l.qty,
+            price: l.price,
+            show_qty_always: true,
+        });
+    }
+    let body = build_note(if sale { "بيع" } else { "شراء" }, &parts);
+    let d = crate::text::parse_date(date)
+        .map(|x| x.format("%d/%m/%Y").to_string())
+        .unwrap_or_else(|| date.to_string());
+    format!("تعديل يوم {} — {}", d, body)
+}
+
+// بيقارن أرقام الملف دلوقتي بأرقام كل يوم وقت استيراده
+pub fn changed_days(file: &MatchingFile, snaps: &[crate::settings::SeenDay]) -> Vec<ChangedDay> {
+    let mut out: Vec<ChangedDay> = Vec::new();
+    for s in snaps {
+        let Some((kind, date)) = s.key.split_once('|') else { continue };
+        let sale = kind == "sale";
+        let now = if sale { sale_day_sums(file, date) } else { buy_day_sums(file, date) };
+        let mut lines: Vec<ChangedLine> = Vec::new();
+        let mut diff_parts: Vec<String> = Vec::new();
+        let mut less_parts: Vec<String> = Vec::new();
+        let mut diff_total = 0.0f64;
+        for (k, label, oq, nq, nt) in [
+            (KIND_SHEEP, "خراف", s.sheep, now.sheep, now.sheep_total),
+            (KIND_GOATS, "معز", s.goats, now.goats, now.goats_total),
+            (KIND_COWS, "أبقار", s.cows, now.cows, now.cows_total),
+        ] {
+            let dq = nq - oq;
+            if dq > 0.0005 {
+                let price = if nq > 0.0 { nt / nq } else { 0.0 };
+                let line_total = dq * price;
+                diff_total += line_total;
+                diff_parts.push(format!("+{} {}", fmt_qty(dq), label));
+                lines.push(ChangedLine { kind: k.to_string(), qty: dq, price, total: line_total });
+            } else if dq < -0.0005 {
+                less_parts.push(format!("-{} {}", fmt_qty(-dq), label));
+            }
+        }
+        // فرق في الفلوس مش جاي من زيادة حيوانات (سعر اتغيّر أو سطور خدمة اتزادت)
+        let mut note = String::new();
+        if !sale {
+            let extra = (now.total - s.total) - diff_total;
+            if extra.abs() > 0.5 {
+                note = format!("فرق كمان في اليوم مش من الحيوانات: {}", fmt_money(extra));
+            }
+        }
+        if diff_parts.is_empty() && note.is_empty() {
+            continue;
+        }
+        out.push(ChangedDay {
+            key: s.key.clone(),
+            date: day_of(date),
+            sale,
+            kind_label: if sale { "ذبح".to_string() } else { "شراء".to_string() },
+            old_text: counts_text(s.sheep, s.goats, s.cows),
+            new_text: counts_text(now.sheep, now.goats, now.cows),
+            diff_text: diff_parts.join(" + "),
+            less_text: less_parts.join(" + "),
+            note,
+            diff_total,
+            diff_total_text: fmt_money(diff_total),
+            lines,
+        });
+    }
+    out.sort_by(|a, b| a.date.cmp(&b.date).then(a.key.cmp(&b.key)));
+    out
+}
+
 // ====================== الرصيد الافتتاحي (أول استيراد) ======================
 
 // أنواع الرصيد الافتتاحي: الحيوانات + الرز + المصاحف
@@ -306,10 +504,6 @@ pub struct TreasuryOption {
 }
 
 // ملاحظة السطر بتساوي اسم الصنف؟ (بعد توحيد الاسم)
-fn note_is(note: &str, aliases: &[&str]) -> bool {
-    let n = norm_name(note);
-    !n.is_empty() && aliases.iter().any(|a| norm_name(a) == n)
-}
 
 // الرصيد الافتتاحي = صافي اللي في الملف: كل المشتريات (بما فيها الترحيل) − الذبح
 // لكل نوع، مهما كانت الفترة. الكميات بس، من غير أسعار.
@@ -450,6 +644,12 @@ pub fn opening_treasury(db: &crate::model::Db, file: &MatchingFile) -> Vec<Openi
 }
 
 // كل الخزائن للاختيار في نافذة الاستيراد
+// الخزينة الافتراضية: «درج النقدية» الأول، وبعدها لو فيه خزينة واحدة بس
+pub fn default_treasury_id(db: &crate::model::Db) -> Option<u32> {
+    crate::invoice::default_treasury(db)
+        .or_else(|| if db.treasuries.len() == 1 { db.treasuries.first().map(|t| t.id) } else { None })
+}
+
 pub fn treasury_options(db: &crate::model::Db) -> Vec<TreasuryOption> {
     db.treasuries
         .iter()
@@ -487,7 +687,6 @@ pub fn all_day_keys(file: &MatchingFile) -> Vec<String> {
 pub struct OpeningOutcome {
     pub message: String,
     pub opening_note: String,
-    pub created_items: Vec<String>,
     // وصف أرصدة الخزائن اللي اتسجلت
     pub treasury_note: String,
     // عدد الأيام اللي اتسجلت مستوردة
@@ -617,6 +816,12 @@ pub struct ImportPreview {
     pub main_account: String,
     pub main_account_id: u32,
     pub treasury: String,
+    // الخزينة الافتراضية (اللي الفواتير هتتحرك عليها) — المستخدم بيقدر يغيّرها من الشاشة
+    pub treasury_id: u32,
+    // خيارات الخزائن للاختيار في شاشة الاستيراد
+    pub treasury_list: Vec<TreasuryOption>,
+    // أيام اتستيردت قبل كده والأرقام في matching بقت مختلفة
+    pub changed: Vec<ChangedDay>,
     pub invoice_date: String,
     // مجموع إجماليات السطور الجديدة (من غير الترحيل)
     pub total: f64,
@@ -728,6 +933,7 @@ pub fn build_preview(
     seen: &[String],
     last_import: &str,
     first_import: bool,
+    snaps: &[crate::settings::SeenDay],
 ) -> ImportPreview {
     // أول استيراد والداتابيز فاضية: كل اللي في الملف يدخل رصيد افتتاحي كميات بس،
     // مهما كانت الفترة، ومن غير أي فواتير شراء
@@ -760,6 +966,9 @@ pub fn build_preview(
                 .and_then(|id| db.treasuries.iter().find(|t| t.id == id))
                 .map(|t| t.name.clone())
                 .unwrap_or_default(),
+            treasury_id: crate::invoice::default_treasury(db).unwrap_or(0),
+            treasury_list: treasury_options(db),
+            changed: Vec::new(),
             invoice_date: chrono::Local::now().format("%Y-%m-%d").to_string(),
             total: 0.0,
             total_text: fmt_money(0.0),
@@ -936,11 +1145,13 @@ pub fn build_preview(
             .map(|a| a.name.clone())
             .unwrap_or_default(),
         main_account_id: main_account.unwrap_or(0),
-        treasury: crate::invoice::default_treasury(db)
-            .or_else(|| if db.treasuries.len() == 1 { db.treasuries.first().map(|t| t.id) } else { None })
+        treasury: default_treasury_id(db)
             .and_then(|id| db.treasuries.iter().find(|t| t.id == id))
             .map(|t| t.name.clone())
             .unwrap_or_default(),
+        treasury_id: default_treasury_id(db).unwrap_or(0),
+        treasury_list: treasury_options(db),
+        changed: changed_days(file, snaps),
         invoice_date,
         total,
         total_text: fmt_money(total),
@@ -954,43 +1165,40 @@ pub fn build_preview(
     }
 }
 
-// ====================== الأصناف ======================
+// ====================== الأصناف الموجودة ======================
+// الاستيراد بيملأ فواتير بس: مبيعملش أي صنف جديد. أي صنف ناقص = رسالة واضحة، مش إنشاء.
 
-pub fn ensure_item(
-    db: &mut crate::model::Db,
-    aliases: &[&str],
-    name: &str,
-    service: bool,
-    created: &mut Vec<String>,
-) -> Result<u32, String> {
-    if let Some(id) = find_item(db, aliases) {
-        return Ok(id);
-    }
-    crate::lists::add_named(&mut db.items, name, &mut db.next_item_id)?;
-    let it = db.items.last_mut().ok_or("تعذّر إضافة الصنف")?;
-    it.service = service;
-    created.push(name.to_string());
-    Ok(it.id)
+pub fn missing_item_message(name: &str) -> String {
+    format!(
+        "مفيش صنف «{}» في البرنامج. الاستيراد بيملأ الفواتير ومبيعملش أصناف — اعمل الأصناف الناقصة من تبويب الأصناف والحسابات والخزائن وبعدها استورد",
+        name
+    )
 }
 
-// صنف الخدمة باسمها هي (دواء، بنزين، أوراق…) — يتضاف لو مش موجود.
-// الرز والمصاحف أصناف مخزون مش خدمات، فبتتحط على صنف الكمية بتاعها (وبتطابق أسماءها البديلة)
-pub fn ensure_service_item(db: &mut crate::model::Db, name: &str, created: &mut Vec<String>) -> Result<u32, String> {
-    let name = service_name(name);
-    if note_is(&name, &ALIAS_RICE) {
-        return ensure_item(db, &ALIAS_RICE, ITEM_RICE, false, created);
-    }
-    if note_is(&name, &ALIAS_MUSHAF) {
-        return ensure_item(db, &ALIAS_MUSHAF, ITEM_MUSHAF, false, created);
-    }
-    if let Some(id) = find_item_by_name(db, &name) {
-        return Ok(id);
-    }
-    crate::lists::add_named(&mut db.items, &name, &mut db.next_item_id)?;
-    let it = db.items.last_mut().ok_or("تعذّر إضافة الصنف")?;
-    it.service = true;
-    created.push(name);
-    Ok(it.id)
+// صنف نوع معروف (ماشية/رز/مصاحف) بأسمائه البديلة — لازم يكون موجود قبل الاستيراد
+pub fn existing_type_item(db: &crate::model::Db, kind: &str) -> Result<u32, String> {
+    let t = OPENING_TYPES
+        .iter()
+        .find(|t| t.kind == kind)
+        .ok_or("نوع غير معروف")?;
+    find_item(db, t.aliases).ok_or_else(|| missing_item_message(t.name))
+}
+
+// صنف الخدمات اللي سطور الخدمة بتتحط عليه («خدمات»)
+pub fn service_item(db: &crate::model::Db) -> Option<u32> {
+    find_item_by_name(db, ITEM_SERVICE)
+}
+
+pub fn item_exists(db: &crate::model::Db, id: u32) -> bool {
+    db.items.iter().any(|i| i.id == id)
+}
+
+pub fn item_name(db: &crate::model::Db, id: u32) -> String {
+    db.items
+        .iter()
+        .find(|i| i.id == id)
+        .map(|i| i.name.clone())
+        .unwrap_or_default()
 }
 
 // ====================== التأكيد: تكوين الفواتير ======================
@@ -1014,7 +1222,7 @@ pub struct ImportLine {
     pub total: String,
     #[serde(default)]
     pub note: String,
-    // حساب السطر (للخدمات): 0 = الحساب الرئيسي
+    // حساب السطر (من القايمة اللي جنبه في الشاشة): 0 = الحساب الرئيسي
     #[serde(default)]
     pub account: u32,
     #[serde(default)]
@@ -1109,10 +1317,14 @@ pub struct Group {
     pub sub: u32,
     pub animals: Sums,
     pub services: Vec<ServiceSum>,
+    // نصوص خانة «ملاحظات» لسطور الخدمات زي ما هي — بتروح في ملاحظات الفاتورة
+    pub service_notes: Vec<String>,
+    // عدد سطور الخدمة اللي جت من الملف (قبل ما تتجمّع على بند واحد)
+    pub service_count: usize,
 }
 
 // بنجمع سطور الواجهة: العدد من خانة الكمية، والقيمة من الإجمالي (ولو فاضي: الكمية × السعر).
-// الماشية بتروح على الحساب الرئيسي دايمًا، والخدمة بتروح على الحساب اللي المستخدم اختاره.
+// كل سطر بياخد الحساب اللي جنبه في الشاشة (0 = الحساب الرئيسي)، والفاتورة بتتكوّن لكل (يوم + حساب).
 pub fn group_lines(lines: &[ImportLine], main_account: u32, fallback_date: &str) -> Result<Vec<Group>, String> {
     let mut groups: Vec<Group> = Vec::new();
     for l in lines {
@@ -1128,8 +1340,9 @@ pub fn group_lines(lines: &[ImportLine], main_account: u32, fallback_date: &str)
             return Err("الإجمالي ما ينفعش يكون بالسالب".into());
         }
         let (account, sub) = match l.kind.as_str() {
-            KIND_SERVICE => (if l.account == 0 { main_account } else { l.account }, l.sub),
-            KIND_SHEEP | KIND_GOATS | KIND_COWS => (main_account, 0),
+            KIND_SERVICE | KIND_SHEEP | KIND_GOATS | KIND_COWS => {
+                (if l.account == 0 { main_account } else { l.account }, l.sub)
+            }
             other => return Err(format!("نوع غير معروف: {}", other)),
         };
         let date = if l.date.trim().is_empty() { fallback_date.to_string() } else { l.date.clone() };
@@ -1145,6 +1358,8 @@ pub fn group_lines(lines: &[ImportLine], main_account: u32, fallback_date: &str)
                     sub,
                     animals: Sums::default(),
                     services: Vec::new(),
+                    service_notes: Vec::new(),
+                    service_count: 0,
                 });
                 groups.len() - 1
             }
@@ -1158,6 +1373,12 @@ pub fn group_lines(lines: &[ImportLine], main_account: u32, fallback_date: &str)
                     s.sum.total += total;
                 }
                 None => g.services.push(ServiceSum { name, sum: TypeSum { qty, total } }),
+            }
+            // نص «ملاحظات» من الملف بيتحفظ زي ما هو، ومكانه ملاحظات الفاتورة
+            g.service_count += 1;
+            let raw = l.note.trim();
+            if !raw.is_empty() {
+                g.service_notes.push(raw.to_string());
             }
         } else {
             add_sum(&mut g.animals, &l.kind, qty, total);
@@ -1174,7 +1395,7 @@ pub fn group_lines(lines: &[ImportLine], main_account: u32, fallback_date: &str)
 
 // بنود الفاتورة لمجموعة: بند لكل نوع + بند لكل خدمة، والسعر = الإجمالي ÷ العدد
 pub fn group_plan(g: &Group) -> Vec<(String, f64, f64, bool)> {
-    // (kind, qty, price, is_service) — kind = نوع الماشية أو اسم الخدمة
+    // (kind, qty, price, is_service) — kind = نوع الماشية، أو «خدمات» لبند الخدمات المجمّع
     let mut out: Vec<(String, f64, f64, bool)> = Vec::new();
     for t in TYPES.iter() {
         if t.service {
@@ -1185,10 +1406,11 @@ pub fn group_plan(g: &Group) -> Vec<(String, f64, f64, bool)> {
             out.push((t.kind.to_string(), s.qty, s.total / s.qty, false));
         }
     }
-    for s in &g.services {
-        if s.sum.qty > 0.0 {
-            out.push((s.name.clone(), s.sum.qty, s.sum.total / s.sum.qty, true));
-        }
+    // كل سطور الخدمة على بند واحد بصنف الخدمات: الكمية مجموعها، والسعر = الإجمالي ÷ الكمية
+    let svc_qty: f64 = g.services.iter().map(|s| s.sum.qty).sum();
+    let svc_total: f64 = g.services.iter().map(|s| s.sum.total).sum();
+    if svc_qty > 0.0 {
+        out.push((ITEM_SERVICE.to_string(), svc_qty, svc_total / svc_qty, true));
     }
     out
 }
@@ -1228,8 +1450,8 @@ pub fn slaughter_notes(day: &SlaughterLine) -> Result<String, String> {
 }
 
 // ملاحظات فاتورة الشراء المستوردة:
-// - فيها حيوانات: «شراء 4 خـ * 78 + 2 مـ * 40» — والسطور الخدمية بتتكتب باسمها بس
-// - خدمات بس: اسم الخدمة زي ما هو («إصلاح الإطارات») من غير «شراء» ولا أرقام
+// - الحيوانات: «شراء 4 خـ * 78 + 2 مـ * 40»
+// - الخدمات: نص خانة «ملاحظات» من الملف زي ما هو، من غير أي صياغة
 pub fn group_notes(g: &Group) -> String {
     let mut animals: Vec<NotePart> = Vec::new();
     for t in TYPES.iter() {
@@ -1246,12 +1468,7 @@ pub fn group_notes(g: &Group) -> String {
             });
         }
     }
-    let services: Vec<String> = g
-        .services
-        .iter()
-        .filter(|s| s.sum.qty > 0.0 && !s.name.trim().is_empty())
-        .map(|s| s.name.trim().to_string())
-        .collect();
+    let services: Vec<String> = g.service_notes.clone();
 
     let animals_note = build_note("شراء", &animals);
     if animals_note.is_empty() {
@@ -1283,6 +1500,8 @@ pub struct ImportOutcome {
     pub total_text: String,
     // وصف الرصيد الافتتاحي اللي اتسجل على الأصناف
     pub opening_note: String,
-    pub created_items: Vec<String>,
+    // عدد سطور الخدمات اللي اتحطت على صنف الخدمات، واسم الصنف
+    pub service_lines: usize,
+    pub service_item_name: String,
     pub message: String,
 }

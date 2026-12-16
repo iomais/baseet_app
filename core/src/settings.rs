@@ -30,6 +30,32 @@ pub struct MatchingImport {
     // اتسجل رصيد افتتاحي من أول استيراد؟ (بعد كده الاستيراد بقى فواتير أيام جديدة بس)
     #[serde(default)]
     pub opened: bool,
+    // أرقام كل يوم وقت ما اتستيرد: بيها بنعرف اليوم القديم اللي اتغيّر في matching
+    #[serde(default)]
+    pub days: Vec<SeenDay>,
+}
+
+// صورة يوم وقت الاستيراد (كميات وإجماليات لكل نوع + إجمالي اليوم)
+#[derive(Default, Clone, Serialize, Deserialize)]
+pub struct SeenDay {
+    // "buy|2026-12-10" أو "sale|2026-12-10"
+    #[serde(default)]
+    pub key: String,
+    #[serde(default)]
+    pub sheep: f64,
+    #[serde(default)]
+    pub goats: f64,
+    #[serde(default)]
+    pub cows: f64,
+    #[serde(default)]
+    pub sheep_total: f64,
+    #[serde(default)]
+    pub goats_total: f64,
+    #[serde(default)]
+    pub cows_total: f64,
+    // إجمالي اليوم كله (حيوانات + خدمات) — لليوم اللي مش شراء بيفضل صفر
+    #[serde(default)]
+    pub total: f64,
 }
 
 pub fn load_settings() -> Settings {

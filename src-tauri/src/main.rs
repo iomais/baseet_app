@@ -384,13 +384,37 @@ fn matching_open(state: State<AppState>) -> Result<Option<sahl_core::matching::I
 #[tauri::command]
 fn matching_commit(
     state: State<AppState>,
+    path: String,
     date: String,
     file: String,
     lines: Vec<sahl_core::matching::ImportLine>,
     slaughter: Vec<sahl_core::matching::SlaughterLine>,
     opening: Vec<sahl_core::matching::OpeningLine>,
+    // صنف الخدمات اللي المستخدم اختاره (لو مفيش صنف «خدمات»)
+    service_item: Option<u32>,
+    // الخزينة اللي المستخدم اختارها في الشاشة
+    treasury: Option<u32>,
+    // مفاتيح أيام قديمة اتغيّرت والمستخدم علّم عليها (يتضاف الفرق بس)
+    changed: Vec<String>,
 ) -> Result<sahl_core::matching::ImportOutcome, String> {
-    lock(&state)?.matching_commit(&date, &lines, &slaughter, &opening, &file)
+    lock(&state)?.matching_commit(
+        &date,
+        &lines,
+        &slaughter,
+        &opening,
+        &file,
+        service_item,
+        treasury,
+        &changed,
+        std::path::Path::new(&path),
+    )
+}
+
+// صنف «خدمات» الموجود في البرنامج (لو موجود) — الواجهة بتسأل عليه قبل الاستيراد
+#[tauri::command]
+fn matching_service_item(state: State<AppState>) -> Result<Option<u32>, String> {
+    let s = lock(&state)?;
+    Ok(sahl_core::matching::service_item(&s.db))
 }
 
 // أول استيراد: رصيد افتتاحي للمخزون من الملف كله، من غير أي فواتير
@@ -680,7 +704,7 @@ fn main() {
             stock_view, recon_view, recon_toggle, recon_set_name, recon_set_amount,
             recon_set_field, recon_add, recon_remove,
             export_stock_xlsx, export_statement_xlsx, db_export, db_import,
-            matching_open, matching_commit, matching_commit_opening,
+            matching_open, matching_commit, matching_commit_opening, matching_service_item,
             names_export, names_import, reset_state, db_reset, update_run,
             backup_status, export_account_xlsx
         ])

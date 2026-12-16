@@ -1,6 +1,7 @@
 // اختبارات الاستيراد من matching: الملاحظات، التجميع، عدم التكرار، ومطابقة الإجمالي.
 
 use sahl_core::matching::*;
+use sahl_core::settings::SeenDay;
 use sahl_core::model::{Db, Invoice, Line, Named};
 
 fn item(id: u32, name: &str, service: bool) -> Named {
@@ -68,7 +69,7 @@ const FILE: &str = r#"{
 fn preview_takes_new_rows_and_skips_carry_and_empty() {
     let file = parse_file(FILE).unwrap();
     let db = db();
-    let p = build_preview(&db, "hesabat_data.json", &file, &[], "", false);
+    let p = build_preview(&db, "hesabat_data.json", &file, &[], "", false, &[]);
 
     // الترحيل (بيتعرض ومش بيتستورد) + 9 خراف + 17 خروف + خدمة + بقرة + دواء
     assert_eq!(p.rows.len(), 6);
@@ -84,7 +85,7 @@ fn preview_takes_new_rows_and_skips_carry_and_empty() {
 #[test]
 fn carry_rows_become_opening_stock() {
     let file = parse_file(FILE).unwrap();
-    let p = build_preview(&db(), "f", &file, &[], "", false);
+    let p = build_preview(&db(), "f", &file, &[], "", false, &[]);
     // سطر الترحيل في الملف: 10 خراف و4 معز
     let sheep = p.opening.iter().find(|o| o.kind == "sheep").unwrap();
     let goats = p.opening.iter().find(|o| o.kind == "goats").unwrap();
@@ -131,10 +132,10 @@ fn stock_counts_opening_balance() {
 fn second_import_has_nothing_new() {
     let file = parse_file(FILE).unwrap();
     let db = db();
-    let p = build_preview(&db, "f", &file, &[], "", false);
+    let p = build_preview(&db, "f", &file, &[], "", false, &[]);
     // بصمة كل يوم اتستورد (اليوم + نوع الفاتورة)
     let seen: Vec<String> = p.rows.iter().map(|r| buy_day_key(&r.date)).collect();
-    let again = build_preview(&db, "f", &file, &seen, "2026-12-14 22:40", false);
+    let again = build_preview(&db, "f", &file, &seen, "2026-12-14 22:40", false, &[]);
     assert!(again.rows.is_empty());
     assert_eq!(again.total, 0.0);
     assert!(again.ignored_days > 0);
@@ -146,11 +147,11 @@ fn second_import_has_nothing_new() {
 fn imported_day_is_ignored_even_if_its_numbers_change() {
     let file = parse_file(FILE).unwrap();
     let db = db();
-    let first = build_preview(&db, "f", &file, &[], "", false);
+    let first = build_preview(&db, "f", &file, &[], "", false, &[]);
     let days: Vec<String> = first.rows.iter().map(|r| buy_day_key(&r.date)).collect();
     // نفس الأيام بس بكمية وسعر أعلى في يوم 22 سبتمبر
     let changed = parse_file(&FILE.replace("\"sheep\": 5, \"price\": 60000", "\"sheep\": 9, \"price\": 99000")).unwrap();
-    let p = build_preview(&db, "f", &changed, &days, "2026-12-14 22:40", false);
+    let p = build_preview(&db, "f", &changed, &days, "2026-12-14 22:40", false, &[]);
     assert!(p.rows.is_empty(), "يوم قديم اتعرض تاني رغم إنه اتستورد");
     assert_eq!(p.total, 0.0);
 }
@@ -161,7 +162,7 @@ fn only_new_days_show_up() {
     let file = parse_file(FILE).unwrap();
     let db = db();
     let seen = vec![buy_day_key("2026-09-22"), buy_day_key("2026-09-23")];
-    let p = build_preview(&db, "f", &file, &seen, "2026-12-14 22:40", false);
+    let p = build_preview(&db, "f", &file, &seen, "2026-12-14 22:40", false, &[]);
     assert!(p.rows.iter().all(|r| r.date != "2026-09-22" && r.date != "2026-09-23"));
     assert!(p.rows.iter().any(|r| r.kind == KIND_SERVICE));
     assert!(p.rows.iter().any(|r| r.kind == KIND_COWS));
@@ -181,10 +182,10 @@ fn slaughter_days_are_skipped_by_day() {
     )
     .unwrap();
     let db = db();
-    let p = build_preview(&db, "f", &file, &[], "", false);
+    let p = build_preview(&db, "f", &file, &[], "", false, &[]);
     assert_eq!(p.slaughter.len(), 2);
     let seen = vec![sale_day_key("2026-11-01")];
-    let p2 = build_preview(&db, "f", &file, &seen, "2026-12-14 22:40", false);
+    let p2 = build_preview(&db, "f", &file, &seen, "2026-12-14 22:40", false, &[]);
     assert_eq!(p2.slaughter.len(), 1);
     assert_eq!(p2.slaughter[0].date, "2026-11-02");
     assert_eq!(p2.ignored_slaughter, 1);
@@ -259,20 +260,24 @@ fn slaughter_makes_a_zero_price_sale() {
 }
 
 #[test]
-fn services_in_a_mixed_invoice_are_written_by_name_only() {
+fn services_in_a_mixed_invoice_share_one_service_line() {
     let lines = vec![
         line("sheep", "4", "78000", "312000", "", 0, 0),
         line("service", "1", "10000", "10000", "دواء", 0, 0),
         line("service", "2", "50500", "101000", "تذكرة", 0, 0),
     ];
     let groups = group_lines(&lines, 1, "").unwrap();
-    // صيغة «شراء … * …» للبنود اللي ليها كمية بس؛ الخدمة ملاحظتها اسمها زي ما هو
+    // صيغة «شراء … * …» للحيوانات؛ ونصوص الخدمة زي ما هي في ملاحظات الفاتورة
     assert_eq!(group_notes(&groups[0]), "شراء 4 خـ * 78 + دواء + تذكرة");
+    assert_eq!(groups[0].service_count, 2);
     let plan = group_plan(&groups[0]);
-    // خراف + دواء + تذكرة القطار
-    assert_eq!(plan.len(), 3);
-    assert_eq!(plan[1].0, "دواء");
-    assert!(plan[1].3);
+    // بند خراف + بند خدمات واحد مجموع (2 خدمة، إجمالي 111000)
+    assert_eq!(plan.len(), 2);
+    assert_eq!(plan[0].0, KIND_SHEEP);
+    assert_eq!(plan[1].0, ITEM_SERVICE);
+    assert!(plan[1].3, "بند الخدمات لازم يكون خدمي");
+    assert_eq!(plan[1].1, 3.0, "كمية الخدمات = 1 + 2");
+    assert_eq!(plan[1].2, 111000.0 / 3.0);
 }
 
 #[test]
@@ -300,7 +305,7 @@ fn mixed_row_is_split_per_type() {
          "total_override":null,"paid":0}]}]}"#,
     )
     .unwrap();
-    let p = build_preview(&db(), "f", &file, &[], "", false);
+    let p = build_preview(&db(), "f", &file, &[], "", false, &[]);
     assert_eq!(p.rows.len(), 3);
     assert_eq!(p.total, 10.0 * 10000.0);
 }
@@ -315,7 +320,7 @@ fn real_file_total_matches_matching() {
     let text = std::fs::read_to_string(&path).unwrap();
     let file = parse_file(&text).unwrap();
     let db = db();
-    let p = build_preview(&db, &path, &file, &[], "", false);
+    let p = build_preview(&db, &path, &file, &[], "", false, &[]);
     let lines: Vec<ImportLine> = p
         .rows
         .iter()
@@ -357,7 +362,7 @@ fn real_file_total_matches_matching() {
     // لو استوردنا كل الأيام اللي في الملف، مفيش أي حاجة جديدة تظهر تاني
     let mut seen: Vec<String> = p.rows.iter().map(|r| buy_day_key(&r.date)).collect();
     seen.extend(p.slaughter.iter().map(|d| sale_day_key(&d.date)));
-    let again = build_preview(&db, &path, &file, &seen, "2026-12-14 22:40", false);
+    let again = build_preview(&db, &path, &file, &seen, "2026-12-14 22:40", false, &[]);
     println!(
         "بعد استيراد كل الأيام: سطور {} | ذبح {} | افتتاحي {} | إجمالي {} | أيام اتجاهلت {}",
         again.rows.len(),
@@ -372,7 +377,7 @@ fn real_file_total_matches_matching() {
     assert_eq!(again.total, 0.0);
 
     // أول استيراد: رصيد افتتاحي بس، وقيمته = كل المشتريات − الذبح (محسوبة هنا مستقلة)
-    let op = build_preview(&db, &path, &file, &[], "", true);
+    let op = build_preview(&db, &path, &file, &[], "", true, &[]);
     let g = |k: &str| op.opening_balance.iter().find(|o| o.kind == k).unwrap().qty;
     // نفس معادلة matching: الافتتاحي + مشتريات in_summary − الذبح السنوي − الذبح اليومي
     let mut exp: std::collections::HashMap<&str, f64> = std::collections::HashMap::new();
@@ -429,7 +434,7 @@ fn real_file_total_matches_matching() {
 
     // وبعد ما يتسجل، الاستيراد العادي مش بيلاقي أي يوم جديد
     let keys = all_day_keys(&file);
-    let after = build_preview(&db, &path, &file, &keys, "", false);
+    let after = build_preview(&db, &path, &file, &keys, "", false, &[]);
     assert!(after.rows.is_empty() && after.slaughter.is_empty());
 
     // الرصيد الافتتاحي من سطور الترحيل + كل حركة (شراء/بيع) بالترتيب: لازم ما يبقاش سالب
@@ -489,7 +494,7 @@ fn real_file_total_matches_matching() {
 #[test]
 fn first_import_gives_opening_balance_only() {
     let file = parse_file(FILE).unwrap();
-    let p = build_preview(&db(), "f", &file, &[], "", true);
+    let p = build_preview(&db(), "f", &file, &[], "", true, &[]);
     assert!(p.first_import);
     assert!(p.rows.is_empty(), "أول استيراد المفروض ميعملش سطور فواتير");
     assert!(p.slaughter.is_empty());
@@ -519,7 +524,7 @@ fn opening_balance_subtracts_slaughter_and_counts_rice() {
         "daily":[{"date":"2026-11-01","sheep":4,"goats":1,"cows":0}]}"#,
     )
     .unwrap();
-    let p = build_preview(&db(), "f", &file, &[], "", true);
+    let p = build_preview(&db(), "f", &file, &[], "", true, &[]);
     let get = |k: &str| p.opening_balance.iter().find(|o| o.kind == k).unwrap().qty;
     assert_eq!(get("sheep"), 6.0);
     assert_eq!(get("goats"), 1.0);
@@ -683,7 +688,7 @@ fn opening_parts_match_the_summary_rows() {
     assert_eq!(get(4, "sheep"), "8");
     assert!(parts[4].strong);
     // وسطر الرصيد الأخير = نفس قيمة جدول الرصيد الافتتاحي
-    let p = build_preview(&db(), "f", &file, &[], "", true);
+    let p = build_preview(&db(), "f", &file, &[], "", true, &[]);
     let row = p.opening_balance.iter().find(|o| o.kind == "sheep").unwrap();
     assert_eq!(row.qty, 8.0);
 }
@@ -695,25 +700,48 @@ fn all_days_are_marked_after_first_import() {
     let keys = all_day_keys(&file);
     assert!(keys.contains(&"buy|2026-09-22".to_string()));
     assert!(keys.contains(&"buy|2026-10-01".to_string()));
-    let p = build_preview(&db(), "f", &file, &keys, "2026-12-15 09:00", false);
+    let p = build_preview(&db(), "f", &file, &keys, "2026-12-15 09:00", false, &[]);
     assert!(p.rows.is_empty());
     assert!(p.opening.is_empty());
     assert!(p.slaughter.is_empty());
 }
 
-// الرز والمصاحف أصناف مخزون مش خدمات، وغيرهم بيفضل خدمة
+// الاستيراد مبيعملش أصناف خالص: الموجود بيرجع بمعرّفه، والناقص رسالة واضحة
 #[test]
-fn rice_and_mushaf_are_stock_items_not_services() {
-    let mut db = db();
-    let mut created = Vec::new();
-    let rice = ensure_service_item(&mut db, "أرز", &mut created).unwrap();
-    let it = db.items.iter().find(|i| i.id == rice).unwrap();
-    assert!(!it.service, "الرز لازم يكون صنف مخزون");
-    assert_eq!(it.name, "رز");
-    let mush = ensure_service_item(&mut db, "مصاحف", &mut created).unwrap();
-    assert!(!db.items.iter().find(|i| i.id == mush).unwrap().service);
-    let fuel = ensure_service_item(&mut db, "بنزين", &mut created).unwrap();
-    assert!(db.items.iter().find(|i| i.id == fuel).unwrap().service);
+fn import_never_creates_items() {
+    let base = db();
+    let before = base.items.len();
+    assert_eq!(existing_type_item(&base, KIND_SHEEP).unwrap(), 1);
+    assert_eq!(existing_type_item(&base, KIND_GOATS).unwrap(), 2);
+    assert_eq!(existing_type_item(&base, KIND_COWS).unwrap(), 3);
+
+    // صنف ناقص: رسالة واضحة، ومفيش أي صنف جديد
+    let mut no_rice = db();
+    let err = existing_type_item(&no_rice, KIND_RICE).unwrap_err();
+    assert!(err.contains("مفيش صنف «رز»"), "{}", err);
+    assert!(err.contains("مبيعملش أصناف"), "{}", err);
+    assert_eq!(no_rice.items.len(), before, "مفيش صنف اتضاف");
+
+    // الرز والمصاحف أصناف مخزون عادية زي أي نوع تاني
+    no_rice.items.push(item(9, "رز", false));
+    assert_eq!(existing_type_item(&no_rice, KIND_RICE).unwrap(), 9);
+}
+
+// صنف الخدمات: «خدمات» بس، ولو مش موجود مفيش بديل تلقائي
+#[test]
+fn service_item_is_only_the_existing_services_item() {
+    let db = db();
+    assert_eq!(service_item(&db), Some(4));
+    assert_eq!(item_name(&db, 4), "خدمات");
+    assert!(item_exists(&db, 4));
+    assert!(!item_exists(&db, 99));
+
+    let mut empty = Db::default();
+    assert_eq!(service_item(&empty), None, "مفيش صنف خدمي");
+    empty.items.push(item(1, "خدمة", true)); // «خدمة» مش «خدمات»
+    assert_eq!(service_item(&empty), None);
+    empty.items.push(item(2, "خدمات", true));
+    assert_eq!(service_item(&empty), Some(2));
 }
 
 // الحساب الرئيسي بقى بالتعليم مش بالاسم: المعلّم عليه بيكسب، ولو مفيش تعليم نرجع بالاسم
@@ -747,7 +775,7 @@ fn opening_balance_follows_matching_current_balance() {
         "daily":[{"date":"2026-12-01","sheep":1,"goats":0,"cows":0}]}"#,
     )
     .unwrap();
-    let p = build_preview(&db(), "f", &file, &[], "", true);
+    let p = build_preview(&db(), "f", &file, &[], "", true, &[]);
     let get = |k: &str| p.opening_balance.iter().find(|o| o.kind == k).unwrap().qty;
     // 3 + 10 (التاجر اللي في الملخص بس) − 4 − 2 − 1 = 6
     assert_eq!(get("sheep"), 6.0);
@@ -766,6 +794,8 @@ fn service_only_notes_are_just_the_name() {
     // مفيش أي بند حيوان في الفاتورة دي
     assert!(group_plan(&groups[0]).iter().all(|p| p.3), "دخل بند مش خدمي");
     assert_eq!(group_notes(&groups[0]), "إصلاح الإطارات");
+    assert_eq!(groups[0].service_count, 1);
+    assert_eq!(groups[0].service_notes, vec!["إصلاح الإطارات".to_string()]);
 }
 
 // أكتر من خدمة: الأسماء بس، مفصولة بـ +
@@ -778,6 +808,12 @@ fn several_services_notes_are_names_only() {
     let groups = group_lines(&lines, 1, "").unwrap();
     assert_eq!(groups.len(), 1);
     assert_eq!(group_notes(&groups[0]), "إصلاح الإطارات + دواء");
+    // كلهم على بند واحد بصنف الخدمات
+    let plan = group_plan(&groups[0]);
+    assert_eq!(plan.len(), 1);
+    assert_eq!(plan[0].0, ITEM_SERVICE);
+    assert_eq!(plan[0].1, 4.0);
+    assert_eq!(plan[0].2, 35000.0 / 4.0);
 }
 
 // حيوانات + خدمة في نفس الفاتورة: صيغة الشراء للحيوانات، والخدمة باسمها
@@ -790,4 +826,129 @@ fn mixed_invoice_keeps_animal_format_and_service_name() {
     let groups = group_lines(&lines, 1, "").unwrap();
     assert_eq!(groups.len(), 1);
     assert_eq!(group_notes(&groups[0]), "شراء 4 خـ * 78 + إصلاح الإطارات");
+    let plan = group_plan(&groups[0]);
+    assert_eq!(plan.len(), 2);
+    assert_eq!(plan[1].0, ITEM_SERVICE);
+    assert_eq!(plan[1].1, 1.0);
+}
+
+// الحساب اللي جنب السطر في الشاشة بيتنفّذ زي ما هو: نفس اليوم بحسابين = فاتورتين
+#[test]
+fn each_line_keeps_the_account_chosen_next_to_it() {
+    let lines = vec![
+        line("sheep", "4", "78000", "312000", "", 0, 0),
+        line("sheep", "2", "80000", "160000", "", 3, 0),
+        line("service", "1", "20000", "20000", "إصلاح الإطارات", 0, 0),
+    ];
+    let groups = group_lines(&lines, 1, "").unwrap();
+    // الرئيسي (0 ← 1) فيه الخراف الأربعة + الخدمة، والحساب 3 فيه الخراف التانية
+    assert_eq!(groups.len(), 2);
+    let main = groups.iter().find(|g| g.account == 1).expect("مفيش فاتورة للحساب الرئيسي");
+    let other = groups.iter().find(|g| g.account == 3).expect("مفيش فاتورة للحساب التاني");
+    assert_eq!(group_notes(main), "شراء 4 خـ * 78 + إصلاح الإطارات");
+    assert_eq!(group_notes(other), "شراء 2 خـ * 80");
+    assert_eq!(group_plan(other)[0].1, 2.0);
+}
+
+// ====================== اليوم القديم اللي اتغيّر ======================
+
+fn snap(key: &str, sheep: f64, goats: f64, cows: f64, sheep_t: f64, goats_t: f64, cows_t: f64, total: f64) -> SeenDay {
+    SeenDay {
+        key: key.to_string(),
+        sheep,
+        goats,
+        cows,
+        sheep_total: sheep_t,
+        goats_total: goats_t,
+        cows_total: cows_t,
+        total,
+    }
+}
+
+// الفرق بس هو اللي بيتعرض: اليوم اللي زاد فيه 2 خراف بيطلع سطر زيادة بس
+#[test]
+fn changed_day_shows_only_the_difference() {
+    let file = parse_file(
+        r#"{"customers":[{"id":"c1","name":"تاجر","rows":[
+        {"date":"2026-11-01","sheep":6,"goats":3,"price":80000},
+        {"date":"2026-11-02","sheep":2,"price":80000}]}],
+        "daily":[{"date":"2026-11-01","sheep":22,"goats":6,"cows":0}]}"#,
+    )
+    .unwrap();
+    let snaps = vec![
+        snap("buy|2026-11-01", 4.0, 3.0, 0.0, 320000.0, 240000.0, 0.0, 560000.0),
+        snap("buy|2026-11-02", 2.0, 0.0, 0.0, 160000.0, 0.0, 0.0, 160000.0),
+        snap("sale|2026-11-01", 20.0, 6.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+    ];
+    let ch = changed_days(&file, &snaps);
+    assert_eq!(ch.len(), 2, "مش متوقع غير يوم الشراء ويوم الذبح");
+    let buy = ch.iter().find(|c| !c.sale).unwrap();
+    assert_eq!(buy.diff_text, "+2 خراف");
+    assert_eq!(buy.lines.len(), 1);
+    assert_eq!(buy.lines[0].qty, 2.0);
+    assert_eq!(buy.lines[0].total, 160000.0);
+    assert_eq!(buy.old_text, "4 خراف + 3 معز");
+    assert_eq!(buy.new_text, "6 خراف + 3 معز");
+    let sale = ch.iter().find(|c| c.sale).unwrap();
+    assert_eq!(sale.diff_text, "+2 خراف");
+    assert_eq!(sale.lines[0].price, 0.0, "الذبح بسعر زيرو");
+    assert!(!ch.iter().any(|c| c.key == "buy|2026-11-02"));
+}
+
+// يوم مش متسجل في الصور (استيراد قديم) مش بيتعرض كأنه اتغيّر
+#[test]
+fn day_without_snapshot_is_not_changed() {
+    let file = parse_file(
+        r#"{"customers":[{"id":"c1","name":"تاجر","rows":[{"date":"2026-11-01","sheep":6,"price":80000}]}],"daily":[]}"#,
+    )
+    .unwrap();
+    assert!(changed_days(&file, &[]).is_empty());
+    let snaps = vec![snap("buy|2026-10-09", 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)];
+    assert!(changed_days(&file, &snaps).is_empty(), "يوم مش في الملف اتعرض");
+}
+
+// ناقص في الملف: بيتقال إنه ناقص ومش بيتشال
+#[test]
+fn a_decrease_is_reported_but_never_removed() {
+    let file = parse_file(
+        r#"{"customers":[{"id":"c1","name":"تاجر","rows":[{"date":"2026-11-01","sheep":2,"price":80000}]}],"daily":[]}"#,
+    )
+    .unwrap();
+    let snaps = vec![snap("buy|2026-11-01", 4.0, 0.0, 0.0, 320000.0, 0.0, 0.0, 320000.0)];
+    let ch = changed_days(&file, &snaps);
+    assert_eq!(ch.len(), 1);
+    assert_eq!(ch[0].less_text, "-2 خراف");
+    assert!(ch[0].lines.is_empty(), "الناقص اتحول لسطر استيراد");
+}
+
+// ملاحظات فاتورة التعديل
+#[test]
+fn changed_note_marks_the_day_as_an_adjustment() {
+    let buy = vec![ChangedLine { kind: "sheep".into(), qty: 2.0, price: 80000.0, total: 160000.0 }];
+    assert_eq!(changed_notes("2026-11-01", false, &buy), "تعديل يوم 01/11/2026 — شراء 2 خـ * 80");
+    let sale = vec![ChangedLine { kind: "goats".into(), qty: 1.0, price: 0.0, total: 0.0 }];
+    assert_eq!(changed_notes("2026-11-01", true, &sale), "تعديل يوم 01/11/2026 — بيع 1 مـ * 0");
+}
+
+// مجموع اليوم من الملف: الترحيل مش داخل، والخدمة داخلة في الإجمالي بس
+#[test]
+fn day_sums_skip_carry_and_include_services_in_the_total() {
+    let file = parse_file(
+        r#"{"customers":[{"id":"c1","name":"تاجر","rows":[
+        {"date":"2026-11-01","sheep":2,"price":80000},
+        {"date":"2026-11-01","qty":1,"price":20000,"note":"إصلاح الإطارات"},
+        {"date":"2026-11-01","sheep":10,"price":0,"note":"ترحيل"}]}],
+        "daily":[{"date":"2026-11-01","sheep":5,"goats":1,"cows":0}]}"#,
+    )
+    .unwrap();
+    let b = buy_day_sums(&file, "2026-11-01");
+    assert_eq!(b.sheep, 2.0, "سطر الترحيل دخل مع الشراء");
+    assert_eq!(b.sheep_total, 160000.0);
+    assert_eq!(b.total, 180000.0, "الخدمة مش داخلة في إجمالي اليوم");
+    let s = sale_day_sums(&file, "2026-11-01");
+    assert_eq!(s.sheep, 5.0);
+    assert_eq!(s.goats, 1.0);
+    assert!(has_day(&file, "sale|2026-11-01"));
+    assert!(has_day(&file, "buy|2026-11-01"));
+    assert!(!has_day(&file, "buy|2026-10-01"));
 }

@@ -1,8 +1,8 @@
 // سهل — الاستيراد من matching.
 // نقرا ملف matching (hesabat_data.json)، نعرض السطور الجديدة من آخر استيراد بس،
 // كل القيم قابلة للتعديل، وبعد التأكيد sahl_core بيكوّن الفواتير.
-// القواعد: فاتورة لكل يوم على حدة (اليوم + الحساب = فاتورة)، والماشية على الحساب
-// الرئيسي، والخدمات على الحساب اللي يتختار، والذبح بيتحوّل فواتير بيع بسعر زيرو.
+// القواعد: فاتورة لكل يوم على حدة (اليوم + الحساب = فاتورة)، وكل سطر بياخد الحساب
+// اللي جنبه في الشاشة (الافتراضي الحساب الرئيسي)، والذبح بيتحوّل فواتير بيع بسعر زيرو.
 // الحساب والحفظ في sahl_core عبر أوامر Tauri؛ الملف ده عرض وتعديل وتجميع للمعاينة.
 
 const MATCH_KINDS = [
@@ -77,28 +77,6 @@ function accountLabel(account, sub) {
 }
 
 // قايمة الحسابات: الحساب الرئيسي، وتحته حساباته الفرعية
-function accountSelect(account, sub, onChange) {
-  const sel = document.createElement('select');
-  ((invState.lists || {}).accounts || []).forEach((a) => {
-    const o = document.createElement('option');
-    o.value = a.id + ':0';
-    o.textContent = a.name;
-    sel.appendChild(o);
-    (a.subs || []).forEach((s) => {
-      const os = document.createElement('option');
-      os.value = a.id + ':' + s.id;
-      os.textContent = a.name + ' / ' + s.name;
-      sel.appendChild(os);
-    });
-  });
-  sel.value = account + ':' + (sub || 0);
-  sel.addEventListener('change', () => {
-    const parts = sel.value.split(':');
-    onChange(Number(parts[0]), Number(parts[1]));
-  });
-  return sel;
-}
-
 function impSection(title, hint) {
   const d = document.createElement('div');
   d.className = 'imp-sect';
@@ -357,6 +335,9 @@ function openOpeningDialog(prev) {
   actions.append(button('إلغاء', 'ghost', closeDialog), confirmBtn);
 }
 
+// ====================== حساب بند الخدمة ======================
+// كل بند خدمة بيتسأل على أنهي حساب يتحط — وفيه زرار «حساب جديد» جوه نفس النافذة.
+// الاختيار للاستيراد الحالي بس، ومش بيتخزن كإعداد دائم.
 // ====================== نافذة المراجعة ======================
 
 function openMatchingDialog(prev) {
@@ -430,8 +411,11 @@ function openMatchingDialog(prev) {
 
   if ((prev.new_items || []).length) {
     const ni = document.createElement('div');
-    ni.className = 'imp-hint';
-    ni.textContent = 'هيتضاف أصناف جديدة: ' + prev.new_items.join('، ');
+    ni.className = 'imp-warn';
+    ni.textContent =
+      'أصناف مش موجودة في البرنامج: ' +
+      prev.new_items.join('، ') +
+      ' — الاستيراد مش بيعمل أصناف جديدة. سطور الخدمة بتروح على صنف الخدمات اللي تختاره، وأصناف الماشية لازم تكون موجودة من تبويب الأصناف والحسابات والخزائن.';
     content.appendChild(ni);
   }
 
@@ -452,14 +436,77 @@ function openMatchingDialog(prev) {
   who.append(
     mk('الحساب', prev.main_account || 'مفيش حساب رئيسي'),
     mk('الدفع', 'نقدي'),
-    mk('الخزينة', prev.treasury || 'مفيش خزينة'),
     mk('التقسيم', 'فاتورة لكل يوم')
   );
+  // الخزينة بتتختار هنا: مفيش استيراد من غير خزينة (يعني مفيش فواتير مسودة ولا تكرار بعد كده)
+  const treasuryList = prev.treasury_list || [];
+  const treasuryWrap = document.createElement('div');
+  treasuryWrap.className = 'imp-fixed imp-treasury';
+  const treasuryLabel = document.createElement('span');
+  treasuryLabel.textContent = 'الخزينة';
+  const treasurySel = document.createElement('select');
+  treasuryList.forEach((t) => {
+    const o = document.createElement('option');
+    o.value = String(t.id);
+    o.textContent = t.name;
+    treasurySel.appendChild(o);
+  });
+  if (prev.treasury_id) treasurySel.value = String(prev.treasury_id);
+  treasuryWrap.append(treasuryLabel, treasurySel);
+  who.appendChild(treasuryWrap);
   head.appendChild(who);
   content.appendChild(head);
+  if (!treasuryList.length) {
+    err.textContent =
+      'مفيش خزينة في البرنامج — اعمل خزينة من تبويب الأصناف والحسابات والخزائن الأول، والاستيراد مش بيعمل فواتير مسودة.';
+  }
 
-  // ---------- جدول سطور الشراء ----------
-  content.appendChild(impSection('سطور الشراء الجديدة', 'علّم السطور اللي تدخل، وكل قيمة قابلة للتعديل'));
+  // ---------- الحسابات: قوايم بتتحدث كلها لما يتعمل حساب جديد ----------
+  // كل سطر (وكل بند خدمة) ليه قايمة حساب جنبه جوه نفس الشاشة — مفيش نافذة تانية.
+  const accSelects = [];
+  function fillAccSelect(sel, account, sub) {
+    const accounts = (invState.lists && invState.lists.accounts) || [];
+    sel.textContent = '';
+    accounts.forEach((a) => {
+      const o = document.createElement('option');
+      o.value = a.id + ':0';
+      o.textContent = a.name;
+      sel.appendChild(o);
+      (a.subs || []).forEach((s) => {
+        const os = document.createElement('option');
+        os.value = a.id + ':' + s.id;
+        os.textContent = a.name + ' / ' + s.name;
+        sel.appendChild(os);
+      });
+    });
+    const want = account + ':' + (sub || 0);
+    const has = Array.prototype.some.call(sel.options, (o) => o.value === want);
+    sel.value = has ? want : sel.options.length ? sel.options[0].value : '';
+  }
+  function accPicker(state, onChange) {
+    const sel = document.createElement('select');
+    sel.className = 'imp-acc-sel';
+    fillAccSelect(sel, state.account, state.sub);
+    sel.addEventListener('change', () => {
+      const p = sel.value.split(':');
+      state.account = Number(p[0]) || 0;
+      state.sub = Number(p[1]) || 0;
+      if (onChange) onChange();
+    });
+    accSelects.push({ sel, state });
+    return sel;
+  }
+  function refreshAccSelects() {
+    accSelects.forEach(({ sel, state }) => fillAccSelect(sel, state.account, state.sub));
+  }
+
+  // ---------- جدول سطور الشراء (الماشية والترحيل) ----------
+  const buyRows = rows.filter((r) => r.kind !== 'service');
+  if (buyRows.length) {
+    content.appendChild(
+      impSection('سطور الشراء الجديدة', 'علّم السطور اللي تدخل، وكل قيمة قابلة للتعديل — والحساب جنب كل سطر')
+    );
+  }
   const buy = impTable([
     { text: 'استيراد', cls: 'c-on' },
     { text: 'التاريخ' },
@@ -473,9 +520,9 @@ function openMatchingDialog(prev) {
     { text: 'الملاحظات' },
   ]);
   const invCells = [];
-  content.appendChild(buy.scroll);
+  if (buyRows.length) content.appendChild(buy.scroll);
 
-  rows.forEach((r) => {
+  buyRows.forEach((r) => {
     const tr = document.createElement('tr');
     if (r.carry) tr.className = 'carry';
 
@@ -537,7 +584,6 @@ function openMatchingDialog(prev) {
       kindSel.value = r.kind;
       kindSel.addEventListener('change', () => {
         r.kind = kindSel.value;
-        fillAccountCell();
         refresh();
       });
     }
@@ -589,27 +635,17 @@ function openMatchingDialog(prev) {
       refresh();
     });
 
-    // الحساب: الخدمة بس هي اللي بتختار حسابها، والماشية على الحساب الرئيسي
+    // الحساب جنب كل سطر جوه الجدول نفسه (الافتراضي الحساب الرئيسي)
     const tdAcc = document.createElement('td');
     tdAcc.className = 'imp-acc';
-    function fillAccountCell() {
-      tdAcc.textContent = '';
-      if (r.kind === 'service' && !r.carry) {
-        tdAcc.appendChild(
-          accountSelect(r.account, r.sub, (acc, sub) => {
-            r.account = acc;
-            r.sub = sub;
-            refresh();
-          })
-        );
-      } else {
-        const s = document.createElement('span');
-        s.className = 'imp-acc-fixed';
-        s.textContent = r.carry ? '—' : accountLabel(mainAccount, 0);
-        tdAcc.appendChild(s);
-      }
+    if (r.carry) {
+      const s = document.createElement('span');
+      s.className = 'imp-acc-fixed';
+      s.textContent = '—';
+      tdAcc.appendChild(s);
+    } else {
+      tdAcc.appendChild(accPicker(r, refresh));
     }
-    fillAccountCell();
 
     // الفاتورة اللي السطر بيروح لها: (اليوم + الحساب)
     const tdInv = document.createElement('td');
@@ -623,7 +659,7 @@ function openMatchingDialog(prev) {
     noteInput.type = 'text';
     noteInput.className = 'imp-note';
     noteInput.value = r.note;
-    noteInput.title = 'اسم الخدمة اللي جاي من matching';
+    noteInput.title = 'ملاحظات السطر اللي جاية من matching';
     noteInput.addEventListener('input', () => {
       r.note = noteInput.value;
       refresh();
@@ -634,6 +670,251 @@ function openMatchingDialog(prev) {
     buy.tbody.appendChild(tr);
   });
 
+  // ---------- بنود الخدمات: سطر واحد لكل اسم، والحساب جنبه ----------
+  // نفس اسم البند المتكرر بيتجمع في سطر واحد (عدد الأيام والكمية والإجمالي مجموعين)،
+  // والحساب اللي يتختار بيتطبق على كل سطور الاسم ده في كل الأيام.
+  const svcGroups = [];
+  const svcMap = new Map();
+  rows.forEach((r) => {
+    if (r.kind !== 'service' || r.carry) return;
+    const name = String(r.note || '').trim().replace(/\s+/g, ' ') || 'خدمات';
+    let g = svcMap.get(name);
+    if (!g) {
+      g = { name, lines: [], account: mainAccount, sub: 0, on: true, qtyText: '', priceText: '', totalText: '', sel: null };
+      svcMap.set(name, g);
+      svcGroups.push(g);
+    }
+    g.lines.push(r);
+  });
+
+  function svcLineTotal(r) {
+    const t = String(r.totalText).trim();
+    return t === '' ? mParse(r.qtyText) * mParse(r.priceText) : mParse(r.totalText);
+  }
+  function svcDates(g) {
+    const seen = [];
+    g.lines.forEach((r) => {
+      if (r.on && !seen.includes(r.date)) seen.push(r.date);
+    });
+    return seen;
+  }
+  function syncGroup(g) {
+    const q = g.lines.reduce((s, r) => s + mParse(r.qtyText), 0);
+    const t = g.lines.reduce((s, r) => s + svcLineTotal(r), 0);
+    g.qtyText = mNum(q);
+    g.totalText = mMoney(t);
+    g.priceText = mMoney(q > 0 ? t / q : 0);
+  }
+  // تعديل الكمية أو الإجمالي على بند متكرر بيتوزّع على سطوره بنفس النسبة
+  function scaleGroup(g, qty, total) {
+    const oldQty = g.lines.reduce((s, r) => s + mParse(r.qtyText), 0);
+    const oldTotal = g.lines.reduce((s, r) => s + svcLineTotal(r), 0);
+    if (qty > 0 && oldQty > 0 && Math.abs(qty - oldQty) > 0.0005) {
+      const k = qty / oldQty;
+      g.lines.forEach((r) => {
+        r.qtyText = mNum(mParse(r.qtyText) * k);
+        r.totalText = mMoney(svcLineTotal(r) * k);
+        r.totalManual = true;
+      });
+    }
+    if (total >= 0 && oldTotal > 0 && Math.abs(total - oldTotal) > 0.005) {
+      const k = total / oldTotal;
+      g.lines.forEach((r) => {
+        r.totalText = mMoney(svcLineTotal(r) * k);
+        r.totalManual = true;
+      });
+    }
+    g.lines.forEach((r) => {
+      const q = mParse(r.qtyText);
+      r.priceText = mMoney(q > 0 ? svcLineTotal(r) / q : 0);
+    });
+    syncGroup(g);
+  }
+
+  // الحساب اللي يتختار لبند خدمة بيتكتب على كل سطوره (كل الأيام)
+  function setGroupAccount(g, account, sub) {
+    g.account = account;
+    g.sub = sub || 0;
+    g.lines.forEach((r) => {
+      r.account = g.account;
+      r.sub = g.sub;
+    });
+    if (g.sel) g.sel.value = g.account + ':' + g.sub;
+  }
+
+  let svcItemSel = null;
+  const svcCells = [];
+  let svcFocus = null; // آخر بند خدمة اتلمس حسابه — الحساب الجديد بيتحط عليه
+
+  if (svcGroups.length) {
+    svcGroups.forEach(syncGroup);
+    content.appendChild(
+      impSection('بنود الخدمات', 'الاسم المتكرر في سطر واحد — اختار حساب كل بند، والباقي بيتحسب لوحده')
+    );
+    const svc = impTable([
+      { text: 'استيراد', cls: 'c-on' },
+      { text: 'بند الخدمة' },
+      { text: 'الأيام', cls: 'c-num' },
+      { text: 'الكمية', cls: 'c-num' },
+      { text: 'السعر', cls: 'c-num' },
+      { text: 'الإجمالي', cls: 'c-num' },
+      { text: 'الحساب' },
+      { text: 'الفواتير' },
+    ]);
+    svc.scroll.classList.add('short');
+    content.appendChild(svc.scroll);
+
+    svcGroups.forEach((g) => {
+      const tr = document.createElement('tr');
+
+      const tdOn = document.createElement('td');
+      tdOn.className = 'c-on';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = g.on;
+      cb.addEventListener('change', () => {
+        g.on = cb.checked;
+        g.lines.forEach((r) => (r.on = g.on));
+        tr.classList.toggle('off', !g.on);
+        refresh();
+      });
+      tdOn.appendChild(cb);
+
+      const tdName = document.createElement('td');
+      tdName.className = 'imp-note';
+      const nm = document.createElement('b');
+      nm.textContent = g.name;
+      tdName.appendChild(nm);
+
+      const tdDays = document.createElement('td');
+      tdDays.className = 'imp-num imp-days';
+      const daySet = [];
+      g.lines.forEach((r) => {
+        if (!daySet.includes(r.date)) daySet.push(r.date);
+      });
+      tdDays.textContent = mNum(daySet.length);
+
+      const svcNum = (key, cls) => {
+        const td = document.createElement('td');
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.className = 'imp-num ' + cls;
+        inp.inputMode = 'decimal';
+        inp.value = g[key];
+        inp.addEventListener('change', () => {
+          if (key === 'qtyText') scaleGroup(g, mParse(inp.value), -1);
+          else scaleGroup(g, -1, mParse(inp.value));
+          inp.value = g[key];
+          total.inp.value = g.totalText;
+          price.inp.value = g.priceText;
+          refresh();
+        });
+        inp.addEventListener('blur', () => {
+          inp.value = g[key];
+        });
+        td.appendChild(inp);
+        return { td, inp };
+      };
+      const qty = svcNum('qtyText', 'qty');
+      const price = svcNum('priceText', 'price');
+      price.inp.readOnly = true;
+      price.inp.classList.add('imp-ro');
+      const total = svcNum('totalText', 'total');
+
+      const tdAcc = document.createElement('td');
+      tdAcc.className = 'imp-acc';
+      // الحساب اللي يتختار للبند بيتكتب على كل سطوره في كل الأيام
+      g.sel = accPicker(g, () => {
+        setGroupAccount(g, g.account, g.sub);
+        refresh();
+      });
+      g.sel.addEventListener('focus', () => {
+        svcFocus = g;
+        paintSvcTarget();
+      });
+      tdAcc.appendChild(g.sel);
+
+      const tdInv = document.createElement('td');
+      const invSpan = document.createElement('span');
+      invSpan.className = 'imp-inv';
+      tdInv.appendChild(invSpan);
+      svcCells.push({ g, span: invSpan });
+
+      tr.append(tdOn, tdName, tdDays, qty.td, price.td, total.td, tdAcc, tdInv);
+      svc.tbody.appendChild(tr);
+    });
+
+    // ---------- شريط تحت جدول الخدمات: الصنف + حساب جديد ----------
+    const foot = document.createElement('div');
+    foot.className = 'imp-svc-foot';
+
+    const itemWrap = document.createElement('div');
+    itemWrap.className = 'imp-svc-item';
+    const itemLabel = document.createElement('span');
+    itemLabel.textContent = 'سطور الخدمة تتحط على صنف:';
+    svcItemSel = document.createElement('select');
+    const items = ((invState.lists && invState.lists.items) || []).slice();
+    items.sort((a, b) => (a.service === b.service ? 0 : a.service ? -1 : 1));
+    items.forEach((it) => {
+      const o = document.createElement('option');
+      o.value = String(it.id);
+      o.textContent = it.service ? it.name + ' — خدمة' : it.name;
+      svcItemSel.appendChild(o);
+    });
+    const svcNamed = items.find((it) => String(it.name || '').trim() === 'خدمات');
+    if (svcNamed) svcItemSel.value = String(svcNamed.id);
+    itemWrap.append(itemLabel, svcItemSel);
+    foot.appendChild(itemWrap);
+
+    const addWrap = document.createElement('div');
+    addWrap.className = 'imp-svc-add';
+    const addLabel = document.createElement('span');
+    addLabel.textContent = 'حساب جديد:';
+    const addInput = document.createElement('input');
+    addInput.type = 'text';
+    addInput.placeholder = 'اسم الحساب';
+    const addBtn = button('إضافة الحساب', '', async () => {
+      const name = addInput.value.trim();
+      if (!name) {
+        err.textContent = 'اكتب اسم الحساب الجديد';
+        addInput.focus();
+        return;
+      }
+      addBtn.disabled = true;
+      try {
+        setLists(await invoke('add_entry', { kind: 'accounts', name }));
+        const added = ((invState.lists && invState.lists.accounts) || []).find(
+          (a) => String(a.name || '').trim() === name
+        );
+        const target = svcFocus || svcGroups[0];
+        if (added && target) setGroupAccount(target, added.id, 0);
+        refreshAccSelects();
+        if (added && target && target.sel) target.sel.value = added.id + ':0';
+        addInput.value = '';
+        err.textContent = '';
+        setStatus(target ? 'تمت إضافة الحساب «' + name + '» واتحط على بند «' + target.name + '»' : 'تمت إضافة الحساب «' + name + '»');
+        refresh();
+      } catch (e) {
+        err.textContent = typeof e === 'string' ? e : (e && e.message) || String(e);
+      } finally {
+        addBtn.disabled = false;
+      }
+    });
+    addWrap.append(addLabel, addInput, addBtn);
+    foot.appendChild(addWrap);
+
+    const targetNote = document.createElement('div');
+    targetNote.className = 'imp-svc-target';
+    foot.appendChild(targetNote);
+    content.appendChild(foot);
+
+    function paintSvcTarget() {
+      targetNote.textContent = svcFocus
+        ? 'الحساب الجديد هيتحط على بند «' + svcFocus.name + '»'
+        : 'الحساب الجديد هيتحط على بند «' + (svcGroups[0] ? svcGroups[0].name : '') + '»';
+    }
+    paintSvcTarget();
+  }
   // ---------- الرصيد الافتتاحي للمخزون ----------
   if (opening.length) {
     content.appendChild(
@@ -745,6 +1026,93 @@ function openMatchingDialog(prev) {
     });
   }
 
+  // ---------- أيام قديمة اتغيّرت في matching ----------
+  // اليوم اللي اتستورد قبل كده وأرقامه بقت مختلفة: بنعرض الفرق بس، ولو المستخدم علّم
+  // عليه بيتضاف الفرق كفاتورة تعديل — اليوم كله مش بيتكرر.
+  const changedDays = (prev.changed || []).map((c) => ({
+    key: c.key,
+    date: c.date,
+    sale: !!c.sale,
+    kindLabel: c.kind_label || (c.sale ? 'ذبح' : 'شراء'),
+    oldText: c.old_text || '',
+    newText: c.new_text || '',
+    diffText: c.diff_text || '',
+    lessText: c.less_text || '',
+    note: c.note || '',
+    diffTotalText: c.diff_total_text || '',
+    hasLines: (c.lines || []).length > 0,
+    on: false,
+  }));
+  if (changedDays.length) {
+    content.appendChild(
+      impSection(
+        'أيام قديمة اتغيّرت',
+        'اتستيردت قبل كده والأرقام في matching بقت مختلفة — علّم لو عايز تضيف الفرق بس كفاتورة تعديل'
+      )
+    );
+    const ch = impTable([
+      { text: 'تعديل', cls: 'c-on' },
+      { text: 'اليوم' },
+      { text: 'النوع' },
+      { text: 'اللي اتستورد' },
+      { text: 'اللي في الملف' },
+      { text: 'الفرق' },
+      { text: 'الإجمالي', cls: 'c-num' },
+      { text: 'ملاحظة' },
+    ]);
+    ch.scroll.classList.add('short');
+    content.appendChild(ch.scroll);
+    changedDays.forEach((c) => {
+      const tr = document.createElement('tr');
+      const tdOn = document.createElement('td');
+      tdOn.className = 'c-on';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = false;
+      cb.disabled = !c.hasLines;
+      cb.title = c.hasLines
+        ? 'علّم لو عايز تضيف الفرق بس كفاتورة تعديل'
+        : 'مفيش كميات تتحط كفرق — ده تغيير في السعر أو في سطور الخدمة';
+      cb.addEventListener('change', () => {
+        c.on = cb.checked;
+        tr.classList.toggle('off', !c.on);
+        refresh();
+      });
+      tdOn.appendChild(cb);
+
+      const tdDate = document.createElement('td');
+      tdDate.textContent = isoToDmy(c.date);
+      const tdKind = document.createElement('td');
+      tdKind.textContent = c.kindLabel;
+      const tdOld = document.createElement('td');
+      tdOld.className = 'imp-old';
+      tdOld.textContent = c.oldText;
+      const tdNew = document.createElement('td');
+      tdNew.className = 'imp-old';
+      tdNew.textContent = c.newText;
+      const tdDiff = document.createElement('td');
+      tdDiff.className = 'imp-diff';
+      const plus = document.createElement('b');
+      plus.textContent = c.diffText || '—';
+      tdDiff.appendChild(plus);
+      if (c.lessText) {
+        const less = document.createElement('span');
+        less.className = 'imp-less';
+        less.textContent = ' (ناقص في الملف: ' + c.lessText + ' — مش بيتشال)';
+        tdDiff.appendChild(less);
+      }
+      const tdTotal = document.createElement('td');
+      tdTotal.className = 'c-num';
+      tdTotal.textContent = c.diffTotalText || '—';
+      const tdNote = document.createElement('td');
+      tdNote.className = 'imp-old';
+      tdNote.textContent = c.note || '';
+      tr.append(tdOn, tdDate, tdKind, tdOld, tdNew, tdDiff, tdTotal, tdNote);
+      if (!c.hasLines) tr.classList.add('off');
+      ch.tbody.appendChild(tr);
+    });
+  }
+
   // ---------- ملخص الفواتير ----------
   const plan = document.createElement('div');
   plan.className = 'imp-plan';
@@ -825,16 +1193,18 @@ function openMatchingDialog(prev) {
     return out;
   }
 
+  // نفس صيغة الباك-إند: الحيوانات «شراء 4 خـ * 78»، والخدمات نص الملاحظات زي ما هو
   function groupNotes(g) {
-    const parts = [];
+    const animals = [];
+    const services = [];
     groupLines(g).forEach((l) => {
-      if (l.service) {
-        parts.push((Math.abs(l.qty - 1) > 1e-9 ? mNum(l.qty) + ' ' : '') + l.label + ' * ' + mThousands(l.price));
-      } else {
-        parts.push(mNum(l.qty) + ' ' + l.letter + ' * ' + mThousands(l.price));
-      }
+      if (l.service) services.push(l.label);
+      else animals.push(mNum(l.qty) + ' ' + l.letter + ' * ' + mThousands(l.price));
     });
-    return parts.length ? 'شراء ' + parts.join(' + ') : '';
+    const head = animals.length ? 'شراء ' + animals.join(' + ') : '';
+    const tail = services.join(' + ');
+    if (!head) return tail;
+    return tail ? head + ' + ' + tail : head;
   }
 
   function saleCount() {
@@ -847,8 +1217,13 @@ function openMatchingDialog(prev) {
   const confirmBtn = button('تأكيد الاستيراد', 'primary', async () => {
     const chosen = rows.filter((r) => r.on && !r.carry);
     const chosenDays = days.filter((d) => d.on);
-    if (!chosen.length && !chosenDays.length) {
+    const chosenChanged = changedDays.filter((c) => c.on && c.hasLines).map((c) => c.key);
+    if (!chosen.length && !chosenDays.length && !chosenChanged.length) {
       err.textContent = 'اختار سطر واحد على الأقل';
+      return;
+    }
+    if (!treasuryList.length) {
+      err.textContent = 'مفيش خزينة في البرنامج — اعمل خزينة الأول';
       return;
     }
     const lines = chosen.map((r) => ({
@@ -860,8 +1235,9 @@ function openMatchingDialog(prev) {
       price: String(r.priceText),
       total: String(r.totalText),
       note: r.note || '',
-      account: r.kind === 'service' ? r.account || 0 : 0,
-      sub: r.kind === 'service' ? r.sub || 0 : 0,
+      // الحساب جاي من القايمة اللي جنب السطر نفسه (0 = الحساب الرئيسي)
+      account: r.account || 0,
+      sub: r.sub || 0,
     }));
     const openingLines = opening.map((o) => ({ kind: o.kind, qty: String(o.qtyText), date: o.date || '' }));
     const slaughter = chosenDays.map((d) => ({
@@ -875,12 +1251,27 @@ function openMatchingDialog(prev) {
     }));
     confirmBtn.disabled = true;
     try {
+      // مفيش أي نافذة سؤال: كل حساب اتظبط جوه الشاشة قبل التأكيد.
+      // صنف سطور الخدمة كمان متختار من الشاشة نفسها.
+      let serviceItem = null;
+      if (lines.some((l) => l.kind === 'service')) {
+        serviceItem = Number(svcItemSel && svcItemSel.value) || null;
+        if (!serviceItem) {
+          err.textContent = 'اختار الصنف اللي سطور الخدمة تتحط عليه';
+          confirmBtn.disabled = false;
+          return;
+        }
+      }
       const out = await invoke('matching_commit', {
+        path: prev.path || '',
         date: prev.invoice_date || '',
         file: prev.file_name || '',
         lines,
         slaughter,
         opening: openingLines,
+        serviceItem,
+        treasury: Number(treasurySel.value) || null,
+        changed: chosenChanged,
       });
       closeDialog();
       const first = (out.invoices || []).find((i) => i.kind === 0) || (out.invoices || [])[0];
@@ -900,9 +1291,20 @@ function openMatchingDialog(prev) {
         span.className = 'imp-inv muted';
         return;
       }
-      const acc = r.kind === 'service' ? r.account || mainAccount : mainAccount;
-      const sub = r.kind === 'service' ? r.sub || 0 : 0;
+      const acc = r.account || mainAccount;
+      const sub = r.sub || 0;
       span.textContent = isoToDmy(r.date) + ' — ' + accountLabel(acc, sub);
+      span.className = 'imp-inv';
+    });
+    // بند الخدمة: عدد الأيام اللي دخلت + الحساب
+    svcCells.forEach(({ g, span }) => {
+      if (!g.on) {
+        span.textContent = 'مش داخل';
+        span.className = 'imp-inv muted';
+        return;
+      }
+      const n = svcDates(g).length;
+      span.textContent = n + (n === 1 ? ' يوم' : ' أيام') + ' — ' + accountLabel(g.account || mainAccount, g.sub || 0);
       span.className = 'imp-inv';
     });
     planBody.textContent = '';
@@ -957,13 +1359,20 @@ function openMatchingDialog(prev) {
     ltValue.textContent = mMoney(invoiceTotal);
     lineTotal.append(ltLabel, ltValue);
 
-    lineCount.textContent =
+    let counts =
       'فواتير شراء: ' +
       groups.filter((g) => groupLines(g).length).length +
       ' • بنود: ' +
       lineCountAll +
       ' • فواتير بيع (ذبح، زيرو): ' +
       saleCount();
+    // أيام قديمة معلّمة: الفرق بيتضاف كفاتورة تعديل لوحده (مش داخل في إجمالي الفواتير اللي فوق)
+    const changedChecked = changedDays.filter((c) => c.on);
+    if (changedChecked.length) {
+      const adjMoney = changedChecked.reduce((sum, c) => sum + mParse(c.diffTotalText), 0);
+      counts += ' • فواتير تعديل: ' + changedChecked.length + ' بإجمالي ' + mMoney(adjMoney);
+    }
+    lineCount.textContent = counts;
 
     const diff = invoiceTotal - fileTotal;
     const same = Math.abs(diff) < 0.005;
@@ -977,7 +1386,10 @@ function openMatchingDialog(prev) {
 
     const firstGroup = groups.find((g) => groupLines(g).length);
     notesValue.textContent = firstGroup ? groupNotes(firstGroup) : '—';
-    confirmBtn.disabled = (!lineCountAll && !saleCount()) || !prev.main_account;
+    confirmBtn.disabled =
+      (!lineCountAll && !saleCount() && !changedDays.some((c) => c.on)) ||
+      !prev.main_account ||
+      !treasuryList.length;
   }
 
   if (!prev.main_account) {

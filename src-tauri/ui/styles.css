@@ -1177,6 +1177,9 @@ input.bad { border-color: #b03a2e; background: #fdf0ee; }
 .dialog.wide { width: 1240px; max-width: calc(100vw - 40px); }
 
 .imp-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+.imp-newacc { display: flex; gap: 8px; align-items: stretch; }
+.imp-newacc input[type="text"] { flex: 1 1 auto; min-width: 0; }
+.imp-newacc button { white-space: nowrap; }
 .imp-hint { font-size: 12px; color: var(--green-dark); background: var(--green-soft); border-radius: 8px; padding: 5px 9px; margin-bottom: 8px; line-height: 1.6; }
 .imp-none {
   font-size: 14px; color: var(--ink); background: var(--surface-alt);
@@ -1217,6 +1220,44 @@ input.bad { border-color: #b03a2e; background: #fdf0ee; }
 .imp-table .imp-acc select { min-width: 130px; }
 .imp-table td select { min-width: 92px; }
 .imp-acc-fixed { color: var(--muted); font-size: 12px; white-space: nowrap; }
+/* اختيار الحساب جنب كل سطر جوه شاشة الاستيراد */
+.imp-table .imp-acc-sel { min-width: 128px; }
+.imp-table input.imp-ro { background: var(--bg); color: var(--muted); }
+.imp-days { color: var(--muted); font-size: 12px; }
+.imp-warn {
+  font-size: 12px;
+  color: #8a4b00;
+  background: #fdf3e2;
+  border: 1px solid #f0dcbb;
+  border-radius: 8px;
+  padding: 6px 10px;
+  margin-bottom: 8px;
+  line-height: 1.7;
+}
+/* الخزينة في ترويسة الاستيراد */
+.imp-fixed.imp-treasury select { min-width: 150px; }
+/* أيام قديمة اتغيّرت */
+.imp-table .imp-old { font-size: 12px; color: var(--muted); }
+.imp-table .imp-diff b { color: var(--green-dark); }
+.imp-table .imp-diff .imp-less { color: #8a4b00; font-size: 11px; }
+/* شريط صنف الخدمات + الحساب الجديد تحت جدول بنود الخدمات */
+.imp-svc-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  align-items: center;
+  margin-top: 8px;
+  padding: 8px 10px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 13px;
+}
+.imp-svc-item, .imp-svc-add { display: flex; align-items: center; gap: 8px; }
+.imp-svc-item select { min-width: 170px; }
+.imp-svc-add input[type="text"] { width: 170px; }
+.imp-svc-target { font-size: 12px; color: var(--muted); margin-inline-start: auto; }
+
 .imp-who { color: var(--muted); white-space: nowrap; }
 .imp-inv { font-size: 12px; color: var(--green-dark); white-space: nowrap; }
 .imp-inv.muted { color: var(--muted); }

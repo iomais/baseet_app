@@ -936,15 +936,16 @@ impl Store {
             .file_name()
             .map(|n| n.to_string_lossy().to_string())
             .unwrap_or_default();
-        let (seen, last, opened) = self
+        let (seen, last, opened, snaps) = self
             .settings
             .matching_import
             .as_ref()
-            .map(|m| (m.seen.clone(), m.at.clone(), m.opened))
+            .map(|m| (m.seen.clone(), m.at.clone(), m.opened, m.days.clone()))
             .unwrap_or_default();
         // أول استيراد = مفيش أي فاتورة محفوظة ومفيش رصيد افتتاحي اتسجل قبل كده
         let first_import = !opened && !self.db.invoices.iter().any(|i| i.saved);
-        let mut preview = crate::matching::build_preview(&self.db, &name, &file, &seen, &last, first_import);
+        let mut preview =
+            crate::matching::build_preview(&self.db, &name, &file, &seen, &last, first_import, &snaps);
         preview.path = path.to_string_lossy().to_string();
         Ok(preview)
     }
@@ -956,7 +957,7 @@ impl Store {
         lines: &[crate::matching::OpeningLine],
         treasury: &[crate::matching::OpeningTreasuryLine],
     ) -> Result<crate::matching::OpeningOutcome, String> {
-        use crate::matching::{all_day_keys, ensure_item, parse_file, OPENING_TYPES};
+        use crate::matching::{all_day_keys, existing_type_item, parse_file, OPENING_TYPES};
 
         // الاستيراد بيغيّر ترتيب الفواتير، فتعديلات الشاشة المعلقة بترجع الأول
         self.sess.discard(&mut self.db);
@@ -967,7 +968,6 @@ impl Store {
             .map(|n| n.to_string_lossy().to_string())
             .unwrap_or_default();
 
-        let mut created: Vec<String> = Vec::new();
         let mut parts: Vec<String> = Vec::new();
         for l in lines {
             let Some(t) = OPENING_TYPES.iter().find(|t| t.kind == l.kind) else {
@@ -975,7 +975,7 @@ impl Store {
             };
             // الرصيد الافتتاحي ما ينفعش يكون بالسالب
             let qty = crate::text::parse_num(&l.qty).unwrap_or(0.0).max(0.0);
-            let item = ensure_item(&mut self.db, t.aliases, t.name, false, &mut created)?;
+            let item = existing_type_item(&self.db, t.kind)?;
             if let Some(it) = self.db.items.iter_mut().find(|i| i.id == item) {
                 it.opening = qty;
             }
@@ -1025,11 +1025,18 @@ impl Store {
                 all.push(k.clone());
             }
         }
+        let snaps = self
+            .settings
+            .matching_import
+            .as_ref()
+            .map(|m| m.days.clone())
+            .unwrap_or_default();
         self.settings.matching_import = Some(crate::settings::MatchingImport {
             at: chrono::Local::now().format("%Y-%m-%d %H:%M").to_string(),
             file: name,
             seen: all,
             opened: true,
+            days: snaps,
         });
         self.save_settings()?;
 
@@ -1047,7 +1054,6 @@ impl Store {
         Ok(crate::matching::OpeningOutcome {
             message,
             opening_note,
-            created_items: created,
             treasury_note,
             days: days.len(),
         })
@@ -1061,10 +1067,14 @@ impl Store {
         slaughter: &[crate::matching::SlaughterLine],
         opening: &[crate::matching::OpeningLine],
         file: &str,
+        picked_service_item: Option<u32>,
+        picked_treasury: Option<u32>,
+        changed: &[String],
+        path: &std::path::Path,
     ) -> Result<crate::matching::ImportOutcome, String> {
         use crate::matching::{
-            ensure_item, ensure_service_item, group_lines, group_notes, group_plan, slaughter_notes,
-            slaughter_plan, ImportInvoice, ImportOutcome, ALIAS_RICE, ITEM_RICE, TYPES,
+            existing_type_item, group_lines, group_notes, group_plan, item_exists, item_name,
+            service_item, slaughter_notes, slaughter_plan, ImportInvoice, ImportOutcome, TYPES,
         };
 
         // الاستيراد بيغيّر ترتيب الفواتير، فتعديلات الشاشة المعلقة بترجع الأول
@@ -1077,26 +1087,46 @@ impl Store {
         if groups.is_empty() && slaughter.is_empty() {
             return Err("مفيش سطور مختارة للاستيراد".into());
         }
-        // نقدي = بيحرّك خزينة، فلازم خزينة. «درج النقدية» الأول، وبعدها لو فيه خزينة واحدة بس
-        let treasury = crate::invoice::default_treasury(&self.db).or_else(|| {
-            if self.db.treasuries.len() == 1 {
-                self.db.treasuries.first().map(|t| t.id)
-            } else {
-                None
+        // صنف الخدمات: «خدمات» لو موجود، وإلا اللي المستخدم اختاره. مفيش إنشاء صنف في أي حالة.
+        let has_services = groups.iter().any(|g| !g.services.is_empty());
+        let svc_item = if has_services {
+            match picked_service_item
+                .filter(|id| item_exists(&self.db, *id))
+                .or_else(|| service_item(&self.db))
+            {
+                Some(id) => Some(id),
+                None => {
+                    return Err(
+                        "مفيش صنف خدمي اسمه «خدمات». اختار الصنف اللي سطور الخدمات تتحط عليه، أو اعمل صنف «خدمات» من تبويب الأصناف والحسابات والخزائن.".to_string(),
+                    )
+                }
             }
-        });
-        let saved = treasury.is_some();
+        } else {
+            None
+        };
+        // نقدي = بيحرّك خزينة، فلازم خزينة متختارة. مفيش فواتير مسودة من الاستيراد خالص:
+        // من غير خزينة الاستيراد بيقف برسالة، عشان مفيش يوم يتسجل مرتين بعد كده.
+        let treasury = picked_treasury
+            .filter(|id| self.db.treasuries.iter().any(|t| t.id == *id))
+            .or_else(|| crate::matching::default_treasury_id(&self.db));
+        let Some(treasury) = treasury else {
+            return Err(
+                "اختار الخزينة الأول — الاستيراد مش بيعمل فواتير مسودة. اعمل خزينة من تبويب الأصناف والحسابات والخزائن."
+                    .to_string(),
+            );
+        };
+        let treasury = Some(treasury);
+        let saved = true;
 
         // الرصيد الافتتاحي للمخزون: بيتسجل على الصنف نفسه قبل أي فاتورة،
         // عشان المشتريات تفضل مجموع matching بالظبط والمخزون ما يطلعش سالب
         let mut opening_note = String::new();
-        let mut created: Vec<String> = Vec::new();
         for o in opening {
             let qty = crate::text::parse_num(&o.qty).unwrap_or(0.0);
             let Some(t) = TYPES.iter().find(|t| t.kind == o.kind && !t.service) else {
                 continue;
             };
-            let item = ensure_item(&mut self.db, t.aliases, t.name, t.service, &mut created)?;
+            let item = existing_type_item(&self.db, t.kind)?;
             if let Some(it) = self.db.items.iter_mut().find(|i| i.id == item) {
                 it.opening = qty;
             }
@@ -1109,15 +1139,16 @@ impl Store {
         }
         let mut invoices: Vec<ImportInvoice> = Vec::new();
         let mut total = 0.0f64;
+        let mut service_lines = 0usize;
 
         for g in &groups {
             let mut inv_lines: Vec<Line> = Vec::new();
             for (kind, qty, price, is_service) in group_plan(g) {
                 let item = if is_service {
-                    ensure_service_item(&mut self.db, &kind, &mut created)?
+                    service_lines += g.service_count;
+                    svc_item.ok_or("مفيش صنف خدمي للاستيراد")?
                 } else {
-                    let t = TYPES.iter().find(|t| t.kind == kind).ok_or("نوع غير معروف")?;
-                    ensure_item(&mut self.db, t.aliases, t.name, t.service, &mut created)?
+                    existing_type_item(&self.db, &kind)?
                 };
                 inv_lines.push(Line { item, qty, price });
             }
@@ -1171,12 +1202,7 @@ impl Store {
             }
             let mut inv_lines: Vec<Line> = Vec::new();
             for (kind, qty) in plan {
-                let item = if kind == "rice" {
-                    ensure_item(&mut self.db, &ALIAS_RICE, ITEM_RICE, false, &mut created)?
-                } else {
-                    let t = TYPES.iter().find(|t| t.kind == kind).ok_or("نوع غير معروف")?;
-                    ensure_item(&mut self.db, t.aliases, t.name, t.service, &mut created)?
-                };
+                let item = existing_type_item(&self.db, &kind)?;
                 // كل حاجة بسعر زيرو: بيع تبرع
                 inv_lines.push(Line { item, qty, price: 0.0 });
             }
@@ -1210,6 +1236,93 @@ impl Store {
             sales += 1;
         }
 
+        // أيام قديمة اتغيّرت في matching: بنضيف الفرق بس كفاتورة تعديل، مش اليوم كله
+        let mut adjusted = 0usize;
+        if !changed.is_empty() {
+            let text = fs::read_to_string(path).map_err(|e| format!("تعذّر قراءة الملف: {}", e))?;
+            let parsed = crate::matching::parse_file(&text)?;
+            let snaps = self
+                .settings
+                .matching_import
+                .as_ref()
+                .map(|m| m.days.clone())
+                .unwrap_or_default();
+            for key in changed {
+                let Some((day_kind, day)) = key.split_once('|') else { continue };
+                let Some(snap) = snaps.iter().find(|d| &d.key == key) else { continue };
+                let sale = day_kind == "sale";
+                let now = if sale {
+                    crate::matching::sale_day_sums(&parsed, day)
+                } else {
+                    crate::matching::buy_day_sums(&parsed, day)
+                };
+                let mut diff: Vec<crate::matching::ChangedLine> = Vec::new();
+                for (kind, oq, nq, nt) in [
+                    (crate::matching::KIND_SHEEP, snap.sheep, now.sheep, now.sheep_total),
+                    (crate::matching::KIND_GOATS, snap.goats, now.goats, now.goats_total),
+                    (crate::matching::KIND_COWS, snap.cows, now.cows, now.cows_total),
+                ] {
+                    let dq = nq - oq;
+                    if dq <= 0.0005 {
+                        continue;
+                    }
+                    let price = if sale { 0.0 } else if nq > 0.0 { nt / nq } else { 0.0 };
+                    diff.push(crate::matching::ChangedLine {
+                        kind: kind.to_string(),
+                        qty: dq,
+                        price,
+                        total: dq * price,
+                    });
+                }
+                if diff.is_empty() {
+                    continue;
+                }
+                let mut inv_lines: Vec<Line> = Vec::new();
+                for d in &diff {
+                    inv_lines.push(Line {
+                        item: existing_type_item(&self.db, &d.kind)?,
+                        qty: d.qty,
+                        price: d.price,
+                    });
+                }
+                let notes = crate::matching::changed_notes(day, sale, &diff);
+                let inv = Invoice {
+                    kind: if sale { 1 } else { 0 },
+                    no: 0,
+                    date: day.to_string(),
+                    account: Some(main_account),
+                    sub: None,
+                    treasury,
+                    notes,
+                    credit: false,
+                    lines: inv_lines,
+                    saved: true,
+                    draft: false,
+                };
+                let pos = place_invoice(&mut self.db, inv);
+                let now_lines = self.db.invoices[pos].lines.clone();
+                for l in &now_lines {
+                    if !sale {
+                        crate::invoice::remember_price(&mut self.db, l.item, l.price);
+                        total += l.qty * l.price;
+                    }
+                }
+                self.sess.kind = if sale { 1 } else { 0 };
+                self.sess.cur = pos;
+                let view = self.sess.view(&self.db);
+                invoices.push(ImportInvoice {
+                    pos: pos as i32,
+                    kind: if sale { 1 } else { 0 },
+                    no: view.no,
+                    total_text: view.total_text.clone(),
+                    notes: view.notes.clone(),
+                    lines: view.lines.len(),
+                    view,
+                });
+                adjusted += 1;
+            }
+        }
+
         if invoices.is_empty() {
             return Err("مفيش سطور مختارة للاستيراد".into());
         }
@@ -1235,17 +1348,61 @@ impl Store {
                     all.push(key);
                 }
             }
+            // صور الأيام: بنحدّثها من الملف نفسه بعد ما اليوم اتستورد أو اتعدّل،
+            // عشان المرة الجاية نعرف بالظبط إيه اللي زاد. اليوم اللي مش في الملف بيفضل زي ما هو.
+            let mut snaps: Vec<crate::settings::SeenDay> = self
+                .settings
+                .matching_import
+                .as_ref()
+                .map(|m| m.days.clone())
+                .unwrap_or_default();
+            if let Ok(text) = fs::read_to_string(path) {
+                if let Ok(parsed) = crate::matching::parse_file(&text) {
+                    for key in &all {
+                        if !crate::matching::has_day(&parsed, key) {
+                            continue;
+                        }
+                        let Some((day_kind, day)) = key.split_once('|') else { continue };
+                        let sale = day_kind == "sale";
+                        let sums = if sale {
+                            crate::matching::sale_day_sums(&parsed, day)
+                        } else {
+                            crate::matching::buy_day_sums(&parsed, day)
+                        };
+                        let snap = crate::settings::SeenDay {
+                            key: key.clone(),
+                            sheep: sums.sheep,
+                            goats: sums.goats,
+                            cows: sums.cows,
+                            sheep_total: sums.sheep_total,
+                            goats_total: sums.goats_total,
+                            cows_total: sums.cows_total,
+                            total: if sale { 0.0 } else { sums.total },
+                        };
+                        match snaps.iter_mut().find(|d| &d.key == key) {
+                            Some(d) => *d = snap,
+                            None => snaps.push(snap),
+                        }
+                    }
+                }
+            }
             self.settings.matching_import = Some(crate::settings::MatchingImport {
                 at: chrono::Local::now().format("%Y-%m-%d %H:%M").to_string(),
                 file: file.to_string(),
                 seen: all,
                 opened: true,
+                days: snaps,
             });
             self.save_settings()?;
         }
 
+        let svc_name = svc_item.map(|id| item_name(&self.db, id)).unwrap_or_default();
         let message = if !saved {
-            "الفواتير اتكوّنت كمسودات — اختار الخزينة واضغط حفظ الفاتورة".to_string()
+            let mut m = "الفواتير اتكوّنت كمسودات — اختار الخزينة واضغط حفظ الفاتورة".to_string();
+            if service_lines > 0 {
+                m.push_str(&format!(" | {} سطر خدمة على صنف «{}»", service_lines, svc_name));
+            }
+            m
         } else {
             let buys = invoices.iter().filter(|i| i.kind == 0).count();
             let first = invoices.iter().find(|i| i.kind == 0);
@@ -1256,6 +1413,16 @@ impl Store {
             if sales > 0 {
                 msg.push_str(&format!(" + {} فاتورة بيع للذبح بسعر زيرو", sales));
             }
+            if adjusted > 0 {
+                msg.push_str(&format!(" + {} فاتورة تعديل لأيام قديمة اتغيّرت", adjusted));
+            }
+            if service_lines > 0 {
+                msg.push_str(&format!(
+                    " و{} سطر خدمة على صنف «{}»",
+                    service_lines,
+                    svc_name
+                ));
+            }
             format!("تم الاستيراد: {}", msg)
         };
 
@@ -1264,7 +1431,8 @@ impl Store {
             saved,
             total_text: crate::text::fmt_money(total),
             opening_note,
-            created_items: created,
+            service_lines,
+            service_item_name: svc_name,
             message,
         })
     }
