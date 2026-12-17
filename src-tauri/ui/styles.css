@@ -572,12 +572,17 @@ textarea,
 html, body { font-size: 13.5px; background: var(--bg); }
 
 /* ---------- الشريط العلوي ---------- */
+/* الشريط العلوي: الارتفاع كله مشتق من --bar-h، والزرارين بنسب منه (زي الصورة المرجعية):
+   ارتفاع الزر = ٦٤٪ من ارتفاع الشريط، مربع (١ : ١)، ومتوسّط رأسيًا. */
 .topbar {
+  --bar-h: 42px;
+  --btn-h-ratio: 0.64;
+  --btn-aspect: 1 / 1;
   background: #fbfaf5;
   border-bottom: 1px solid var(--border);
   padding: 12px 8px 0;
   gap: 8px;
-  min-height: 56px;
+  min-height: calc(var(--bar-h) + 13px);
   align-items: stretch;
 }
 .brand { display: none; }
@@ -585,6 +590,8 @@ html, body { font-size: 13.5px; background: var(--bg); }
 .tabs { margin-inline-start: auto; gap: 2px; align-items: stretch; }
 .tab {
   border-radius: 0;
+  box-sizing: border-box;
+  height: var(--bar-h);
   padding: 12px 12px 9px;
   font-size: 13.5px;
   color: #3d3d38;
@@ -927,7 +934,11 @@ html, body { font-size: 13.5px; background: var(--bg); }
 
 /* الشريط العلوي: التبويبات على اليمين والترس لوحده على الشمال */
 .tabs { margin-inline-start: 0; margin-inline-end: auto; }
-.gear-wrap { display: inline-flex; align-self: stretch; margin-block: 3px; }
+.gear-wrap {
+  display: inline-flex;
+  align-self: center;
+  height: calc(var(--bar-h) * var(--btn-h-ratio));
+}
 .topbar > .gear-wrap > .gear {
   background: transparent;
   border-color: transparent;
@@ -937,7 +948,7 @@ html, body { font-size: 13.5px; background: var(--bg); }
   padding: 0;
   height: 100%;
   width: auto;
-  aspect-ratio: 34 / 30;
+  aspect-ratio: var(--btn-aspect);
   border-radius: 4px;
   display: inline-flex;
   align-items: center;
@@ -1434,11 +1445,16 @@ input.bad { border-color: #b03a2e; background: #fdf0ee; }
 }
 
 /* ====================== زر التراجع العام في المينو ====================== */
-.undo-wrap { position: relative; display: inline-flex; align-self: stretch; margin-block: 3px; }
+.undo-wrap {
+  position: relative;
+  display: inline-flex;
+  align-self: center;
+  height: calc(var(--bar-h) * var(--btn-h-ratio));
+}
 #undo {
   width: auto;
   height: 100%;
-  aspect-ratio: 34 / 30;
+  aspect-ratio: var(--btn-aspect);
   padding: 0;
   display: inline-flex;
   align-items: center;
