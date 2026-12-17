@@ -536,7 +536,7 @@ pub fn tx_detail(db: &Db, no: u32) -> Option<TxDto> {
 // إضافة مبلغ للبنك (أو تعديل حركة إضافة موجودة)
 pub fn save_add(db: &mut Db, cur: Option<u32>, date: &str, amount: &str, notes: &str) -> Result<String, String> {
     let bank = bank_treasury(db).ok_or(
-        "لا توجد خزينة باسم «خزينة البنك». أضفها أولاً من تبويب الأصناف والحسابات والخزائن",
+        "لا توجد خزينة باسم «خزينة البنك». أضفها أولاً من تبويب البيانات الأساسية",
     )?;
     let d = parse_date(date).ok_or("التاريخ غير صحيح (مثال: 2026-11-12)")?;
     let amt = parse_num(amount)

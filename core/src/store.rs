@@ -1095,7 +1095,7 @@ impl Store {
         let inv_date = crate::text::parse_date(date)
             .ok_or("يجب أن يكون تاريخ الفاتورة بالشكل يوم/شهر/سنة")?;
         let main_account = crate::invoice::default_account(&self.db)
-            .ok_or("لا يوجد حساب رئيسي — اضبط «الحساب الرئيسي» من تبويب الأصناف والحسابات والخزائن")?;
+            .ok_or("لا يوجد حساب رئيسي — اضبط «الحساب الرئيسي» من تبويب البيانات الأساسية")?;
         let groups = group_lines(lines, main_account, &inv_date.format("%Y-%m-%d").to_string())?;
         if groups.is_empty() && slaughter.is_empty() {
             return Err("لا توجد سطور مختارة للاستيراد".into());
@@ -1110,7 +1110,7 @@ impl Store {
                 Some(id) => Some(id),
                 None => {
                     return Err(
-                        "لا يوجد صنف خدمي باسم «خدمات». اختر الصنف الذي تُسجَّل عليه سطور الخدمات، أو أنشئ صنف «خدمات» من تبويب الأصناف والحسابات والخزائن.".to_string(),
+                        "لا يوجد صنف خدمي باسم «خدمات». اختر الصنف الذي تُسجَّل عليه سطور الخدمات، أو أنشئ صنف «خدمات» من تبويب البيانات الأساسية.".to_string(),
                     )
                 }
             }
@@ -1124,7 +1124,7 @@ impl Store {
             .or_else(|| crate::matching::default_treasury_id(&self.db));
         let Some(treasury) = treasury else {
             return Err(
-                "اختر الخزينة أولًا — الاستيراد لا ينشئ فواتير مسودة. أنشئ خزينة من تبويب الأصناف والحسابات والخزائن."
+                "اختر الخزينة أولًا — الاستيراد لا ينشئ فواتير مسودة. أنشئ خزينة من تبويب البيانات الأساسية."
                     .to_string(),
             );
         };

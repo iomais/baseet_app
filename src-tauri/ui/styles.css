@@ -1405,3 +1405,24 @@ input.bad { border-color: #b03a2e; background: #fdf0ee; }
 .field-row .person-emp .checks { height: 34px; align-items: center; }
 .person-roles { height: 34px; gap: 14px; }
 .person-roles label { font-size: 14px; }
+
+/* قسم تصدير الحصحصة: بيتفتح تحت سطر الاستيراد، وكل حاجة جواه في نص النافذة */
+.bk-export {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+}
+.bk-export > .inv-fields.bk-dates {
+  flex: 0 0 auto;
+  width: 100%;
+  justify-content: center;
+  margin: 8px 0;
+}
+.bk-export > .dialog-actions {
+  width: 100%;
+  justify-content: center;
+}
+.bk-export > .dialog-actions > button {
+  flex: 0 0 calc(50% - 4px);
+}

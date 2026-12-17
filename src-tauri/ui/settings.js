@@ -73,17 +73,18 @@ async function openSettings(message) {
     )
   );
 
-  box.append(
-    settingsRow(
-      [
-        settingsButton('استيراد من Matching', '', async () => {
-          closeDialog();
-          await matchingImport();
-        }),
-      ],
-      'half'
-    )
+  // سطر الاستيراد ومعاه زرار التصدير على شماله
+  const importRow = settingsRow(
+    [
+      settingsButton('استيراد من Matching', '', async () => {
+        closeDialog();
+        await matchingImport();
+      }),
+      settingsButton('تصدير الحصحصة', '', () => toggleExport()),
+    ],
+    'half'
   );
+  box.appendChild(importRow);
 
   // خانات التاريخ: بنمسك العناصر نفسها (مش بالـ id) عشان مايحصلش لبس لو النافذة اتبنت تاني
   const dateField = (labelText, iso) => {
@@ -115,31 +116,60 @@ async function openSettings(message) {
   };
   const dayIso = (d) =>
     d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  const now = new Date();
-  const accFrom = dateField('من تاريخ', dayIso(new Date(now.getFullYear(), now.getMonth(), 1)));
-  const accTo = dateField('إلى تاريخ', dayIso(now));
-  const accFields = document.createElement('div');
-  accFields.className = 'inv-fields bk-dates';
-  accFields.append(accFrom.fld, accTo.fld);
-  box.appendChild(accFields);
   const readDay = (f) => dmyToIso(f.input.value) || f.input.dataset.iso || '';
-  box.append(
-    settingsRow(
-      [
-        settingsButton('تصدير الحصحصة', 'primary', async () => {
-          try {
-            const msg = await invoke('export_account_xlsx', { from: readDay(accFrom), to: readDay(accTo) });
-            if (!msg) return; // المستخدم ألغى
-            setStatus(msg);
-            await openSettings(msg);
-          } catch (e) {
-            showError(e);
-          }
-        }),
-      ],
-      'half'
-    )
-  );
+
+  // قسم التصدير: بيتفتح تحت سطر الاستيراد في نص النافذة، بحركة في الطول والشفافية.
+  // النافذة بتطول وتقصر معاه لأن طولها بيتبع محتواها، فمفيش حركة تانية مستقلة.
+  let exportBox = null;
+  const openExport = () => {
+    const now = new Date();
+    const accFrom = dateField('من تاريخ', dayIso(new Date(now.getFullYear(), now.getMonth(), 1)));
+    const accTo = dateField('إلى تاريخ', dayIso(now));
+    const accFields = document.createElement('div');
+    accFields.className = 'inv-fields bk-dates';
+    accFields.append(accFrom.fld, accTo.fld);
+    const goBtn = settingsButton('تصدير', 'primary', async () => {
+      try {
+        const msg = await invoke('export_account_xlsx', { from: readDay(accFrom), to: readDay(accTo) });
+        if (!msg) return; // المستخدم ألغى
+        setStatus(msg);
+        await openSettings(msg);
+      } catch (e) {
+        showError(e);
+      }
+    });
+    exportBox = document.createElement('div');
+    exportBox.className = 'bk-export';
+    exportBox.append(accFields, settingsRow([goBtn], 'half'));
+    exportBox.style.height = '0px';
+    exportBox.style.opacity = '0';
+    importRow.after(exportBox);
+    void exportBox.offsetHeight; // نثبّت طول الصفر قبل ما نبدأ الحركة
+    const full = exportBox.scrollHeight;
+    exportBox.style.transition = 'height .18s ease-out, opacity .18s ease-out';
+    exportBox.style.height = full + 'px';
+    exportBox.style.opacity = '1';
+    exportBox.addEventListener(
+      'transitionend',
+      () => {
+        exportBox.style.transition = '';
+        exportBox.style.height = 'auto';
+      },
+      { once: true }
+    );
+  };
+  const closeExport = () => {
+    const b = exportBox;
+    if (!b) return;
+    exportBox = null;
+    b.style.transition = 'height .15s ease-in, opacity .15s ease-in';
+    b.style.height = b.offsetHeight + 'px';
+    void b.offsetHeight;
+    b.style.height = '0px';
+    b.style.opacity = '0';
+    b.addEventListener('transitionend', () => b.remove(), { once: true });
+  };
+  const toggleExport = () => (exportBox ? closeExport() : openExport());
 
   const ready = !!st[0] && !!st[1];
   box.append(
