@@ -927,24 +927,24 @@ html, body { font-size: 13.5px; background: var(--bg); }
 
 /* الشريط العلوي: التبويبات على اليمين والترس لوحده على الشمال */
 .tabs { margin-inline-start: 0; margin-inline-end: auto; }
-.topbar > .gear {
-  align-self: center;
+.gear-wrap { display: inline-flex; align-self: stretch; margin-block: 3px; }
+.topbar > .gear-wrap > .gear {
   background: transparent;
   border-color: transparent;
   color: var(--ink);
   font-size: 17px;
   line-height: 1;
   padding: 0;
-  width: 34px;
-  min-width: 34px;
-  height: 30px;
+  height: 100%;
+  width: auto;
+  aspect-ratio: 34 / 30;
   border-radius: 4px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
-.topbar > .gear svg { display: block; }
-.topbar > .gear:hover { background: #efeee5; }
+.topbar > .gear-wrap > .gear svg { display: block; }
+.topbar > .gear-wrap > .gear:hover { background: #efeee5; }
 
 /* أزرار النسخ الاحتياطي: في شريط الحالة على الشمال */
 .statusbar { position: relative; }
@@ -1434,11 +1434,11 @@ input.bad { border-color: #b03a2e; background: #fdf0ee; }
 }
 
 /* ====================== زر التراجع العام في المينو ====================== */
-.undo-wrap { position: relative; display: inline-flex; align-self: center; }
+.undo-wrap { position: relative; display: inline-flex; align-self: stretch; margin-block: 3px; }
 #undo {
-  width: 34px;
-  min-width: 34px;
-  height: 30px;
+  width: auto;
+  height: 100%;
+  aspect-ratio: 34 / 30;
   padding: 0;
   display: inline-flex;
   align-items: center;
