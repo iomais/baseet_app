@@ -238,31 +238,17 @@ function renderRow(cfg, item, index) {
     }
   }
 
-  // الحساب الرئيسي: راديو بيعلّم عليه المستخدم، والاستيراد من matching والفواتير الجديدة بتمشي عليه
+  // الحساب الرئيسي: المستخدم بيختاره من نافذة بيانات الحساب، وهنا شارة للعرض بس (مش قابلة للضغط)
   if (cfg.kind === 'accounts') {
     const marked = !!(state.lists && state.lists.main_account === item.id);
     const effective = !!(state.lists && state.lists.main_account_effective === item.id);
-    const mark = document.createElement('label');
-    mark.className = 'main-mark' + (marked ? ' on' : '');
-    mark.title = 'الحساب الرئيسي — يسير عليه الاستيراد من matching والفواتير الجديدة';
-    const radio = document.createElement('input');
-    radio.type = 'radio';
-    radio.name = 'main-account';
-    radio.checked = marked;
-    radio.addEventListener('click', (e) => e.stopPropagation());
-    radio.addEventListener('change', async () => {
-      try {
-        setLists(await invoke('set_main_account', { account: item.id }));
-        setStatus('الحساب الرئيسي: ' + item.name);
-        render();
-      } catch (err) {
-        showError(err);
-      }
-    });
-    const lbl = document.createElement('span');
-    lbl.textContent = marked ? 'رئيسي' : effective ? 'افتراضي' : '';
-    mark.append(radio, lbl);
-    row.insertBefore(mark, row.firstChild);
+    if (marked || effective) {
+      const b = document.createElement('span');
+      b.className = 'badge' + (marked ? '' : ' grey');
+      b.textContent = marked ? 'رئيسي' : 'افتراضي';
+      b.title = 'الحساب الرئيسي — يسير عليه الاستيراد من matching والفواتير الجديدة';
+      row.appendChild(b);
+    }
   }
 
   row.addEventListener('click', () => {
@@ -623,6 +609,28 @@ function openAccountDialog(item, index) {
   const name = field('اسم الحساب', item.name);
   box.insertBefore(name.wrap, err.nextSibling);
 
+  // الحساب الرئيسي: الراديو بقى جوه النافذة، وبيتطبّق مع الحفظ
+  const wasMain = !!(state.lists && state.lists.main_account && state.lists.main_account === item.id);
+  const mainField = document.createElement('div');
+  mainField.className = 'field';
+  const mainLab = document.createElement('label');
+  mainLab.textContent = 'الحساب الرئيسي';
+  const mainLine = document.createElement('div');
+  mainLine.className = 'main-line';
+  const mainRadio = document.createElement('input');
+  mainRadio.type = 'radio';
+  mainRadio.name = 'main-account';
+  mainRadio.checked = wasMain;
+  mainRadio.addEventListener('click', (e) => e.stopPropagation());
+  const mainTxt = document.createElement('span');
+  mainTxt.textContent = 'هذا الحساب هو الرئيسي';
+  mainLine.append(mainRadio, mainTxt);
+  const mainHint = document.createElement('div');
+  mainHint.className = 'main-hint';
+  mainHint.textContent = 'يسير عليه الاستيراد من matching والفواتير الجديدة';
+  mainField.append(mainLab, mainLine, mainHint);
+  box.insertBefore(mainField, name.wrap.nextSibling);
+
   const subsBox = document.createElement('div');
   subsBox.className = 'subs';
   const head = document.createElement('div');
@@ -742,6 +750,9 @@ function openAccountDialog(item, index) {
     button('حفظ', 'primary', async () => {
       try {
         setLists(await invoke('rename_entry', { kind: 'accounts', index, name: name.input.value }));
+        if (mainRadio.checked && !wasMain) {
+          setLists(await invoke('set_main_account', { account: item.id }));
+        }
         setStatus('تم الحفظ');
         closeDialog();
         render();
