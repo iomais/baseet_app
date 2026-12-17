@@ -572,17 +572,17 @@ textarea,
 html, body { font-size: 13.5px; background: var(--bg); }
 
 /* ---------- الشريط العلوي ---------- */
-/* الشريط العلوي: الارتفاع كله مشتق من --bar-h، والزرارين بنسب منه (زي الصورة المرجعية):
+/* الشريط العلوي: الارتفاع زي الأصل (min-height 44) والزرارين بنسب منه:
    ارتفاع الزر = ٦٤٪ من ارتفاع الشريط، مربع (١ : ١)، ومتوسّط رأسيًا. */
 .topbar {
-  --bar-h: 42px;
+  --bar-h: 43px;
   --btn-h-ratio: 0.64;
   --btn-aspect: 1 / 1;
   background: #fbfaf5;
   border-bottom: 1px solid var(--border);
-  padding: 12px 8px 0;
+  padding: 0 8px;
   gap: 8px;
-  min-height: calc(var(--bar-h) + 13px);
+  min-height: 44px;
   align-items: stretch;
 }
 .brand { display: none; }
@@ -590,8 +590,6 @@ html, body { font-size: 13.5px; background: var(--bg); }
 .tabs { margin-inline-start: auto; gap: 2px; align-items: stretch; }
 .tab {
   border-radius: 0;
-  box-sizing: border-box;
-  height: var(--bar-h);
   padding: 12px 12px 9px;
   font-size: 13.5px;
   color: #3d3d38;
