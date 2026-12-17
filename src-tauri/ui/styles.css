@@ -931,13 +931,17 @@ html, body { font-size: 13.5px; background: var(--bg); }
   align-self: center;
   background: transparent;
   border-color: transparent;
-  color: #3a3a36;
+  color: var(--ink);
   font-size: 17px;
   line-height: 1;
   padding: 2px 9px;
   height: 28px;
   border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
+.topbar > .gear svg { display: block; }
 .topbar > .gear:hover { background: #efeee5; }
 
 /* أزرار النسخ الاحتياطي: في شريط الحالة على الشمال */
