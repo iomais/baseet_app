@@ -577,7 +577,7 @@ html, body { font-size: 13.5px; background: var(--bg); }
    ارتفاع الزر = ٦٤٪ من ارتفاع الشريط، مربع (١ : ١)، ومتوسّط رأسيًا. */
 .topbar {
   --bar-h: 43px;
-  --btn-h-ratio: 0.7;
+  --btn-h-ratio: 0.79;
   --btn-aspect: 1 / 1;
   background: #fbfaf5;
   border-bottom: 1px solid var(--border);
