@@ -253,10 +253,58 @@ fn slaughter_makes_a_zero_price_sale() {
         cows: "0".into(),
         rice: "4".into(),
     };
-    assert_eq!(slaughter_notes(&day).unwrap(), "بيع 20 خـ * 0 + 6 مـ * 0 + 4 رز * 0");
+    assert_eq!(slaughter_notes(&day).unwrap(), "ذبح 20 خـ + 6 مـ + 4ك أرز");
     assert_eq!(slaughter_plan(&day).unwrap().len(), 3);
     let empty = SlaughterLine { sheep: "0".into(), goats: "0".into(), cows: "0".into(), rice: "".into(), ..day };
     assert!(slaughter_plan(&empty).unwrap().is_empty());
+}
+
+// ملاحظات فاتورة البيع: الصيغة المختصرة المتفق عليها، من غير أي سعر ولا أصفار
+#[test]
+fn sale_note_lists_names_and_units_without_prices() {
+    let day = SlaughterLine {
+        key: "sale|2026-12-14".into(),
+        date: "2026-12-14".into(),
+        orig_date: "2026-12-14".into(),
+        sheep: "1".into(),
+        goats: "1".into(),
+        cows: "1".into(),
+        rice: "50".into(),
+    };
+    assert_eq!(
+        slaughter_notes(&day).unwrap(),
+        "ذبح 1 خـ + 1 مـ + 1 بـ + 50ك أرز"
+    );
+}
+
+// الفعل بحسب محتوى الفاتورة: فيها ذبائح = «ذبح»، ومن غير ذبائح = «توزيع»
+#[test]
+fn sale_note_verb_follows_the_invoice_content() {
+    let day = |sheep: &str, goats: &str, cows: &str, rice: &str| SlaughterLine {
+        key: "sale|2026-12-14".into(),
+        date: "2026-12-14".into(),
+        orig_date: "2026-12-14".into(),
+        sheep: sheep.into(),
+        goats: goats.into(),
+        cows: cows.into(),
+        rice: rice.into(),
+    };
+    // ذبائح + رز: ذبح
+    assert_eq!(slaughter_notes(&day("1", "1", "1", "50")).unwrap(), "ذبح 1 خـ + 1 مـ + 1 بـ + 50ك أرز");
+    // الرز لوحده: توزيع
+    assert_eq!(slaughter_notes(&day("0", "0", "0", "50")).unwrap(), "توزيع 50ك أرز");
+    // المصاحف لوحدها: توزيع، وجمعها 1 مصحف / 2-10 مصاحف / 11 وطالع مصحف
+    let mushaf = |q: f64| build_sale_note(&[("mushaf".to_string(), q)]);
+    assert_eq!(mushaf(1.0), "توزيع 1 مصحف");
+    assert_eq!(mushaf(2.0), "توزيع 2 مصاحف");
+    assert_eq!(mushaf(5.0), "توزيع 5 مصاحف");
+    assert_eq!(mushaf(10.0), "توزيع 10 مصاحف");
+    assert_eq!(mushaf(11.0), "توزيع 11 مصحف");
+    assert_eq!(mushaf(12.0), "توزيع 12 مصحف");
+    assert_eq!(mushaf(50.0), "توزيع 50 مصحف");
+    // مصاحف مع ذبيحة: الفعل ذبح
+    let mixed = vec![("sheep".to_string(), 1.0), ("mushaf".to_string(), 2.0)];
+    assert_eq!(build_sale_note(&mixed), "ذبح 1 خـ + 2 مصاحف");
 }
 
 #[test]
@@ -927,7 +975,7 @@ fn changed_note_marks_the_day_as_an_adjustment() {
     let buy = vec![ChangedLine { kind: "sheep".into(), qty: 2.0, price: 80000.0, total: 160000.0 }];
     assert_eq!(changed_notes("2026-11-01", false, &buy), "تعديل يوم 01/11/2026 — شراء 2 خـ * 80");
     let sale = vec![ChangedLine { kind: "goats".into(), qty: 1.0, price: 0.0, total: 0.0 }];
-    assert_eq!(changed_notes("2026-11-01", true, &sale), "تعديل يوم 01/11/2026 — بيع 1 مـ * 0");
+    assert_eq!(changed_notes("2026-11-01", true, &sale), "تعديل يوم 01/11/2026 — ذبح 1 مـ");
 }
 
 // مجموع اليوم من الملف: الترحيل مش داخل، والخدمة داخلة في الإجمالي بس
@@ -951,4 +999,38 @@ fn day_sums_skip_carry_and_include_services_in_the_total() {
     assert!(has_day(&file, "sale|2026-11-01"));
     assert!(has_day(&file, "buy|2026-11-01"));
     assert!(!has_day(&file, "buy|2026-10-01"));
+}
+
+// تلميح الملاحظات لفاتورة بتتكتب بإيد: نفس صيغة الاستيراد
+#[test]
+fn note_hint_matches_the_invoice_lines() {
+    let mut db = Db::default();
+    db.items.push(item(1, "خراف", false));
+    db.items.push(item(2, "رز", false));
+    db.items.push(item(3, "مصاحف", false));
+    db.items.push(item(4, "إصلاح الإطارات", true));
+    let inv = |kind: u8, lines: Vec<Line>| Invoice {
+        kind,
+        no: 0,
+        date: "2026-12-17".into(),
+        account: None,
+        sub: None,
+        treasury: None,
+        notes: String::new(),
+        credit: false,
+        lines,
+        saved: false,
+        draft: true,
+    };
+    db.invoices.push(inv(1, vec![Line { item: 1, qty: 1.0, price: 0.0 }, Line { item: 2, qty: 50.0, price: 0.0 }]));
+    assert_eq!(note_hint(&db, 0), "ذبح 1 خـ + 50ك أرز");
+    db.invoices.push(inv(1, vec![Line { item: 3, qty: 2.0, price: 0.0 }]));
+    assert_eq!(note_hint(&db, 1), "توزيع 2 مصاحف");
+    db.invoices.push(inv(0, vec![
+        Line { item: 1, qty: 4.0, price: 78000.0 },
+        Line { item: 4, qty: 1.0, price: 10000.0 },
+    ]));
+    assert_eq!(note_hint(&db, 2), "شراء 4 خـ * 78 + إصلاح الإطارات * 10");
+    db.invoices.push(inv(1, vec![]));
+    assert_eq!(note_hint(&db, 3), "");
 }

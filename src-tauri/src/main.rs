@@ -133,6 +133,13 @@ fn inv_view(state: State<AppState>) -> Result<InvoiceView, String> {
     Ok(lock(&state)?.inv_view())
 }
 
+// تلميح الملاحظات: نص جاهز من بنود الفاتورة الحالية (بيتعرض باهت، وبيتثبت بـ Tab)
+#[tauri::command]
+fn inv_note_hint(state: State<AppState>) -> Result<String, String> {
+    let st = lock(&state)?;
+    Ok(sahl_core::matching::note_hint(&st.db, st.sess.cur))
+}
+
 #[tauri::command]
 fn item_info(state: State<AppState>, item: u32) -> Result<Option<ItemInfoDto>, String> {
     Ok(lock(&state)?.item_info(item))
@@ -696,7 +703,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             lists, add_entry, rename_entry, reorder_entry, delete_entry, save_item, save_person, set_main_account,
             add_sub, set_sub_person, rename_sub, reorder_sub, delete_sub,
-            inv_view, item_info, inv_add_line, inv_edit_line, inv_delete_line,
+            inv_view, inv_note_hint, item_info, inv_add_line, inv_edit_line, inv_delete_line,
             inv_undo, inv_save, inv_delete, inv_go, inv_switch_kind, inv_seek,
             accounts_view, account_statement, set_sub_opening,
             statement, item_statement, tx_options, tx_detail, tx_defaults, tx_save_add, tx_save_transfer, tx_delete,

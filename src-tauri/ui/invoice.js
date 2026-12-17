@@ -100,6 +100,22 @@ function fillHeaderSelects() {
 
 // ====================== عرض الفاتورة ======================
 
+// تلميح الملاحظات: نص جاهز من بنود الفاتورة، بيتعرض باهت ومش بيتحفظ لوحده.
+// بيتثبت قيمة بس لو المستخدم دوس Tab وهو في الخانة.
+async function refreshNotesHint() {
+  const notes = el('inv-notes');
+  if (!notes || notes.value.trim()) {
+    if (notes) notes.placeholder = '';
+    return;
+  }
+  try {
+    const hint = await invoke('inv_note_hint');
+    if (!notes.value.trim()) notes.placeholder = hint || '';
+  } catch (e) {
+    // التلميح مش ضروري — لو فشل بنكمل من غيره
+  }
+}
+
 function renderInvoice(v) {
   invState.view = v;
   const banner = el('mode-banner');
@@ -120,6 +136,7 @@ function renderInvoice(v) {
   el('inv-total').textContent = v.total_text || '0';
   el('inv-undo').disabled = !v.can_undo;
   updateSaveState();
+  refreshNotesHint();
 
   const body = el('inv-lines');
   body.textContent = '';
@@ -464,7 +481,11 @@ document.querySelectorAll('input[name="inv-credit"]').forEach((r) =>
   })
 );
 bindDateField('inv-date', updateSaveState);
-el('inv-notes').addEventListener('input', updateSaveState);
+// أول ما يكتب بإيده، التلميح بيتشال واللي كتبه هو اللي بيتحفظ
+el('inv-notes').addEventListener('input', () => {
+  el('inv-notes').placeholder = '';
+  updateSaveState();
+});
 el('inv-notes').addEventListener('change', updateSaveState);
 
 el('add-pick').addEventListener('change', () => pickItem(Number(el('add-pick').value)));
@@ -509,8 +530,17 @@ el('add-price').addEventListener('keydown', (e) => {
     addLine();
   }
 });
-// Enter في الملاحظات يحفظ الفاتورة
+// Tab في الملاحظات والتلميح ظاهر: بيتحول قيمة مكتوبة، وبعدها نكمّل للخانة اللي بعدها
 el('inv-notes').addEventListener('keydown', (e) => {
+  if (e.key === 'Tab' && !e.shiftKey) {
+    const notes = el('inv-notes');
+    if (!notes.value.trim() && notes.placeholder) {
+      notes.value = notes.placeholder;
+      notes.placeholder = '';
+      updateSaveState();
+    }
+    return;
+  }
   if (e.key === 'Enter') {
     e.preventDefault();
     invSave();

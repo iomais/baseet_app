@@ -380,17 +380,23 @@ fn counts_text(sheep: f64, goats: f64, cows: f64) -> String {
 
 // ملاحظات فاتورة تعديل ليوم قديم اتغيّر: نفس صيغة الملاحظات + بادئة «تعديل يوم …»
 pub fn changed_notes(date: &str, sale: bool, lines: &[ChangedLine]) -> String {
-    let mut parts: Vec<NotePart> = Vec::new();
-    for l in lines {
-        let letter = TYPES.iter().find(|t| t.kind == l.kind).map(|t| t.letter).unwrap_or("");
-        parts.push(NotePart {
-            label: letter.to_string(),
-            qty: l.qty,
-            price: l.price,
-            show_qty_always: true,
-        });
-    }
-    let body = build_note(if sale { "بيع" } else { "شراء" }, &parts);
+    let body = if sale {
+        // فاتورة البيع من غير أسعار زي فاتورة الذبح
+        let sale_parts: Vec<(String, f64)> = lines.iter().map(|l| (l.kind.clone(), l.qty)).collect();
+        build_sale_note(&sale_parts)
+    } else {
+        let mut parts: Vec<NotePart> = Vec::new();
+        for l in lines {
+            let letter = TYPES.iter().find(|t| t.kind == l.kind).map(|t| t.letter).unwrap_or("");
+            parts.push(NotePart {
+                label: letter.to_string(),
+                qty: l.qty,
+                price: l.price,
+                show_qty_always: true,
+            });
+        }
+        build_note("شراء", &parts)
+    };
     let d = crate::text::parse_date(date)
         .map(|x| x.format("%d/%m/%Y").to_string())
         .unwrap_or_else(|| date.to_string());
@@ -738,6 +744,105 @@ pub fn build_note(verb: &str, parts: &[NotePart]) -> String {
         return String::new();
     }
     format!("{} {}", verb, out.join(" + "))
+}
+
+// ملاحظات فاتورة البيع: مختصرة زي ما اتحددت، والرز بوحدته الملزوقة في الرقم
+const NOTE_RICE: &str = "أرز";
+
+// جمع «مصحف» على العدد: 1 مصحف، ومن 2 لـ 10 مصاحف، ومن 11 وطالع مصحف
+fn mushaf_word(qty: f64) -> &'static str {
+    let n = qty.round();
+    if (qty - n).abs() > 1e-9 || n <= 1.0 || n >= 11.0 {
+        "مصحف"
+    } else {
+        "مصاحف"
+    }
+}
+
+// ملاحظات فاتورة البيع: الكميات والأصناف بس، من غير أي سعر ولا أصفار
+// ذبح 1 خـ + 1 مـ + 1 بـ + 50ك أرز
+pub fn build_sale_note(parts: &[(String, f64)]) -> String {
+    let mut items: Vec<String> = Vec::new();
+    let mut has_slaughter = false;
+    for (kind, qty) in parts {
+        if *qty <= 0.0 {
+            continue;
+        }
+        let q = fmt_qty(*qty);
+        if kind == KIND_SHEEP || kind == KIND_GOATS || kind == KIND_COWS {
+            has_slaughter = true;
+            let letter = TYPES.iter().find(|t| t.kind == kind).map(|t| t.letter).unwrap_or("");
+            items.push(format!("{} {}", q, letter));
+        } else if kind == KIND_RICE {
+            // الرز: الوحدة «ك» ملزوقة في الكمية وبعدها مسافة قبل الاسم
+            items.push(format!("{}ك {}", q, NOTE_RICE));
+        } else if kind == KIND_MUSHAF {
+            items.push(format!("{} {}", q, mushaf_word(*qty)));
+        } else {
+            items.push(format!("{} {}", q, kind));
+        }
+    }
+    if items.is_empty() {
+        return String::new();
+    }
+    // الفعل بحسب محتوى الفاتورة: فيها ذبائح = ذبح، وإلا توزيع
+    let verb = if has_slaughter { "ذبح" } else { "توزيع" };
+    format!("{} {}", verb, items.join(" + "))
+}
+
+// نوع الصنف من اسمه (نفس الأسماء البديلة اللي بنعرف بيها الأصناف)
+fn kind_of_item_name(name: &str) -> &'static str {
+    let n = norm_name(name);
+    for t in TYPES.iter() {
+        if t.aliases.iter().any(|a| norm_name(a) == n) {
+            return t.kind;
+        }
+    }
+    if ALIAS_RICE.iter().any(|a| norm_name(a) == n) {
+        return KIND_RICE;
+    }
+    if ALIAS_MUSHAF.iter().any(|a| norm_name(a) == n) {
+        return KIND_MUSHAF;
+    }
+    ""
+}
+
+// تلميح الملاحظات: نص جاهز من بنود الفاتورة اللي بتتكتب بإيد (بيع أو شراء)
+// بيتعرض باهت في خانة الملاحظات، وبيتثبت قيمة بس لما المستخدم يدوس Tab.
+pub fn note_hint(db: &crate::model::Db, pos: usize) -> String {
+    let Some(inv) = db.invoices.get(pos) else {
+        return String::new();
+    };
+    if inv.lines.is_empty() {
+        return String::new();
+    }
+    if inv.kind == 1 {
+        let mut parts: Vec<(String, f64)> = Vec::new();
+        for l in &inv.lines {
+            let name = item_name(db, l.item);
+            let kind = kind_of_item_name(&name);
+            let key = if kind.is_empty() { name } else { kind.to_string() };
+            parts.push((key, l.qty));
+        }
+        build_sale_note(&parts)
+    } else {
+        let mut parts: Vec<NotePart> = Vec::new();
+        for l in &inv.lines {
+            let name = item_name(db, l.item);
+            let kind = kind_of_item_name(&name);
+            let (label, always) = if kind.is_empty() {
+                (name, false)
+            } else if kind == KIND_RICE || kind == KIND_MUSHAF {
+                let lbl = if kind == KIND_RICE { NOTE_RICE.to_string() } else { "مصاحف".to_string() };
+                (lbl, false)
+            } else {
+                let letter = TYPES.iter().find(|t| t.kind == kind).map(|t| t.letter).unwrap_or("");
+                (letter.to_string(), true)
+            };
+            parts.push(NotePart { label, qty: l.qty, price: l.price, show_qty_always: always });
+        }
+        build_note("شراء", &parts)
+    }
 }
 
 // ====================== السطور المعروضة في نافذة الاستيراد ======================
@@ -1430,23 +1535,14 @@ pub fn slaughter_plan(day: &SlaughterLine) -> Result<Vec<(String, f64)>, String>
     }
     let rice = parse_num(&day.rice).unwrap_or(0.0);
     if rice > 0.0 {
-        out.push(("rice".to_string(), rice));
+        out.push((KIND_RICE.to_string(), rice));
     }
     Ok(out)
 }
 
-// ملاحظات فاتورة البيع: بيع 20 خـ * 0 + 6 مـ * 0 + 4 رز * 0
+// ملاحظات فاتورة البيع: ذبح 1 خـ + 1 مـ + 1 بـ + 50ك أرز — توزيع 2 مصاحف
 pub fn slaughter_notes(day: &SlaughterLine) -> Result<String, String> {
-    let mut parts: Vec<NotePart> = Vec::new();
-    for (kind, qty) in slaughter_plan(day)? {
-        let label = if kind == "rice" {
-            ITEM_RICE.to_string()
-        } else {
-            TYPES.iter().find(|t| t.kind == kind).map(|t| t.letter.to_string()).unwrap_or_default()
-        };
-        parts.push(NotePart { label, qty, price: 0.0, show_qty_always: true });
-    }
-    Ok(build_note("بيع", &parts))
+    Ok(build_sale_note(&slaughter_plan(day)?))
 }
 
 // ملاحظات فاتورة الشراء المستوردة:
