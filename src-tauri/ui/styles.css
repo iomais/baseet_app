@@ -361,6 +361,10 @@ body.ptr-dragging, body.ptr-dragging * { cursor: grabbing !important; user-selec
 .inv-nav { display: flex; align-items: center; gap: 6px; }
 .spacer { flex: 1; }
 .pos { font-size: 13px; color: var(--muted); padding: 0 6px; }
+/* أزرار التنقل: أسهم مرسومة عندنا بدل النص (الشرطة 42 على شبكة 302 = نفس وزن الأيقونة اللي اتوافق عليها) */
+.inv-nav [data-go] { width: 34px; min-width: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.inv-nav [data-go] .ico-nav { height: 15px; width: auto; display: block; }
+.inv-nav [data-go] .ico-nav.flip { transform: scaleX(-1); }
 .pill {
   font-size: 12px;
   padding: 3px 9px;
@@ -750,7 +754,8 @@ html, body { font-size: 13.5px; background: var(--bg); }
 .fld input[readonly] { background: #fff; color: var(--ink); }
 
 /* رقم الفاتورة: رقم كبير بلون أخضر زي النسخة القديمة */
-#view-invoice .inv-fields > .fld:first-child { min-width: 70px; }
+/* مجموعة رقم الفاتورة (العنوان + الرقم) ضيقة وفي آخر يمين الترويسة، بينها وبين حرف الكارت 10px */
+#view-invoice .inv-fields > .fld:first-child { min-width: 56px; width: 56px; margin-inline-start: 10px; }
 #view-invoice .inv-fields > .fld:first-child input {
   border: 0;
   background: transparent;
@@ -759,7 +764,13 @@ html, body { font-size: 13.5px; background: var(--bg); }
   color: var(--green-dark);
   height: 26px;
   padding: 0;
-  text-align: right;
+  /* الرقم متسنتر تحت عنوانه زي باقي حقول الترويسة */
+  text-align: center;
+  /* الخط الكبير بيكبّر عرض الخانة الافتراضي فيطلع الرقم بره الخانة (كان بيختفي من الشاشة)،
+     فبنجبرها تاخد عرض الخانة بالظبط */
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .inv-body { background: #fff; border: 1px solid var(--border); border-radius: 6px; }
@@ -869,6 +880,10 @@ html, body { font-size: 13.5px; background: var(--bg); }
 .inv-fields .fld input, .inv-fields .fld select { text-align: center; }
 .inv-fields .f-credit .radios { justify-content: center; }
 .inv-fields .f-no input { font-weight: 700; }
+/* الترويسة مجموعتين: رقم الفاتورة وطريقة الدفع على اليمين جنب بعض،
+   والتاريخ والخزينة والحساب على الشمال جنب بعض، وبينهم المساحة الفاضية */
+#view-invoice .inv-fields { justify-content: flex-start; }
+#view-invoice .inv-fields .f-date { margin-inline-start: auto; }
 /* ترتيب الترويسة من اليمين: رقم الفاتورة، طريقة الدفع، التاريخ، الخزينة، الحساب */
 .inv-fields .f-no { order: 1; }
 .inv-fields .f-credit { order: 2; }
