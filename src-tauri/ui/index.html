@@ -19,6 +19,12 @@
       <button class="tab" data-tab="2">الخزينة</button>
       <button class="tab" data-tab="3">حركة المخزن</button>
     </nav>
+    <span class="undo-wrap">
+      <button class="btn-ghost sm" id="undo" title="تراجع" disabled>
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h9.5a5 5 0 0 1 0 10H8"/><path d="M8 5 4 9l4 4"/></svg>
+      </button>
+      <span class="undo-tip" id="undo-tip" hidden></span>
+    </span>
     <button class="btn-ghost sm gear" id="settings" title="إعدادات">⚙</button>
   </header>
 
@@ -89,7 +95,6 @@
         <span class="total-label">إجمالي الفاتورة</span>
         <span class="total-value" id="inv-total">0</span>
         <span class="spacer"></span>
-        <button class="btn-ghost" id="inv-undo">تراجع</button>
       </div>
 
       <div class="inv-notes">

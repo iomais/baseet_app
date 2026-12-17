@@ -20,6 +20,8 @@ pub struct Store {
     pub db: Db,
     pub settings: Settings,
     pub sess: InvSession,
+    // ستاك التراجع العام (في الذاكرة، ٢٠ خطوة)
+    pub undo: crate::undo::UndoStack,
     // التهيئة مسموحة بس بعد تصدير الأسماء وقاعدة البيانات (زي الواجهة القديمة)
     pub reset_names_done: bool,
     pub reset_db_done: bool,
@@ -103,7 +105,88 @@ pub struct ListsDto {
     pub main_account_effective: Option<u32>,
 }
 
+// اسم الحركة بالعربي حسب نوع القائمة
+fn kind_ar(kind: &str) -> &'static str {
+    match kind {
+        "items" => "صنف",
+        "accounts" => "حساب",
+        "treasuries" => "خزينة",
+        _ => "شخص",
+    }
+}
+
+// اسم العنصر في القائمة بالموقع (بنستخدمه في اسم حركة التراجع قبل الحذف)
+fn name_at(db: &Db, kind: &str, index: i32) -> String {
+    if index < 0 {
+        return String::new();
+    }
+    let i = index as usize;
+    match kind {
+        "items" => db.items.get(i).map(|x| x.name.clone()),
+        "accounts" => db.accounts.get(i).map(|x| x.name.clone()),
+        "treasuries" => db.treasuries.get(i).map(|x| x.name.clone()),
+        _ => db.persons.get(i).map(|x| x.name.clone()),
+    }
+    .unwrap_or_default()
+}
+
+fn inv_kind_ar(kind: u8) -> &'static str {
+    if kind == 1 {
+        "فاتورة بيع"
+    } else {
+        "فاتورة شراء"
+    }
+}
+
 impl Store {
+    // بناخد صورة من البيانات قبل الحركة، وبنسمّيها باسمها لما تنجح.
+    // لو الحركة فشلت بنشيل الصورة عشان ما يبقاش فيه تراجع لحركة ما حصلتش.
+    fn undoable<T>(
+        &mut self,
+        label: String,
+        f: impl FnOnce(&mut Self) -> Result<T, String>,
+    ) -> Result<T, String> {
+        self.undo.push(&self.db);
+        match f(self) {
+            Ok(v) => {
+                self.undo.name_last(label);
+                Ok(v)
+            }
+            Err(e) => {
+                self.undo.drop_last();
+                Err(e)
+            }
+        }
+    }
+
+    // حالة زر التراجع: ينفع ولا لأ، واسم الحركة اللي هترجع
+    pub fn undo_state(&self) -> crate::undo::UndoState {
+        self.undo.state()
+    }
+
+    // التراجع عن آخر حركة محفوظة
+    pub fn undo_run(&mut self) -> Result<crate::undo::UndoDone, String> {
+        let Some((label, db)) = self.undo.pop() else {
+            let st = self.undo.state();
+            return Ok(crate::undo::UndoDone {
+                undone: String::new(),
+                can: st.can,
+                label: st.label,
+            });
+        };
+        self.db = db;
+        // الجلسة بتبدأ من جديد لأن أماكن الفواتير اتغيّرت
+        let date = self.sess.session_date.clone();
+        self.sess = InvSession::open(&mut self.db, &date);
+        self.persist()?;
+        let st = self.undo.state();
+        Ok(crate::undo::UndoDone {
+            undone: label,
+            can: st.can,
+            label: st.label,
+        })
+    }
+
     /// يفتح قاعدة البيانات في مجلد البرنامج. لو مش قادرة تفتح أو تتكتب، بيرجع رسالة واضحة.
     pub fn open() -> Result<Self, String> {
         let path = db_path();
@@ -133,6 +216,7 @@ impl Store {
             db,
             settings,
             sess,
+            undo: crate::undo::UndoStack::new(),
             reset_names_done: false,
             reset_db_done: false,
             conn,
@@ -329,54 +413,75 @@ impl Store {
         if account != 0 && !self.db.accounts.iter().any(|a| a.id == account) {
             return Err("الحساب غير موجود".to_string());
         }
-        self.db.main_account = if account == 0 { None } else { Some(account) };
-        self.persist()?;
-        Ok(self.lists())
+        self.undoable("تغيير الحساب الرئيسي".to_string(), |s| {
+            s.db.main_account = if account == 0 { None } else { Some(account) };
+            s.persist()?;
+            Ok(s.lists())
+        })
     }
 
     // ====================== التبويب الأول ======================
 
     pub fn add(&mut self, kind: &str, name: &str) -> Result<ListsDto, String> {
         let k = kind_from_str(kind)?;
-        match k {
-            lists::KIND_ITEMS => lists::add_named(&mut self.db.items, name, &mut self.db.next_item_id)?,
-            lists::KIND_ACCOUNTS => {
-                lists::add_named(&mut self.db.accounts, name, &mut self.db.next_account_id)?
+        let label = format!("إضافة {}: {}", kind_ar(kind), name.trim());
+        self.undoable(label, |s| {
+            match k {
+                lists::KIND_ITEMS => {
+                    lists::add_named(&mut s.db.items, name, &mut s.db.next_item_id)?
+                }
+                lists::KIND_ACCOUNTS => {
+                    lists::add_named(&mut s.db.accounts, name, &mut s.db.next_account_id)?
+                }
+                lists::KIND_TREASURIES => {
+                    lists::add_named(&mut s.db.treasuries, name, &mut s.db.next_treasury_id)?
+                }
+                _ => lists::add_person(&mut s.db.persons, name)?,
             }
-            lists::KIND_TREASURIES => {
-                lists::add_named(&mut self.db.treasuries, name, &mut self.db.next_treasury_id)?
-            }
-            _ => lists::add_person(&mut self.db.persons, name)?,
-        }
-        self.persist()?;
-        Ok(self.lists())
+            s.persist()?;
+            Ok(s.lists())
+        })
     }
 
     pub fn rename(&mut self, kind: &str, index: i32, name: &str) -> Result<ListsDto, String> {
         let k = kind_from_str(kind)?;
-        lists::rename_in_list(&mut self.db, k, index, name)?;
-        self.persist()?;
-        Ok(self.lists())
+        let old = name_at(&self.db, kind, index);
+        let label = format!("تعديل {}: {} ← {}", kind_ar(kind), old, name.trim());
+        self.undoable(label, |s| {
+            lists::rename_in_list(&mut s.db, k, index, name)?;
+            s.persist()?;
+            Ok(s.lists())
+        })
     }
 
     pub fn reorder(&mut self, kind: &str, from: i32, to: i32) -> Result<ListsDto, String> {
         let k = kind_from_str(kind)?;
-        lists::reorder_in_list(&mut self.db, k, from, to)?;
-        self.persist()?;
-        Ok(self.lists())
+        let label = format!("ترتيب {}", kind_ar(kind));
+        self.undoable(label, |s| {
+            lists::reorder_in_list(&mut s.db, k, from, to)?;
+            s.persist()?;
+            Ok(s.lists())
+        })
     }
 
     pub fn delete(&mut self, kind: &str, index: i32) -> Result<ListsDto, String> {
         let k = kind_from_str(kind)?;
-        lists::delete_from_list(&mut self.db, k, index)?;
-        self.persist()?;
-        Ok(self.lists())
+        let old = name_at(&self.db, kind, index);
+        let label = format!("حذف {}: {}", kind_ar(kind), old);
+        self.undoable(label, |s| {
+            lists::delete_from_list(&mut s.db, k, index)?;
+            s.persist()?;
+            Ok(s.lists())
+        })
     }
 
     pub fn set_item(&mut self, id: u32, name: &str, service: bool) -> Result<ListsDto, String> {
-        lists::save_item(&mut self.db, id, name, service)?;
-        self.persist()?;
-        Ok(self.lists())
+        let label = format!("تعديل صنف: {}", name.trim());
+        self.undoable(label, |s| {
+            lists::save_item(&mut s.db, id, name, service)?;
+            s.persist()?;
+            Ok(s.lists())
+        })
     }
 
     pub fn set_person(
@@ -387,9 +492,12 @@ impl Store {
         customer: bool,
         employee: bool,
     ) -> Result<ListsDto, String> {
-        lists::save_person(&mut self.db, id, name, supplier, customer, employee)?;
-        self.persist()?;
-        Ok(self.lists())
+        let label = format!("تعديل شخص: {}", name.trim());
+        self.undoable(label, |s| {
+            lists::save_person(&mut s.db, id, name, supplier, customer, employee)?;
+            s.persist()?;
+            Ok(s.lists())
+        })
     }
 
     pub fn add_sub(
@@ -398,9 +506,12 @@ impl Store {
         name: &str,
         person: Option<u32>,
     ) -> Result<ListsDto, String> {
-        lists::add_sub(&mut self.db, account_index, name, person)?;
-        self.persist()?;
-        Ok(self.lists())
+        let label = format!("إضافة حساب فرعي: {}", name.trim());
+        self.undoable(label, |s| {
+            lists::add_sub(&mut s.db, account_index, name, person)?;
+            s.persist()?;
+            Ok(s.lists())
+        })
     }
 
     pub fn set_sub_person(
@@ -409,9 +520,11 @@ impl Store {
         sub: i32,
         person: Option<u32>,
     ) -> Result<ListsDto, String> {
-        lists::set_sub_person(&mut self.db, account_index, sub, person)?;
-        self.persist()?;
-        Ok(self.lists())
+        self.undoable("ربط حساب فرعي بشخص".to_string(), |s| {
+            lists::set_sub_person(&mut s.db, account_index, sub, person)?;
+            s.persist()?;
+            Ok(s.lists())
+        })
     }
 
     pub fn rename_sub(
@@ -420,9 +533,12 @@ impl Store {
         sub_index: i32,
         name: &str,
     ) -> Result<ListsDto, String> {
-        lists::rename_sub(&mut self.db, account_index, sub_index, name)?;
-        self.persist()?;
-        Ok(self.lists())
+        let label = format!("تعديل حساب فرعي: {}", name.trim());
+        self.undoable(label, |s| {
+            lists::rename_sub(&mut s.db, account_index, sub_index, name)?;
+            s.persist()?;
+            Ok(s.lists())
+        })
     }
 
     // الرصيد الافتتاحي لحساب فرعي (فاضي = صفر)
@@ -443,9 +559,12 @@ impl Store {
             .get(if sub_index < 0 { usize::MAX } else { sub_index as usize })
             .ok_or("الحساب الفرعي غير موجود")?;
         let sub_id = sub.id;
-        crate::accounts::set_opening(&mut self.db, acc_id, sub_id, &text)?;
-        self.persist()?;
-        Ok(self.lists())
+        let label = format!("رصيد افتتاحي لحساب فرعي: {}", text.trim());
+        self.undoable(label, |s| {
+            crate::accounts::set_opening(&mut s.db, acc_id, sub_id, &text)?;
+            s.persist()?;
+            Ok(s.lists())
+        })
     }
 
     pub fn reorder_sub(
@@ -454,23 +573,40 @@ impl Store {
         from: i32,
         to: i32,
     ) -> Result<ListsDto, String> {
-        lists::reorder_sub(&mut self.db, account_index, from, to)?;
-        self.persist()?;
-        Ok(self.lists())
+        self.undoable("ترتيب الحسابات الفرعية".to_string(), |s| {
+            lists::reorder_sub(&mut s.db, account_index, from, to)?;
+            s.persist()?;
+            Ok(s.lists())
+        })
     }
 
     pub fn delete_sub(&mut self, account_index: usize, sub_index: i32) -> Result<ListsDto, String> {
-        lists::delete_sub(&mut self.db, account_index, sub_index)?;
-        self.persist()?;
-        Ok(self.lists())
+        let name = if sub_index < 0 {
+            String::new()
+        } else {
+            self.db
+                .accounts
+                .get(account_index)
+                .and_then(|a| a.subs.get(sub_index as usize))
+                .map(|x| x.name.clone())
+                .unwrap_or_default()
+        };
+        let label = format!("حذف حساب فرعي: {}", name);
+        self.undoable(label, |s| {
+            lists::delete_sub(&mut s.db, account_index, sub_index)?;
+            s.persist()?;
+            Ok(s.lists())
+        })
     }
 
 
     // استيراد الأسماء (المنطق في crate::settings::import_names)
     pub fn import_names(&mut self, file: &NamesFile) -> Result<String, String> {
-        let msg = crate::settings::import_names(&mut self.db, file)?;
-        self.persist()?;
-        Ok(msg)
+        self.undoable("استيراد الأسماء".to_string(), |s| {
+            let msg = crate::settings::import_names(&mut s.db, file)?;
+            s.persist()?;
+            Ok(msg)
+        })
     }
 
     // تصدير الأسماء اتعمل: التهيئة بقت مسموحة من ناحية الأسماء
@@ -486,6 +622,7 @@ impl Store {
         let mut db = Db::default();
         db.migrate();
         self.db = db;
+        self.undo.clear(); // مفيش رجوع لبيانات اتمسحت بالتهيئة
         let today = chrono::Local::now().format("%Y-%m-%d").to_string();
         self.sess = InvSession::open(&mut self.db, &today);
         self.persist()?;
@@ -593,16 +730,30 @@ impl Store {
 
     // حفظ الفاتورة: كل حاجة في طلب واحد (ترويسة + سطور)، وبعدها حفظ واحد على القرص
     pub fn inv_save(&mut self, p: crate::invoice::InvoiceSave) -> Result<InvoiceView, String> {
-        self.sess.apply_save_payload(&mut self.db, &p)?;
-        self.sess.save(&mut self.db)?;
-        self.persist()?;
-        Ok(self.sess.view(&self.db))
+        self.undo.push(&self.db);
+        let saved = self
+            .sess
+            .apply_save_payload(&mut self.db, &p)
+            .and_then(|_| self.sess.save(&mut self.db))
+            .and_then(|_| self.persist());
+        if let Err(e) = saved {
+            self.undo.drop_last();
+            return Err(e);
+        }
+        let v = self.sess.view(&self.db);
+        let label = format!("حفظ {} رقم {}", inv_kind_ar(v.kind), v.no);
+        self.undo.name_last(label);
+        Ok(v)
     }
 
     pub fn inv_delete(&mut self) -> Result<InvoiceView, String> {
-        self.sess.delete_invoice(&mut self.db)?;
-        self.persist()?;
-        Ok(self.sess.view(&self.db))
+        let v0 = self.sess.view(&self.db);
+        let label = format!("حذف {} رقم {}", inv_kind_ar(v0.kind), v0.no);
+        self.undoable(label, |s| {
+            s.sess.delete_invoice(&mut s.db)?;
+            s.persist()?;
+            Ok(s.sess.view(&s.db))
+        })
     }
 
     pub fn inv_go(&mut self, dir: i32) -> Result<InvoiceView, String> {
@@ -752,9 +903,16 @@ impl Store {
         amount: &str,
         notes: &str,
     ) -> Result<String, String> {
-        let msg = save_add(&mut self.db, cur, date, amount, notes)?;
-        self.persist()?;
-        Ok(msg)
+        let label = if cur.is_some() {
+            "تعديل حركة خزينة".to_string()
+        } else {
+            "إضافة حركة خزينة".to_string()
+        };
+        self.undoable(label, |s| {
+            let msg = save_add(&mut s.db, cur, date, amount, notes)?;
+            s.persist()?;
+            Ok(msg)
+        })
     }
 
     pub fn tx_save_transfer(
@@ -768,15 +926,20 @@ impl Store {
     ) -> Result<String, String> {
         let f = ep_parse(from).ok_or("اختر الجهة المحوَّل منها (خزينة أو حساب فرعي)")?;
         let t = ep_parse(to).ok_or("اختر الجهة المحوَّل إليها (خزينة أو حساب فرعي)")?;
-        let msg = save_transfer(&mut self.db, cur, f, t, date, amount, notes)?;
-        self.persist()?;
-        Ok(msg)
+        self.undoable("تحويل بين خزينتين".to_string(), |s| {
+            let msg = save_transfer(&mut s.db, cur, f, t, date, amount, notes)?;
+            s.persist()?;
+            Ok(msg)
+        })
     }
 
     pub fn tx_delete(&mut self, no: u32) -> Result<String, String> {
-        delete_tx(&mut self.db, no)?;
-        self.persist()?;
-        Ok("تم حذف الحركة".to_string())
+        let label = format!("حذف حركة خزينة رقم {}", no);
+        self.undoable(label, |s| {
+            delete_tx(&mut s.db, no)?;
+            s.persist()?;
+            Ok("تم حذف الحركة".to_string())
+        })
     }
 
     // ---------- سندات القبض والصرف ----------
@@ -818,9 +981,17 @@ impl Store {
         let Ep::Tr(tr) = ep_parse(treasury).ok_or("اختر الخزينة")? else {
             return Err("اختر الخزينة من القائمة".into());
         };
-        let msg = save_voucher(&mut self.db, cur, vkind, date, acc, sub, tr, amount, notes, allocs)?;
-        self.persist()?;
-        Ok(msg)
+        let kind_txt = if vkind == 1 { "سند قبض" } else { "سند صرف" };
+        let label = match cur {
+            Some(no) => format!("تعديل {} رقم {}", kind_txt, no),
+            None => format!("{} جديد", kind_txt),
+        };
+        self.undoable(label, |s| {
+            let msg =
+                save_voucher(&mut s.db, cur, vkind, date, acc, sub, tr, amount, notes, allocs)?;
+            s.persist()?;
+            Ok(msg)
+        })
     }
 }
 
@@ -964,7 +1135,27 @@ impl Store {
     }
 
     // أول استيراد: رصيد افتتاحي للمخزون من الملف كله (كميات بس)، من غير أي فواتير
+    // استيراد الأرصدة الافتتاحية من matching (بتراجع بخطوة واحدة)
     pub fn matching_commit_opening(
+        &mut self,
+        path: &std::path::Path,
+        lines: &[crate::matching::OpeningLine],
+        treasury: &[crate::matching::OpeningTreasuryLine],
+    ) -> Result<crate::matching::OpeningOutcome, String> {
+        self.undo.push(&self.db);
+        match self.matching_commit_opening_inner(path, lines, treasury) {
+            Ok(v) => {
+                self.undo.name_last("استيراد أرصدة افتتاحية من Matching");
+                Ok(v)
+            }
+            Err(e) => {
+                self.undo.drop_last();
+                Err(e)
+            }
+        }
+    }
+
+    fn matching_commit_opening_inner(
         &mut self,
         path: &std::path::Path,
         lines: &[crate::matching::OpeningLine],
@@ -1072,8 +1263,44 @@ impl Store {
         })
     }
 
-    // تكوين فاتورة الشراء من السطور اللي المستخدم أكدها بعد التعديل
+    // تكوين فاتورة الشراء من السطور اللي المستخدم أكدها بعد التعديل (بتراجع بخطوة واحدة)
     pub fn matching_commit(
+        &mut self,
+        date: &str,
+        lines: &[crate::matching::ImportLine],
+        slaughter: &[crate::matching::SlaughterLine],
+        opening: &[crate::matching::OpeningLine],
+        file: &str,
+        picked_service_item: Option<u32>,
+        picked_treasury: Option<u32>,
+        changed: &[String],
+        path: &std::path::Path,
+    ) -> Result<crate::matching::ImportOutcome, String> {
+        self.undo.push(&self.db);
+        let r = self.matching_commit_inner(
+            date,
+            lines,
+            slaughter,
+            opening,
+            file,
+            picked_service_item,
+            picked_treasury,
+            changed,
+            path,
+        );
+        match r {
+            Ok(v) => {
+                self.undo.name_last("استيراد من Matching");
+                Ok(v)
+            }
+            Err(e) => {
+                self.undo.drop_last();
+                Err(e)
+            }
+        }
+    }
+
+    fn matching_commit_inner(
         &mut self,
         date: &str,
         lines: &[crate::matching::ImportLine],

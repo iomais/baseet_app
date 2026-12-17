@@ -357,6 +357,18 @@ fn stock_view(state: State<AppState>, from: String, to: String) -> Result<StockV
 }
 
 
+// ---------- التراجع العام ----------
+
+#[tauri::command]
+fn undo_state(state: State<AppState>) -> Result<sahl_core::undo::UndoState, String> {
+    Ok(lock(&state)?.undo_state())
+}
+
+#[tauri::command]
+fn undo_run(state: State<AppState>) -> Result<sahl_core::undo::UndoDone, String> {
+    lock(&state)?.undo_run()
+}
+
 // ---------- المركز المالي ----------
 
 #[tauri::command]
@@ -731,7 +743,7 @@ fn main() {
             accounts_view, account_statement, set_sub_opening,
             statement, item_statement, tx_options, tx_detail, tx_defaults, tx_save_add, tx_save_transfer, tx_delete,
             voucher_options, voucher_detail, voucher_save, voucher_open_invoices,
-            stock_view, recon_view, recon_toggle, recon_set_name, recon_set_amount,
+            stock_view, undo_state, undo_run, recon_view, recon_toggle, recon_set_name, recon_set_amount,
             recon_set_field, recon_add, recon_remove,
             export_stock_xlsx, export_statement_xlsx, db_export, db_import,
             matching_open, matching_commit, matching_commit_opening, matching_service_item,

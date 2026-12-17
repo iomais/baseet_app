@@ -1426,3 +1426,29 @@ input.bad { border-color: #b03a2e; background: #fdf0ee; }
 .bk-export > .dialog-actions > button {
   flex: 0 0 calc(50% - 4px);
 }
+
+/* ====================== زر التراجع العام في المينو ====================== */
+.undo-wrap { position: relative; display: inline-flex; }
+#undo {
+  width: 34px;
+  min-width: 34px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+#undo svg { display: block; }
+#undo.is-off { opacity: .45; cursor: not-allowed; }
+.undo-tip {
+  position: absolute;
+  top: 40px;
+  left: 0;
+  z-index: 40;
+  background: #22312b;
+  color: #fff;
+  font-size: 12.5px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .18);
+}

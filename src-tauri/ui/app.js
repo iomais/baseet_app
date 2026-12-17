@@ -1,7 +1,14 @@
 // سهل — واجهة سطح المكتب (Tauri). التبويب الأول: الأصناف والحسابات والخزائن.
 // كل المنطق والحفظ في sahl_core عبر أوامر Tauri؛ الملف ده عرض وتفاعل فقط.
 
-const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args || {});
+const tauriInvoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args || {});
+
+// بعد أي أمر بيغيّر البيانات بنحدّث حالة زر التراجع العام
+const invoke = async (cmd, args) => {
+  const out = await tauriInvoke(cmd, args || {});
+  if (cmd !== 'undo_state' && cmd !== 'undo_run') refreshUndo();
+  return out;
+};
 
 const KINDS = [
   { kind: 'persons', title: 'الأشخاص', list: 'persons', placeholder: 'اكتب الاسم' },
@@ -965,6 +972,55 @@ window.addEventListener('blur', () => resetDrag());
 
 el('backdrop').addEventListener('click', (e) => {
   if (e.target === el('backdrop')) closeDialog();
+});
+
+// ====================== التراجع العام ======================
+
+// زر السهم في المينو: بيرجّع آخر حركة محفوظة، والتلميح بيقول هي إيه
+async function refreshUndo() {
+  const btn = el('undo');
+  if (!btn) return;
+  try {
+    const st = await tauriInvoke('undo_state');
+    btn.disabled = !st.can;
+    btn.classList.toggle('is-off', !st.can);
+    btn.dataset.label = st.label || '';
+  } catch (e) {
+    btn.disabled = true;
+    btn.classList.add('is-off');
+  }
+}
+
+function showUndoTip(on) {
+  const tip = el('undo-tip');
+  const btn = el('undo');
+  if (!tip || !btn) return;
+  const label = btn.dataset.label || '';
+  if (!on || btn.disabled || !label) {
+    tip.hidden = true;
+    return;
+  }
+  tip.textContent = 'هترجع عن: ' + label;
+  tip.hidden = false;
+}
+
+el('undo').addEventListener('mouseenter', () => showUndoTip(true));
+el('undo').addEventListener('mouseleave', () => showUndoTip(false));
+el('undo').addEventListener('focus', () => showUndoTip(true));
+el('undo').addEventListener('blur', () => showUndoTip(false));
+el('undo').addEventListener('click', async () => {
+  showUndoTip(false);
+  try {
+    const r = await invoke('undo_run');
+    if (!r.undone) {
+      setStatus('لا توجد حركة ترجع');
+      return;
+    }
+    setStatus('تم التراجع عن: ' + r.undone);
+    await reloadAll();
+  } catch (e) {
+    showError(e);
+  }
 });
 
 // ====================== نسخة احتياطية / استعادة ======================

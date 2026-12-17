@@ -134,7 +134,6 @@ function renderInvoice(v) {
   el('inv-notes').value = v.notes || '';
   el('inv-pos').textContent = v.count ? v.pos + ' / ' + v.count : '—';
   el('inv-total').textContent = v.total_text || '0';
-  el('inv-undo').disabled = !v.can_undo;
   updateSaveState();
   refreshNotesHint();
 
@@ -369,15 +368,6 @@ async function invDelete() {
   }
 }
 
-async function invUndo() {
-  try {
-    renderInvoice(await invoke('inv_undo'));
-    setStatus('تم التراجع');
-  } catch (e) {
-    showError(e);
-  }
-}
-
 async function invGo(dir) {
   // تعديلات مش محفوظة بترجع لما نتنقل لفاتورة تانية — بنقولها له بدل ما تختفي في صمت
   const wasDirty = !!invState.view && (!!invState.view.dirty || headerChanged());
@@ -549,7 +539,6 @@ el('inv-notes').addEventListener('keydown', (e) => {
 el('add-line').addEventListener('click', addLine);
 el('inv-save').addEventListener('click', invSave);
 el('inv-delete').addEventListener('click', invDelete);
-el('inv-undo').addEventListener('click', invUndo);
 document.querySelectorAll('.inv-nav [data-go]').forEach((b) => {
   b.addEventListener('click', () => invGo(Number(b.dataset.go)));
 });

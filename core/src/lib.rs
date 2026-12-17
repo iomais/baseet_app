@@ -14,6 +14,7 @@ pub mod stock;
 pub mod xlsx;
 pub mod text;
 pub mod treasury;
+pub mod undo;
 pub mod update;
 
 pub mod prelude {
@@ -28,4 +29,5 @@ pub mod prelude {
     pub use crate::stock::*;
     pub use crate::text::*;
     pub use crate::treasury::*;
+    pub use crate::undo::*;
 }
