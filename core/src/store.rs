@@ -146,7 +146,7 @@ impl Store {
         label: String,
         f: impl FnOnce(&mut Self) -> Result<T, String>,
     ) -> Result<T, String> {
-        self.undo.push(&self.db);
+        self.undo.push(&self.db, &self.settings.matching_import);
         match f(self) {
             Ok(v) => {
                 self.undo.name_last(label);
@@ -166,7 +166,7 @@ impl Store {
 
     // التراجع عن آخر حركة محفوظة
     pub fn undo_run(&mut self) -> Result<crate::undo::UndoDone, String> {
-        let Some((label, db)) = self.undo.pop() else {
+        let Some((label, db, mi)) = self.undo.pop() else {
             let st = self.undo.state();
             return Ok(crate::undo::UndoDone {
                 undone: String::new(),
@@ -175,10 +175,15 @@ impl Store {
             });
         };
         self.db = db;
+        // تتبّع استيراد matching بيرجع مع البيانات: من غيره الأيام تفضل معلّمة «مستوردة»
+        // فإعادة فتح نفس الملف بعد التراجع مش هتلاقي صفوف جديدة.
+        self.settings.matching_import = mi;
         // الجلسة بتبدأ من جديد لأن أماكن الفواتير اتغيّرت
         let date = self.sess.session_date.clone();
         self.sess = InvSession::open(&mut self.db, &date);
         self.persist()?;
+        // ملف الإعدادات على القرص لازم يرجع كمان، عشان لو البرنامج اتقفل وفتح بعد التراجع
+        self.save_settings()?;
         let st = self.undo.state();
         Ok(crate::undo::UndoDone {
             undone: label,
@@ -730,7 +735,7 @@ impl Store {
 
     // حفظ الفاتورة: كل حاجة في طلب واحد (ترويسة + سطور)، وبعدها حفظ واحد على القرص
     pub fn inv_save(&mut self, p: crate::invoice::InvoiceSave) -> Result<InvoiceView, String> {
-        self.undo.push(&self.db);
+        self.undo.push(&self.db, &self.settings.matching_import);
         let saved = self
             .sess
             .apply_save_payload(&mut self.db, &p)
@@ -1142,7 +1147,7 @@ impl Store {
         lines: &[crate::matching::OpeningLine],
         treasury: &[crate::matching::OpeningTreasuryLine],
     ) -> Result<crate::matching::OpeningOutcome, String> {
-        self.undo.push(&self.db);
+        self.undo.push(&self.db, &self.settings.matching_import);
         match self.matching_commit_opening_inner(path, lines, treasury) {
             Ok(v) => {
                 self.undo.name_last("استيراد أرصدة افتتاحية من Matching");
@@ -1276,7 +1281,7 @@ impl Store {
         changed: &[String],
         path: &std::path::Path,
     ) -> Result<crate::matching::ImportOutcome, String> {
-        self.undo.push(&self.db);
+        self.undo.push(&self.db, &self.settings.matching_import);
         let r = self.matching_commit_inner(
             date,
             lines,

@@ -61,7 +61,7 @@ fn undo_removes_a_saved_voucher() {
     let mut undo = UndoStack::new();
     assert!(!undo.state().can);
 
-    undo.push(&db);
+    undo.push(&db, &None);
     let no = next_voucher_no(&db, 1);
     save_voucher(&mut db, None, 1, "2026-12-05", 1, 11, 1, "500", "تحصيل", &[])
         .expect("السند يتحفظ");
@@ -71,7 +71,7 @@ fn undo_removes_a_saved_voucher() {
     assert!(undo.state().can);
     assert_eq!(undo.state().label, format!("سند قبض جديد رقم {}", no));
 
-    let (label, before) = undo.pop().expect("فيه خطوة ترجع");
+    let (label, before, _mi) = undo.pop().expect("فيه خطوة ترجع");
     assert_eq!(label, format!("سند قبض جديد رقم {}", no));
     assert!(before.person_tx.is_empty(), "السند اختفى بعد التراجع");
     assert!(!undo.state().can, "مفيش خطوات تانية");
@@ -86,12 +86,12 @@ fn undo_brings_back_a_deleted_voucher() {
     save_voucher(&mut db, None, 1, "2026-12-05", 1, 11, 1, "500", "تحصيل", &[]).expect("السند");
     let amount = db.person_tx[0].amount;
 
-    undo.push(&db);
+    undo.push(&db, &None);
     delete_tx(&mut db, no).expect("الحذف");
     undo.name_last(format!("حذف حركة خزينة رقم {}", no));
     assert!(db.person_tx.is_empty());
 
-    let (_, before) = undo.pop().expect("فيه خطوة ترجع");
+    let (_, before, _mi) = undo.pop().expect("فيه خطوة ترجع");
     assert_eq!(before.person_tx.len(), 1);
     assert_eq!(before.person_tx[0].amount, amount);
 }
@@ -103,12 +103,12 @@ fn undo_removes_a_saved_invoice() {
     let mut undo = UndoStack::new();
     let invoices_before = db.invoices.len();
 
-    undo.push(&db);
+    undo.push(&db, &None);
     db.invoices.push(sale_invoice(1, 1000.0));
     undo.name_last("حفظ فاتورة بيع رقم 1");
 
     assert_eq!(db.invoices.len(), invoices_before + 1);
-    let (label, before) = undo.pop().expect("فيه خطوة ترجع");
+    let (label, before, _mi) = undo.pop().expect("فيه خطوة ترجع");
     assert_eq!(label, "حفظ فاتورة بيع رقم 1");
     assert_eq!(before.invoices.len(), invoices_before);
 }
@@ -120,13 +120,13 @@ fn undo_restores_an_edited_invoice_line() {
     db.invoices.push(sale_invoice(1, 1000.0));
     let mut undo = UndoStack::new();
 
-    undo.push(&db);
+    undo.push(&db, &None);
     db.invoices[0].lines[0].qty = 3.0;
     db.invoices[0].lines[0].price = 700.0;
     undo.name_last("حفظ فاتورة بيع رقم 1");
 
     assert_eq!(db.invoices[0].lines[0].qty, 3.0);
-    let (_, before) = undo.pop().expect("فيه خطوة ترجع");
+    let (_, before, _mi) = undo.pop().expect("فيه خطوة ترجع");
     assert_eq!(before.invoices[0].lines[0].qty, 1.0);
     assert_eq!(before.invoices[0].lines[0].price, 1000.0);
 }
@@ -139,12 +139,12 @@ fn undo_restores_item_order() {
     db.items.push(named(2, "معز"));
     let mut undo = UndoStack::new();
 
-    undo.push(&db);
+    undo.push(&db, &None);
     db.items.swap(0, 1);
     undo.name_last("ترتيب صنف");
     assert_eq!(db.items[0].name, "معز");
 
-    let (_, before) = undo.pop().expect("فيه خطوة ترجع");
+    let (_, before, _mi) = undo.pop().expect("فيه خطوة ترجع");
     assert_eq!(before.items[0].name, "خراف");
     assert_eq!(before.items[1].name, "معز");
 }
@@ -156,11 +156,11 @@ fn undo_snapshots_are_independent() {
     db.items.push(named(1, "خراف"));
     let mut undo = UndoStack::new();
 
-    undo.push(&db);
+    undo.push(&db, &None);
     db.items[0].name = "خرفان".to_string();
     undo.name_last("تعديل صنف: خرفان");
 
-    let (_, before) = undo.pop().expect("فيه خطوة ترجع");
+    let (_, before, _mi) = undo.pop().expect("فيه خطوة ترجع");
     assert_eq!(before.items[0].name, "خراف");
     db.items[0].name = "حاجة تانية".to_string();
     assert_eq!(before.items[0].name, "خراف");
@@ -172,7 +172,7 @@ fn undo_keeps_only_the_last_twenty_steps() {
     let mut db = db_with_customer();
     let mut undo = UndoStack::new();
     for i in 0..(UNDO_MAX + 5) {
-        undo.push(&db);
+        undo.push(&db, &None);
         undo.name_last(format!("حركة {}", i));
     }
     assert_eq!(undo.len(), UNDO_MAX);
@@ -184,7 +184,7 @@ fn undo_keeps_only_the_last_twenty_steps() {
 fn failed_action_leaves_no_undo_step() {
     let db = db_with_customer();
     let mut undo = UndoStack::new();
-    undo.push(&db);
+    undo.push(&db, &None);
     undo.drop_last();
     assert!(!undo.state().can);
 }
@@ -194,10 +194,128 @@ fn failed_action_leaves_no_undo_step() {
 fn clear_empties_the_stack() {
     let db = db_with_customer();
     let mut undo = UndoStack::new();
-    undo.push(&db);
-    undo.push(&db);
+    undo.push(&db, &None);
+    undo.push(&db, &None);
     assert_eq!(undo.len(), 2);
     undo.clear();
     assert!(!undo.state().can);
     assert!(undo.is_empty());
+}
+
+// ====================== التراجع واستيراد matching ======================
+//
+// استيراد matching بيغيّر حاجتين: البيانات (الفواتير) وتتبّع الاستيراد في الإعدادات
+// (matching_import). لو التراجع رجّع البيانات بس، الأيام تفضل معلّمة «مستوردة»
+// وإعادة فتح نفس الملف مش هتلاقي صفوف جديدة.
+
+use sahl_core::matching::{all_day_keys, build_preview, parse_file};
+use sahl_core::settings::{MatchingImport, Settings};
+
+const MATCHING_JSON: &str = r#"{
+ "version": 1,
+ "customers": [
+  {"id": "c1", "name": "التاجر الأول", "rows": [
+    {"date": "2026-09-22", "note": "", "qty": 0, "cows": 0, "goats": 0, "sheep": 5,
+     "price": 60000, "total_override": null, "paid": 0},
+    {"date": "2026-09-23", "note": "", "qty": 0, "cows": 0, "goats": 0, "sheep": 3,
+     "price": 60000, "total_override": null, "paid": 0}
+  ]}
+ ]
+}"#;
+
+fn db_with_items() -> Db {
+    let mut db = db_with_customer();
+    db.items.push(named(1, "خراف"));
+    db.items.push(named(2, "معز"));
+    db.items.push(named(3, "أبقار"));
+    db.next_item_id = 4;
+    db
+}
+
+fn tracking(seen: Vec<String>) -> Option<MatchingImport> {
+    Some(MatchingImport {
+        at: "2026-12-17 22:00".to_string(),
+        file: "matching.json".to_string(),
+        seen,
+        opened: true,
+        days: vec![],
+    })
+}
+
+// الصورة بتحمل تتبّع الاستيراد مع البيانات، والتراجع بيرجّع الاتنين
+#[test]
+fn undo_restores_matching_tracking_with_the_data() {
+    let db = db_with_items();
+    let before_tracking = tracking(vec!["buy|2026-09-22".to_string()]);
+    let mut undo = UndoStack::new();
+    undo.push(&db, &before_tracking);
+
+    // الاستيراد: بيانات جديدة + تتبّع فيه يومين
+    let after_tracking = tracking(vec![
+        "buy|2026-09-22".to_string(),
+        "buy|2026-09-23".to_string(),
+    ]);
+
+    let (_label, db_back, tracking_back) = undo.pop().expect("فيه خطوة ترجع");
+    assert_eq!(db_back.invoices.len(), db.invoices.len());
+    assert_eq!(
+        tracking_back.expect("التتبّع رجع").seen,
+        before_tracking.as_ref().unwrap().seen
+    );
+    assert_eq!(after_tracking.unwrap().seen.len(), 2);
+}
+
+// السيناريو اللي المستخدم وصفه: استيراد ← تراجع ← نفس الملف يتفتح تاني
+#[test]
+fn undo_after_import_shows_the_same_file_again() {
+    let db = db_with_items();
+    let file = parse_file(MATCHING_JSON).expect("الملف سليم");
+
+    // قبل أي استيراد: مفيش تتبّع، والملف فيه أيام جديدة
+    let fresh = build_preview(&db, "matching.json", &file, &[], "", false, &[]);
+    assert!(!fresh.rows.is_empty(), "قبل الاستيراد لازم يبان صفوف");
+
+    // بعد الاستيراد: كل أيام الملف اتسجلت، فمفيش صفوف جديدة
+    let seen_all = all_day_keys(&file);
+    assert!(!seen_all.is_empty());
+    let skipped = build_preview(&db, "matching.json", &file, &seen_all, "", false, &[]);
+    assert!(skipped.rows.is_empty(), "بعد الاستيراد مفيش صفوف جديدة");
+
+    // التراجع بيرجّع التتبّع لأصله، فالملف يبان تاني بصفوفه
+    let mut undo = UndoStack::new();
+    undo.push(&db, &None);
+    let (_label, _db_back, tracking_back) = undo.pop().expect("فيه خطوة ترجع");
+    assert!(tracking_back.is_none(), "مفيش تتبّع بعد التراجع");
+    let seen_after_undo = tracking_back.map(|m| m.seen).unwrap_or_default();
+    let again = build_preview(&db, "matching.json", &file, &seen_after_undo, "", false, &[]);
+    assert_eq!(
+        again.rows.len(),
+        fresh.rows.len(),
+        "بعد التراجع نفس الملف لازم يعرض نفس الصفوف"
+    );
+}
+
+// وبعد قفل البرنامج وفتحه: اللي بيتكتب في ملف الإعدادات بعد التراجع مفيهوش تتبّع
+#[test]
+fn tracking_after_undo_is_gone_from_the_saved_settings() {
+    let db = db_with_items();
+    let mut undo = UndoStack::new();
+    undo.push(&db, &None);
+
+    // الاستيراد سجّل التتبّع في الإعدادات
+    let mut settings = Settings::default();
+    settings.matching_import = tracking(vec!["buy|2026-09-22".to_string()]);
+    assert!(settings.matching_import.is_some());
+
+    // التراجع: التتبّع يرجع زي ما كان قبل الاستيراد
+    let (_label, _db_back, tracking_back) = undo.pop().expect("فيه خطوة ترجع");
+    settings.matching_import = tracking_back;
+
+    // نفس اللي بيحصل على القرص: الإعدادات بتتحوّل JSON وبتتقري من جديد
+    let text = serde_json::to_string_pretty(&settings).expect("الإعدادات بتتحوّل");
+    let reopened: Settings = serde_json::from_str(&text).expect("الإعدادات بتتقري");
+    assert!(
+        reopened.matching_import.is_none(),
+        "بعد التراجع والقفل والفتح مفيش أيام معلّمة مستوردة"
+    );
 }

@@ -4,9 +4,10 @@
 // زي ما هي. مفيش «عكس حركة» لكل نوع، فمفيش احتمال غلط في الأرصدة.
 // الستاك في الذاكرة بس: بيبدأ فاضي كل مرة البرنامج يتقفل ويفتح.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::model::Db;
+use crate::settings::MatchingImport;
 
 // أقصى عدد خطوات ممكن الرجوع فيها
 pub const UNDO_MAX: usize = 20;
@@ -14,6 +15,20 @@ pub const UNDO_MAX: usize = 20;
 struct Step {
     label: String,
     snap: String,
+}
+
+// الصورة بتحتوي البيانات + تتبّع استيراد matching، لأن الاستيراد بيغيّر الاتنين مع بعض.
+#[derive(Serialize)]
+struct SnapRef<'a> {
+    db: &'a Db,
+    mi: &'a Option<MatchingImport>,
+}
+
+#[derive(Deserialize)]
+struct SnapOwned {
+    db: Db,
+    #[serde(default)]
+    mi: Option<MatchingImport>,
 }
 
 // حالة زر التراجع للواجهة
@@ -42,8 +57,8 @@ impl UndoStack {
     }
 
     // بناخد صورة قبل الحركة؛ الاسم بيتحط بعدها بـ name_last لما نعرف تفاصيلها
-    pub fn push(&mut self, db: &Db) {
-        let Ok(snap) = serde_json::to_string(db) else {
+    pub fn push(&mut self, db: &Db, mi: &Option<MatchingImport>) {
+        let Ok(snap) = serde_json::to_string(&SnapRef { db, mi }) else {
             return;
         };
         self.steps.push(Step {
@@ -80,10 +95,10 @@ impl UndoStack {
     }
 
     // بيرجّع اسم الحركة والبيانات اللي قبلها
-    pub fn pop(&mut self) -> Option<(String, Db)> {
+    pub fn pop(&mut self) -> Option<(String, Db, Option<MatchingImport>)> {
         let s = self.steps.pop()?;
-        let db: Db = serde_json::from_str(&s.snap).ok()?;
-        Some((s.label, db))
+        let snap: SnapOwned = serde_json::from_str(&s.snap).ok()?;
+        Some((s.label, snap.db, snap.mi))
     }
 
     pub fn clear(&mut self) {
