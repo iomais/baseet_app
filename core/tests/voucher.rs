@@ -48,7 +48,7 @@ fn receipt_voucher_adds_to_treasury_and_settles_account() {
     assert_eq!(view(&db).rows[0].balance, 1000.0); // عليه 1000
 
     // سند قبض 400 على درج النقدية
-    let msg = save_voucher(&mut db, None, 1, "2026-12-05", 1, 11, 1, "400", "دفعة من العميل").unwrap();
+    let msg = save_voucher(&mut db, None, 1, "2026-12-05", 1, 11, 1, "400", "دفعة من العميل", &[]).unwrap();
     assert!(msg.contains("سند قبض رقم 1"));
     assert_eq!(db.person_tx.len(), 1);
     assert_eq!(db.person_tx[0].vno, 1);
@@ -100,7 +100,7 @@ fn payment_voucher_takes_from_treasury_and_settles_supplier() {
     });
 
     // سند صرف 300 من خزينة البنك
-    save_voucher(&mut db, None, 2, "2026-12-06", 1, 11, 2, "300", "سداد جزء").unwrap();
+    save_voucher(&mut db, None, 2, "2026-12-06", 1, 11, 2, "300", "سداد جزء", &[]).unwrap();
     assert_eq!(next_voucher_no(&db, 2), 2);
 
     let from = chrono::NaiveDate::from_ymd_opt(2026, 12, 1).unwrap();
@@ -121,11 +121,85 @@ fn payment_voucher_takes_from_treasury_and_settles_supplier() {
 
     // التعديل بيحافظ على رقم السند
     let mut db2 = db_with_customer();
-    save_voucher(&mut db2, None, 1, "2026-12-05", 1, 11, 1, "400", "").unwrap();
+    save_voucher(&mut db2, None, 1, "2026-12-05", 1, 11, 1, "400", "", &[]).unwrap();
     let no2 = db2.person_tx[0].no;
-    save_voucher(&mut db2, Some(no2), 1, "2026-12-05", 1, 11, 1, "250", "تعديل").unwrap();
+    save_voucher(&mut db2, Some(no2), 1, "2026-12-05", 1, 11, 1, "250", "تعديل", &[]).unwrap();
     assert_eq!(db2.person_tx.len(), 1);
     assert_eq!(db2.person_tx[0].vno, 1);
     assert_eq!(db2.person_tx[0].amount, 250.0);
     assert_eq!(view(&db2).rows[0].balance, 750.0);
+}
+
+// ====================== التخصيص على الفواتير ======================
+
+use sahl_core::treasury::{allocated_for, open_invoices};
+
+fn db_with_two_invoices() -> Db {
+    let mut db = db_with_customer();
+    db.invoices.push(Invoice {
+        kind: 1,
+        no: 2,
+        date: "2026-12-02".to_string(),
+        account: Some(1),
+        sub: Some(11),
+        treasury: None,
+        notes: String::new(),
+        credit: true,
+        lines: vec![Line { item: 1, qty: 1.0, price: 500.0 }],
+        saved: true,
+        draft: false,
+    });
+    db
+}
+
+#[test]
+fn voucher_allocation_reduces_invoice_remaining() {
+    let mut db = db_with_customer();
+    save_voucher(&mut db, None, 1, "2026-12-05", 1, 11, 1, "700", "", &[(1, "700".into())]).unwrap();
+    assert_eq!(allocated_for(&db, 1), 700.0);
+    let open = open_invoices(&db, 1, 11, 1);
+    assert_eq!(open.len(), 1);
+    assert_eq!(open[0].no, 1);
+    assert_eq!(open[0].remaining, 300.0);
+    assert_eq!(view(&db).rows[0].balance, 300.0);
+}
+
+#[test]
+fn voucher_extra_becomes_prepayment() {
+    let mut db = db_with_customer();
+    save_voucher(&mut db, None, 1, "2026-12-05", 1, 11, 1, "1200", "", &[(1, "1000".into())]).unwrap();
+    assert_eq!(allocated_for(&db, 1), 1000.0);
+    assert!(open_invoices(&db, 1, 11, 1).is_empty());
+    assert_eq!(view(&db).rows[0].balance, -200.0);
+}
+
+#[test]
+fn voucher_allocation_is_validated() {
+    let mut db = db_with_two_invoices();
+    let over = save_voucher(&mut db, None, 1, "2026-12-05", 1, 11, 1, "400", "", &[(1, "1200".into())]).unwrap_err();
+    assert!(over.contains("أكبر من المتبقي"), "{}", over);
+    let sum = save_voucher(&mut db, None, 1, "2026-12-05", 1, 11, 1, "400", "", &[(1, "300".into()), (2, "300".into())]).unwrap_err();
+    assert!(sum.contains("أكبر من مبلغ السند"), "{}", sum);
+    let dup = save_voucher(&mut db, None, 1, "2026-12-05", 1, 11, 1, "400", "", &[(1, "100".into()), (1, "100".into())]).unwrap_err();
+    assert!(dup.contains("مكرّرة"), "{}", dup);
+    assert!(db.person_tx.is_empty());
+}
+
+#[test]
+fn deleting_voucher_frees_the_allocation() {
+    let mut db = db_with_customer();
+    save_voucher(&mut db, None, 1, "2026-12-05", 1, 11, 1, "700", "", &[(1, "700".into())]).unwrap();
+    assert_eq!(open_invoices(&db, 1, 11, 1)[0].remaining, 300.0);
+    delete_tx(&mut db, 1).unwrap();
+    assert_eq!(open_invoices(&db, 1, 11, 1)[0].remaining, 1000.0);
+    assert_eq!(allocated_for(&db, 1), 0.0);
+}
+
+#[test]
+fn statement_shows_settlement_on_invoice_row() {
+    let mut db = db_with_customer();
+    save_voucher(&mut db, None, 1, "2026-12-05", 1, 11, 1, "700", "", &[(1, "700".into())]).unwrap();
+    let st = account_statement(&db, 1, 11, "2026-12-01", "2026-12-31").unwrap();
+    let row = st.rows.iter().find(|r| r.movement.contains("فاتورة بيع")).expect("سطر الفاتورة");
+    assert!(row.movement.contains("سداد 700 من سند قبض رقم 1"), "{}", row.movement);
 }

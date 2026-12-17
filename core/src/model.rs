@@ -91,6 +91,17 @@ pub struct PersonTx {
     // رقم السند (بيتولّد تلقائيًا لكل نوع على حدة)
     #[serde(default)]
     pub vno: u32,
+    // تخصيص السند على فواتير مفتوحة (اختياري، والباقي بيبقى دفعة مقدمة)
+    #[serde(default)]
+    pub allocs: Vec<Alloc>,
+}
+
+// تخصيص جزء من السند على فاتورة معيّنة
+#[derive(Serialize, Deserialize, Clone, Default, PartialEq)]
+pub struct Alloc {
+    // رقم الفاتورة
+    pub no: u32,
+    pub amount: f64,
 }
 
 // طرف التحويل في نافذة التحويل: خزينة، أو حساب فرعي (حساب رئيسي + حساب فرعي)

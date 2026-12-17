@@ -360,9 +360,134 @@ async function voucherDialog(vkind, existing, preset) {
     ? 'سند قبض: الخزينة تزيد بالمبلغ، ورصيد الحساب يقلّ بنفس المبلغ (سداد من العميل)'
     : 'سند صرف: الخزينة تنقص بالمبلغ، ورصيد الحساب يتسدّد بنفس المبلغ';
 
+  // ---------- التخصيص على فواتير مفتوحة (اختياري) ----------
+  // السند بيفضل على الحساب زي ما هو، والقسم ده بيوزّع المبلغ على فواتير،
+  // والباقي بيبقى دفعة مقدمة (رصيد دائن). لو اتساب فاضي، مفيش أي تخصيص.
+  const allocWrap = document.createElement('div');
+  allocWrap.className = 'voucher-alloc';
+  const allocHead = document.createElement('div');
+  allocHead.className = 'alloc-head';
+  const allocTitle = document.createElement('span');
+  allocTitle.className = 'alloc-t';
+  allocTitle.textContent = 'تخصيص على فواتير (اختياري)';
+  const allocHint = document.createElement('span');
+  allocHint.className = 'alloc-h';
+  allocHint.textContent = 'علّم الفواتير اللي السند بيسدّدها، وسيب الباقي فاضي';
+  allocHead.append(allocTitle, allocHint);
+  const allocTable = document.createElement('table');
+  allocTable.className = 'alloc-table';
+  allocTable.innerHTML =
+    '<thead><tr><th>الفاتورة</th><th class="num">الإجمالي</th><th class="num">المتبقي</th><th class="num">المخصص</th></tr></thead>';
+  const allocBody = document.createElement('tbody');
+  allocTable.appendChild(allocBody);
+  const allocSum = document.createElement('div');
+  allocSum.className = 'alloc-sum';
+  const allocNote = document.createElement('div');
+  allocNote.className = 'dialog-note';
+  allocNote.textContent = 'لو سبت القسم كله فاضي، السند بيسدّد على الحساب زي دلوقتي بالظبط.';
+  const allocEmpty = document.createElement('div');
+  allocEmpty.className = 'dialog-note';
+  allocEmpty.textContent = 'مفيش فواتير مفتوحة على الحساب ده.';
+  const allocBox = document.createElement('div');
+  allocBox.className = 'alloc-box';
+  allocBox.append(allocTable, allocSum, allocEmpty);
+  allocWrap.append(allocHead, allocBox, allocNote);
+  box.classList.add('wide');
+
+  let openList = [];
+  const allocInputs = new Map(); // رقم الفاتورة → input
+
+  function allocTotal() {
+    let t = 0;
+    allocInputs.forEach((inp) => {
+      t += mParse(inp.value) || 0;
+    });
+    return t;
+  }
+
+  function updateAllocSum() {
+    const amt = mParse(amount.input.value) || 0;
+    const used = allocTotal();
+    const rest = amt - used;
+    allocSum.textContent = '';
+    const sp = (txt, cls) => {
+      const s = document.createElement('span');
+      if (cls) s.className = cls;
+      s.textContent = txt;
+      return s;
+    };
+    allocSum.append(
+      sp('المبلغ: ' + mNum(amt)),
+      sp('المخصص: ' + mNum(used)),
+      sp(rest >= 0 ? 'الباقي ' + mNum(rest) + ' كدفعة مقدمة (رصيد دائن للحساب)' : 'المخصص أكبر من مبلغ السند', rest >= 0 ? 'rest' : 'over')
+    );
+  }
+
+  function renderAlloc() {
+    allocBody.textContent = '';
+    allocInputs.clear();
+    const known = new Map();
+    if (existing && Array.isArray(existing.allocs)) {
+      existing.allocs.forEach((a) => known.set(a.no, a.amount_text || ''));
+    }
+    openList.forEach((inv) => {
+      const tr = document.createElement('tr');
+      const tdName = document.createElement('td');
+      tdName.textContent = 'فاتورة رقم ' + inv.no + ' — ' + inv.date;
+      const tdTotal = document.createElement('td');
+      tdTotal.className = 'num';
+      tdTotal.textContent = inv.total_text;
+      const tdRem = document.createElement('td');
+      tdRem.className = 'num';
+      tdRem.textContent = inv.remaining_text;
+      const tdAlloc = document.createElement('td');
+      tdAlloc.className = 'num';
+      const inp = document.createElement('input');
+      inp.type = 'text';
+      inp.inputMode = 'decimal';
+      inp.value = known.get(inv.no) || '';
+      inp.addEventListener('input', () => {
+        inp.classList.toggle('on', !!inp.value.trim());
+        updateAllocSum();
+      });
+      inp.addEventListener('blur', () => {
+        inp.value = inp.value.trim() ? mNum(mParse(inp.value)) : '';
+        inp.classList.toggle('on', !!inp.value);
+        updateAllocSum();
+      });
+      inp.classList.toggle('on', !!inp.value);
+      allocInputs.set(inv.no, inp);
+      tdAlloc.appendChild(inp);
+      tr.append(tdName, tdTotal, tdRem, tdAlloc);
+      allocBody.appendChild(tr);
+    });
+    allocEmpty.hidden = openList.length > 0;
+    allocTable.hidden = openList.length === 0;
+    updateAllocSum();
+  }
+
+  async function loadOpenInvoices() {
+    const key = acc.input.value;
+    if (!key) {
+      openList = [];
+      renderAlloc();
+      return;
+    }
+    try {
+      openList = await invoke('voucher_open_invoices', { account: key, vkind: vkind });
+    } catch (e) {
+      openList = [];
+    }
+    renderAlloc();
+  }
+
+  acc.input.addEventListener('change', loadOpenInvoices);
+  amount.input.addEventListener('input', updateAllocSum);
+
   const frag = document.createDocumentFragment();
-  frag.append(noLine, date.wrap, acc.wrap, amount.wrap, notes.wrap, cash.wrap, cashNote, effect);
+  frag.append(noLine, date.wrap, acc.wrap, amount.wrap, notes.wrap, cash.wrap, cashNote, effect, allocWrap);
   box.insertBefore(frag, err.nextSibling);
+  loadOpenInvoices();
 
   const treasuryKey = () => (cash.value() === 'bank' ? opts.bank_key : opts.cash_key);
 
@@ -386,6 +511,12 @@ async function voucherDialog(vkind, existing, preset) {
     button('إلغاء', '', closeDialog),
     button('حفظ', 'primary', async () => {
       try {
+        // التخصيصات اللي فيها مبلغ بس هي اللي بتتبعت
+        const allocs = [];
+        allocInputs.forEach((inp, no) => {
+          const v = mParse(inp.value) || 0;
+          if (v > 0) allocs.push({ no: no, amount: inp.value.trim() });
+        });
         const msg = await invoke('voucher_save', {
           cur: existing ? existing.no : null,
           vkind: vkind,
@@ -394,6 +525,7 @@ async function voucherDialog(vkind, existing, preset) {
           treasury: treasuryKey(),
           amount: amount.input.value,
           notes: notes.input.value,
+          allocs: allocs,
         });
         closeDialog();
         await loadStatement();

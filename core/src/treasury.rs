@@ -627,6 +627,7 @@ pub fn save_transfer(
                 notes,
                 vkind: 0,
                 vno: 0,
+                allocs: Vec::new(),
             });
         }
     }
@@ -686,6 +687,82 @@ pub fn next_voucher_no(db: &Db, vkind: u8) -> u32 {
         + 1
 }
 
+// فاتورة مفتوحة على الحساب، وباقي منها كام
+#[derive(Serialize, Clone)]
+pub struct OpenInvoice {
+    pub no: u32,
+    pub date: String,
+    pub total: f64,
+    pub total_text: String,
+    pub remaining: f64,
+    pub remaining_text: String,
+}
+
+// كل اللي اتخصّص على فاتورة من كل السندات
+pub fn allocated_for(db: &Db, inv_no: u32) -> f64 {
+    db.person_tx
+        .iter()
+        .flat_map(|t| t.allocs.iter())
+        .filter(|a| a.no == inv_no)
+        .map(|a| a.amount)
+        .sum()
+}
+
+// نص السداد اللي بيظهر جنب الفاتورة في كشف الحساب
+pub fn settlement_text(db: &Db, inv_no: u32) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    for t in &db.person_tx {
+        for a in &t.allocs {
+            if a.no != inv_no {
+                continue;
+            }
+            parts.push(format!(
+                "سداد {} من سند {} رقم {}",
+                fmt_money(a.amount),
+                voucher_kind_text(t.vkind),
+                t.vno
+            ));
+        }
+    }
+    parts.join(" + ")
+}
+
+// الفواتير المفتوحة على الحساب اللي السند يقدر يخصص عليها:
+// سند قبض → فواتير البيع، سند صرف → فواتير الشراء.
+pub fn open_invoices(db: &Db, acc: u32, sub: u32, vkind: u8) -> Vec<OpenInvoice> {
+    let want_kind: u8 = if vkind == 1 { 1 } else { 0 };
+    let mut out: Vec<OpenInvoice> = Vec::new();
+    for inv in &db.invoices {
+        if !inv.saved || inv.kind != want_kind {
+            continue;
+        }
+        if inv.account != Some(acc) || inv.sub != Some(sub) {
+            continue;
+        }
+        let total: f64 = inv.lines.iter().map(|l| l.qty * l.price).sum();
+        let remaining = total - allocated_for(db, inv.no);
+        if remaining <= 0.005 {
+            continue;
+        }
+        out.push(OpenInvoice {
+            no: inv.no,
+            date: fmt_date(&inv.date),
+            total,
+            total_text: fmt_money(total),
+            remaining,
+            remaining_text: fmt_money(remaining),
+        });
+    }
+    out.sort_by(|a, b| a.date.cmp(&b.date).then(a.no.cmp(&b.no)));
+    out
+}
+
+#[derive(Serialize, Clone)]
+pub struct AllocDto {
+    pub no: u32,
+    pub amount_text: String,
+}
+
 #[derive(Serialize, Clone)]
 pub struct VoucherDto {
     pub no: u32,
@@ -700,6 +777,7 @@ pub struct VoucherDto {
     pub account_text: String,
     pub treasury_key: String,
     pub treasury_text: String,
+    pub allocs: Vec<AllocDto>,
 }
 
 pub fn voucher_detail(db: &Db, no: u32) -> Option<VoucherDto> {
@@ -719,6 +797,11 @@ pub fn voucher_detail(db: &Db, no: u32) -> Option<VoucherDto> {
         account_text: ep_text(db, Some(acc_ep)),
         treasury_key: ep_key(tr_ep),
         treasury_text: ep_text(db, Some(tr_ep)),
+        allocs: t
+            .allocs
+            .iter()
+            .map(|a| AllocDto { no: a.no, amount_text: fmt_money(a.amount) })
+            .collect(),
     })
 }
 
@@ -733,6 +816,7 @@ pub fn save_voucher(
     treasury: u32,
     amount: &str,
     notes: &str,
+    alloc_list: &[(u32, String)],
 ) -> Result<String, String> {
     if vkind != 1 && vkind != 2 {
         return Err("نوع السند غير معروف".into());
@@ -755,6 +839,39 @@ pub fn save_voucher(
         }
         None => (next_tx_no(db), next_voucher_no(db, vkind)),
     };
+    // التخصيص على فواتير مفتوحة (اختياري): كل تخصيص ما يعديش المتبقي،
+    // ومجموع التخصيص ما يعديش مبلغ السند، والباقي بيبقى دفعة مقدمة.
+    let want_kind: u8 = if vkind == 1 { 1 } else { 0 };
+    let mut allocs: Vec<Alloc> = Vec::new();
+    let mut alloc_total = 0.0f64;
+    for (ino, txt) in alloc_list {
+        let a = parse_num(txt).unwrap_or(0.0);
+        if a <= 0.0 {
+            continue;
+        }
+        let Some(inv) = db.invoices.iter().find(|i| {
+            i.no == *ino && i.saved && i.kind == want_kind && i.account == Some(acc) && i.sub == Some(sub)
+        }) else {
+            return Err(format!("الفاتورة رقم {} مش مفتوحة على الحساب ده", ino));
+        };
+        if allocs.iter().any(|x| x.no == *ino) {
+            return Err(format!("الفاتورة رقم {} مكرّرة في التخصيص", ino));
+        }
+        let total: f64 = inv.lines.iter().map(|l| l.qty * l.price).sum();
+        let remaining = total - allocated_for(db, *ino);
+        if a > remaining + 0.005 {
+            return Err(format!(
+                "المخصص لفاتورة رقم {} أكبر من المتبقي ({})",
+                ino,
+                fmt_money(remaining)
+            ));
+        }
+        alloc_total += a;
+        allocs.push(Alloc { no: *ino, amount: a });
+    }
+    if alloc_total > amt + 0.005 {
+        return Err("مجموع المخصص أكبر من مبلغ السند".into());
+    }
     let (from_acc, from_sub, to_acc, to_sub, from_tr, to_tr) = if vkind == 1 {
         // سند قبض: من الحساب إلى الخزينة
         (acc, sub, 0, 0, None, Some(treasury))
@@ -775,6 +892,7 @@ pub fn save_voucher(
         notes,
         vkind,
         vno,
+        allocs,
     });
     let kind = voucher_kind_text(vkind);
     Ok(if cur.is_some() {

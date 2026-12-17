@@ -275,6 +275,13 @@ pub fn account_statement(db: &Db, acc: u32, sub: u32, from: &str, to: &str) -> R
                 format!("فاتورة {} رقم {} (نقدي — استحقاق ودفع)", kind, inv.no),
             )
         };
+        // لو السند اتخصّص على الفاتورة، بنكتب السداد جنب سطر الفاتورة
+        let settle = crate::treasury::settlement_text(db, inv.no);
+        let movement = if settle.is_empty() {
+            movement
+        } else {
+            format!("{} — {}", movement, settle)
+        };
         evs.push(Ev {
             date: d,
             order: if sale { 1 } else { 2 },

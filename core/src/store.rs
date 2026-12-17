@@ -789,6 +789,18 @@ impl Store {
         voucher_detail(&self.db, no)
     }
 
+    // الفواتير المفتوحة على الحساب اللي السند يخصص عليها
+    pub fn voucher_open_invoices(
+        &self,
+        account: &str,
+        vkind: u8,
+    ) -> Result<Vec<crate::treasury::OpenInvoice>, String> {
+        let Ep::Per(acc, sub) = ep_parse(account).ok_or("اختر الحساب")? else {
+            return Err("اختر الحساب من القائمة".into());
+        };
+        Ok(crate::treasury::open_invoices(&self.db, acc, sub, vkind))
+    }
+
     pub fn voucher_save(
         &mut self,
         cur: Option<u32>,
@@ -798,6 +810,7 @@ impl Store {
         treasury: &str,
         amount: &str,
         notes: &str,
+        allocs: &[(u32, String)],
     ) -> Result<String, String> {
         let Ep::Per(acc, sub) = ep_parse(account).ok_or("اختر الحساب")? else {
             return Err("اختر الحساب من القائمة".into());
@@ -805,7 +818,7 @@ impl Store {
         let Ep::Tr(tr) = ep_parse(treasury).ok_or("اختر الخزينة")? else {
             return Err("اختر الخزينة من القائمة".into());
         };
-        let msg = save_voucher(&mut self.db, cur, vkind, date, acc, sub, tr, amount, notes)?;
+        let msg = save_voucher(&mut self.db, cur, vkind, date, acc, sub, tr, amount, notes, allocs)?;
         self.persist()?;
         Ok(msg)
     }

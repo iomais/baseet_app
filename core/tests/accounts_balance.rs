@@ -67,6 +67,7 @@ fn credit_invoices_and_payments_make_balance() {
         notes: String::new(),
         vkind: 0,
         vno: 0,
+        allocs: Vec::new(),
     });
 
     // الرصيد = -500 (افتتاحي) - 1000 (شراء آجل) + 200 (سداد) = -1300 → له 1300

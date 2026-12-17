@@ -327,6 +327,7 @@ pub fn load_db(conn: &Connection) -> rusqlite::Result<Db> {
                         notes: r.get(7)?,
                         vkind: r.get(10)?,
                         vno: r.get(11)?,
+                        allocs: Vec::new(),
                     })
                 })?
                 .collect::<Result<Vec<_>, _>>();

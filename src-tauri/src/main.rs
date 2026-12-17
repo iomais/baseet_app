@@ -312,6 +312,13 @@ fn voucher_detail(state: State<AppState>, no: u32) -> Result<Option<VoucherDto>,
     Ok(lock(&state)?.voucher_detail(no))
 }
 
+// تخصيص السند على فاتورة: رقم الفاتورة والمبلغ المخصص
+#[derive(serde::Deserialize)]
+struct AllocInput {
+    no: u32,
+    amount: String,
+}
+
 #[tauri::command]
 fn voucher_save(
     state: State<AppState>,
@@ -322,8 +329,24 @@ fn voucher_save(
     treasury: String,
     amount: String,
     notes: String,
+    allocs: Option<Vec<AllocInput>>,
 ) -> Result<String, String> {
-    lock(&state)?.voucher_save(cur, vkind, &date, &account, &treasury, &amount, &notes)
+    let list: Vec<(u32, String)> = allocs
+        .unwrap_or_default()
+        .into_iter()
+        .map(|a| (a.no, a.amount))
+        .collect();
+    lock(&state)?.voucher_save(cur, vkind, &date, &account, &treasury, &amount, &notes, &list)
+}
+
+// الفواتير المفتوحة على الحساب لعرضها في قسم التخصيص
+#[tauri::command]
+fn voucher_open_invoices(
+    state: State<AppState>,
+    account: String,
+    vkind: u8,
+) -> Result<Vec<sahl_core::treasury::OpenInvoice>, String> {
+    lock(&state)?.voucher_open_invoices(&account, vkind)
 }
 
 // ---------- حركة المخزن ----------
@@ -707,7 +730,7 @@ fn main() {
             inv_undo, inv_save, inv_delete, inv_go, inv_switch_kind, inv_seek,
             accounts_view, account_statement, set_sub_opening,
             statement, item_statement, tx_options, tx_detail, tx_defaults, tx_save_add, tx_save_transfer, tx_delete,
-            voucher_options, voucher_detail, voucher_save,
+            voucher_options, voucher_detail, voucher_save, voucher_open_invoices,
             stock_view, recon_view, recon_toggle, recon_set_name, recon_set_amount,
             recon_set_field, recon_add, recon_remove,
             export_stock_xlsx, export_statement_xlsx, db_export, db_import,
