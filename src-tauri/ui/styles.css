@@ -575,9 +575,9 @@ html, body { font-size: 13.5px; background: var(--bg); }
 .topbar {
   background: #fbfaf5;
   border-bottom: 1px solid var(--border);
-  padding: 0 8px;
+  padding: 12px 8px 0;
   gap: 8px;
-  min-height: 44px;
+  min-height: 56px;
   align-items: stretch;
 }
 .brand { display: none; }
@@ -934,8 +934,10 @@ html, body { font-size: 13.5px; background: var(--bg); }
   color: var(--ink);
   font-size: 17px;
   line-height: 1;
-  padding: 2px 9px;
-  height: 28px;
+  padding: 0;
+  width: 34px;
+  min-width: 34px;
+  height: 30px;
   border-radius: 4px;
   display: inline-flex;
   align-items: center;
@@ -1432,10 +1434,11 @@ input.bad { border-color: #b03a2e; background: #fdf0ee; }
 }
 
 /* ====================== زر التراجع العام في المينو ====================== */
-.undo-wrap { position: relative; display: inline-flex; }
+.undo-wrap { position: relative; display: inline-flex; align-self: center; }
 #undo {
   width: 34px;
   min-width: 34px;
+  height: 30px;
   padding: 0;
   display: inline-flex;
   align-items: center;
