@@ -879,7 +879,8 @@ fn write_account_xlsx(
     };
     bar(ws, row, 7, "الخزينة: البنك")?;
     row += 1;
-    write_treasury_block(ws, row, &bank_rows, false)?;
+    // ونفس الحاجة في «الخزينة: البنك»
+    write_treasury_block(ws, row, &bank_rows, true)?;
 
     // عرض كل عمود على قد أطول نص جواه (الاتنين جدولين + عناوينهم)
     let mut fit = ColFit::new();
