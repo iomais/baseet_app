@@ -141,8 +141,8 @@ fn inv_note_hint(state: State<AppState>) -> Result<String, String> {
 }
 
 #[tauri::command]
-fn item_info(state: State<AppState>, item: u32) -> Result<Option<ItemInfoDto>, String> {
-    Ok(lock(&state)?.item_info(item))
+fn item_info(state: State<AppState>, item: u32, kind: u8) -> Result<Option<ItemInfoDto>, String> {
+    Ok(lock(&state)?.item_info(item, kind))
 }
 
 // ---------- تاب الحسابات ----------

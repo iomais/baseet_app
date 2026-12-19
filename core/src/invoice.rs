@@ -90,17 +90,23 @@ pub fn remember_price(db: &mut Db, item: u32, price: f64) {
     }
 }
 
-pub fn last_purchase_price(db: &Db, uid: u32) -> Option<f64> {
+// آخر سعر للصنف في فواتير نوع معيّن: أحدث فاتورة من النوع ده فيها الصنف
+// (الأحدث بالتاريخ ثم برقم الفاتورة). الصنف الخدمي ملوش سعر.
+// في فاتورة الشراء بنبدأ بالسعر المحفوظ في تبويب الأصناف (آخر سعر شراء)،
+// ولو مش موجود بنقرا أحدث فاتورة شراء. في البيع مفيش سعر محفوظ، فبنقرا أحدث فاتورة بيع.
+pub fn last_price_for(db: &Db, uid: u32, kind: u8) -> Option<f64> {
     let it = db.items.iter().find(|i| i.id == uid)?;
     if it.service {
         return None;
     }
-    if it.last_price.is_some() {
-        return it.last_price;
+    if kind == 0 {
+        if let Some(p) = it.last_price {
+            return Some(p);
+        }
     }
     db.invoices
         .iter()
-        .filter(|i| i.kind == 0)
+        .filter(|i| i.kind == kind)
         .filter_map(|i| {
             let d = parse_date(&i.date)?;
             let l = i.lines.iter().rev().find(|l| l.item == uid)?;
@@ -108,6 +114,10 @@ pub fn last_purchase_price(db: &Db, uid: u32) -> Option<f64> {
         })
         .max_by_key(|(k, _)| *k)
         .map(|(_, p)| p)
+}
+
+pub fn last_purchase_price(db: &Db, uid: u32) -> Option<f64> {
+    last_price_for(db, uid, 0)
 }
 
 // كود الصنف المعروض = ترتيبه في القائمة + 1

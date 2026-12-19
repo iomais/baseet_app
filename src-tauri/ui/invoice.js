@@ -261,14 +261,16 @@ async function pickItem(id) {
     return;
   }
   try {
-    const info = await invoke('item_info', { item: id });
+    const kind = invState.view ? invState.view.kind : 0;
+    const info = await invoke('item_info', { item: id, kind });
     if (!info) return;
     el('add-code').value = String(info.code);
-    // آخر سعر شراء بيتعرض كتلميح باهت (placeholder) مش كقيمة مسجلة،
-    // والقيمة اللي المستخدم كتبها بنفسه بتفضل زي ما هي
-    if (invState.view && invState.view.kind === 0 && info.last_price != null) {
+    // خانة السعر بتتعبى لوحدها بآخر سعر للصنف من نفس نوع الفاتورة:
+    // في الشراء آخر سعر شراء، وفي البيع آخر سعر بيع. الصنف الخدمي ما بيتعباش،
+    // والقيمة اللي المستخدم كتبها بنفسه بتفضل زي ما هي.
+    if (!info.service && info.last_price != null) {
       const priceField = el('add-price');
-      if (!priceField.value.trim()) priceField.placeholder = info.price_text || '';
+      if (!priceField.value.trim()) priceField.value = info.price_text || '';
     }
     setStatus(
       info.name + (info.service ? ' — صنف خدمي' : ' — المتاح في المخزن: ' + fmtQty(info.available))
@@ -286,8 +288,7 @@ async function addLine() {
     return;
   }
   const qty = el('add-qty').value.trim();
-  // الخانة فاضية والتلميح موجود: بناخد آخر سعر شراء كسعر فعلي
-  const price = el('add-price').value.trim() || el('add-price').placeholder || '';
+  const price = el('add-price').value.trim();
   if (!qty) {
     setStatus('اكتب الكمية', true);
     el('add-qty').focus();
@@ -298,7 +299,6 @@ async function addLine() {
     renderInvoice(v);
     el('add-qty').value = '';
     el('add-price').value = '';
-    el('add-price').placeholder = '';
     el('add-code').value = '';
     el('add-pick').value = '0';
     setStatus('تمت إضافة الصنف');
@@ -638,15 +638,6 @@ el('add-qty').addEventListener('keydown', (e) => {
 });
 el('add-price').addEventListener('keydown', (e) => {
   if (toAccount(e)) return;
-  // Tab والسعر فاضي: التلميح (آخر سعر شراء) بيتحول قيمة مكتوبة، وبعدها نكمّل للخانة اللي بعدها
-  if (e.key === 'Tab' && !e.shiftKey) {
-    const priceField = el('add-price');
-    if (!priceField.value.trim() && priceField.placeholder) {
-      priceField.value = priceField.placeholder;
-      priceField.placeholder = '';
-    }
-    return;
-  }
   if (e.key === 'Enter') {
     e.preventDefault();
     addLine();

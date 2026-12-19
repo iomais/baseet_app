@@ -6,7 +6,7 @@ use std::fs;
 use serde::Serialize;
 
 use crate::db::{db_has_data, load_db, open_db, save_db, save_db_pending};
-use crate::invoice::{available_for_sale, item_code, last_purchase_price, stock, InvSession, InvoiceView};
+use crate::invoice::{available_for_sale, item_code, last_price_for, stock, InvSession, InvoiceView};
 use crate::treasury::{
     delete_tx, ep_options, ep_parse, save_add, save_transfer, save_voucher, statement, tx_detail,
     voucher_detail, voucher_options, EpOption, StmtRow, TxDto, VoucherDto, VoucherOptions,
@@ -825,9 +825,10 @@ impl Store {
         self.sess.view(&self.db)
     }
 
-    pub fn item_info(&self, item: u32) -> Option<ItemInfoDto> {
+    // kind: نوع الفاتورة اللي بتتكتب دلوقتي (0 شراء، 1 بيع) عشان السعر ييجي من نفس النوع
+    pub fn item_info(&self, item: u32, kind: u8) -> Option<ItemInfoDto> {
         let it = self.db.items.iter().find(|i| i.id == item)?;
-        let last = last_purchase_price(&self.db, item);
+        let last = last_price_for(&self.db, item, kind);
         Some(ItemInfoDto {
             id: it.id,
             name: it.name.clone(),
