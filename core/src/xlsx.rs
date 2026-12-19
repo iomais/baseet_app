@@ -57,20 +57,17 @@ fn f_cell_date() -> Format {
     f_cell_right()
 }
 
-// الفلوس: فاصلة آلاف من غير كسور (6,664,500 مش 6,664,500.00)
-fn f_money() -> Format {
+// الأرقام في التقارير: فاصلة آلاف من غير كسور (6,664,500 مش 6,664,500.00).
+// الفلوس والكميات الاتنين بنفس الشكل؛ القيمة نفسها بتفضل زي ما هي، الشكل بس.
+fn f_int() -> Format {
     seg(9.0).set_num_format("#,##0").set_align(FormatAlign::Right)
-}
-
-// الكميات في تقرير المخزن: ممكن تبقى بكسر، فبتفضل بخانتين
-fn f_num() -> Format {
-    seg(9.0).set_num_format("#,##0.00").set_align(FormatAlign::Right)
 }
 
 fn f_total() -> Format {
     bordered(seg(9.0).set_bold().set_background_color(Color::RGB(GRAY_FILL)))
         .set_align(FormatAlign::Right)
         .set_align(FormatAlign::VerticalCenter)
+        .set_num_format("#,##0")
 }
 
 // علامة اتجاه من الشمال لليمين: بتتكتب قبل التاريخ عشان في ورقة عربية
@@ -214,10 +211,10 @@ fn write_stock_xlsx(
         ws.write_number_with_format(row, 0, (k + 1) as f64, &f_cell_center())?;
         ws.write_number_with_format(row, 1, r.code as f64, &f_cell_right())?;
         ws.write_string_with_format(row, 2, &r.name, &f_cell_right())?;
-        ws.write_number_with_format(row, 3, z(r.opening), &f_num())?;
-        ws.write_number_with_format(row, 4, z(r.sales), &f_num())?;
-        ws.write_number_with_format(row, 5, z(r.purchases), &f_num())?;
-        ws.write_number_with_format(row, 6, z(r.balance), &f_num())?;
+        ws.write_number_with_format(row, 3, z(r.opening), &f_int())?;
+        ws.write_number_with_format(row, 4, z(r.sales), &f_int())?;
+        ws.write_number_with_format(row, 5, z(r.purchases), &f_int())?;
+        ws.write_number_with_format(row, 6, z(r.balance), &f_int())?;
         s_open += r.opening;
         s_sales += r.sales;
         s_buy += r.purchases;
@@ -243,13 +240,13 @@ fn write_stock_xlsx(
         fit.note(1, &r.code.to_string());
         fit.note(2, &r.name);
         for (c, v) in [(3usize, r.opening), (4, r.sales), (5, r.purchases), (6, r.balance)] {
-            fit.note_num(c, v, 2);
+            fit.note_num(c, v, 0);
         }
     }
-    fit.note_num(3, s_open, 2);
-    fit.note_num(4, s_sales, 2);
-    fit.note_num(5, s_buy, 2);
-    fit.note_num(6, s_bal, 2);
+    fit.note_num(3, s_open, 0);
+    fit.note_num(4, s_sales, 0);
+    fit.note_num(5, s_buy, 0);
+    fit.note_num(6, s_bal, 0);
     fit.apply(ws)?;
     wb.save(path)
 }
@@ -288,16 +285,16 @@ fn write_xlsx(
         ws.write_string_with_format(row, 1, &r.movement, &f_cell_right())?;
         write_date_cell(ws, row, 2, &r.date, &f_cell_right())?;
         match r.income {
-            Some(v) => { sum_in += v; ws.write_number_with_format(row, 3, z(v), &f_money())?; }
-            None => { ws.write_number_with_format(row, 3, 0.0, &f_money())?; }
+            Some(v) => { sum_in += v; ws.write_number_with_format(row, 3, z(v), &f_int())?; }
+            None => { ws.write_number_with_format(row, 3, 0.0, &f_int())?; }
         }
         match r.outgo {
-            Some(v) => { sum_out += v; ws.write_number_with_format(row, 4, z(v), &f_money())?; }
-            None => { ws.write_number_with_format(row, 4, 0.0, &f_money())?; }
+            Some(v) => { sum_out += v; ws.write_number_with_format(row, 4, z(v), &f_int())?; }
+            None => { ws.write_number_with_format(row, 4, 0.0, &f_int())?; }
         }
         match r.balance {
-            Some(v) => { ws.write_number_with_format(row, 5, z(v), &f_money())?; }
-            None => { ws.write_number_with_format(row, 5, 0.0, &f_money())?; }
+            Some(v) => { ws.write_number_with_format(row, 5, z(v), &f_int())?; }
+            None => { ws.write_number_with_format(row, 5, 0.0, &f_int())?; }
         }
         ws.write_string_with_format(row, 6, &r.account, &f_cell_right())?;
         ws.write_string_with_format(row, 7, &r.notes, &f_cell_right())?;
