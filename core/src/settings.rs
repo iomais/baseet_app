@@ -12,7 +12,6 @@ use crate::paths::settings_path;
 // ملف صغير جنب ملف التشغيل (sahl_settings.json) فيه تلات حاجات بس:
 //   - آخر مجلد تصدير
 //   - آخر مجلد استيراد
-//   - خيار «إظهار صفوف بيع في حركة الخزينة» في تصدير الحصحصة (hide_buy = متشالش)
 // اللي كان في الملف القديم غير كده اتنقل خلاص:
 //   - كلمات المرور: جدول auth في قاعدة البيانات (db::load_auth/save_auth)
 //   - تتبّع استيراد matching: قاعدة بيانات لوحدها جوه مجلد database (crate::matching_db)
@@ -24,9 +23,6 @@ pub struct Settings {
     pub export_dir: Option<String>,
     #[serde(default)]
     pub import_dir: Option<String>,
-    // true = صفوف «بيع» متشالة من حركة الخزينة في ملف الحصحصة (الافتراضي: بتظهر)
-    #[serde(default)]
-    pub hide_buy: bool,
 }
 
 // ترحيل الملف القديم للملف الجديد: بيتنقل المسارين، وبعدها الملف القديم بيتشال.
@@ -44,7 +40,6 @@ pub fn migrate_legacy_settings_file() -> Option<String> {
     let s = Settings {
         export_dir: legacy.export_dir,
         import_dir: legacy.import_dir,
-        hide_buy: false,
     };
     match save_settings_file_at(&new, &s) {
         Ok(()) => {
@@ -400,8 +395,7 @@ pub fn migrate_settings_into_db_at(
         let clean = Settings {
             export_dir: legacy.export_dir,
             import_dir: legacy.import_dir,
-            hide_buy: false,
-        };
+            };
         match save_settings_file_at(path, &clean) {
             Ok(()) => report.json_cleaned = true,
             Err(e) => {

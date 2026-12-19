@@ -30,18 +30,14 @@ fn legacy_file_moves_to_new_name_and_three_values_round_trip() {
     let s = load_settings();
     assert_eq!(s.export_dir.as_deref(), Some("D:\\exp"));
     assert_eq!(s.import_dir.as_deref(), Some("D:\\imp"));
-    assert!(!s.hide_buy, "الافتراضي: صفوف البيع بتظهر");
 
     // القيمة التالتة (خيار تصدير الحصحصة) بتتحفظ وبتتقرا
     let mut s2 = s.clone();
-    s2.hide_buy = true;
     s2.export_dir = Some("E:\\another".to_string());
     save_settings_file(&s2).unwrap();
     let back = load_settings();
-    assert!(back.hide_buy);
     assert_eq!(back.export_dir.as_deref(), Some("E:\\another"));
     let text = fs::read_to_string(&new).unwrap();
-    assert!(text.contains("hide_buy"), "المفتاح لازم يبقى في الملف: {}", text);
     assert!(text.contains("export_dir") && text.contains("import_dir"));
 
     let _ = fs::remove_file(&new);

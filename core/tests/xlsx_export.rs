@@ -168,28 +168,23 @@ fn report_theme_colors_are_applied() {
     }
 }
 
-// خيار «إظهار صفوف بيع»: لما يتشال، صفوف البيع بتختفي من قسم حركة الخزينة بس.
+// صفوف «بيع» مابتطلعش في تصدير الحصحصة خالص، من غير أي خيار.
 #[test]
-fn hide_buy_rows_in_account_export() {
+fn buy_rows_are_always_left_out_of_the_account_export() {
     use std::io::Read;
     let dir = std::env::temp_dir().join("sahl_xlsx_out");
     let _ = std::fs::create_dir_all(&dir);
-    let p1 = dir.join("a_buy_on.xlsx");
-    let p2 = dir.join("a_buy_off.xlsx");
+    let p = dir.join("a_no_buy.xlsx");
     let mut d = db();
     d.treasuries.push(named(2, "خزينة البنك"));
-    xlsx::export_account_opts(&d, "2026-12-01", "2026-12-31", &p1, false).expect("on");
-    xlsx::export_account_opts(&d, "2026-12-01", "2026-12-31", &p2, true).expect("off");
+    xlsx::export_account(&d, "2026-12-01", "2026-12-31", &p).expect("account");
 
-    let text = |path: &std::path::Path| -> String {
-        let f = std::fs::File::open(path).unwrap();
-        let mut zip = zip::ZipArchive::new(f).unwrap();
-        let mut s = String::new();
-        zip.by_name("xl/sharedStrings.xml").unwrap().read_to_string(&mut s).unwrap();
-        s
-    };
-    assert!(text(&p1).contains("بيع"), "من غير الخيار صف البيع لازم يظهر");
-    assert!(!text(&p2).contains("بيع"), "مع إخفاء البيع مفيش صف بيع في الملف");
+    let f = std::fs::File::open(&p).unwrap();
+    let mut zip = zip::ZipArchive::new(f).unwrap();
+    let mut s = String::new();
+    zip.by_name("xl/sharedStrings.xml").unwrap().read_to_string(&mut s).unwrap();
+    assert!(!s.contains("بيع"), "مفيش صف بيع في الملف: {}", s);
+    assert!(s.contains("شراء"), "باقي الحركات زي ما هي");
 }
 
 // تصدير الحصحصة: ورقة واحدة فيها التلات أقسام بترتيبها، وكل جدول بيكتب كل الأعمدة
@@ -271,8 +266,17 @@ fn account_sheet_keeps_all_eight_columns_and_fits_each_one() {
     }
     assert!(seen >= 4, "صف العنوان + صفوف المخزن: {}", seen);
 
-    // شريط عنوان جدول المخزن بيمتد على عرض الجدول كله زي الأول
-    assert!(sheet.contains("<mergeCell ref=\"A10:H10\""), "شريط عنوان المخزن بعرض الجدول");
+    // كل شرايط العناوين (التاريخ، حركة الخزينة، تقرير المخزن، الخزينة: البنك) بعرض الجدول كله
+    let merges: Vec<&str> = sheet
+        .split("<mergeCell ref=\"")
+        .skip(1)
+        .map(|m| m.split('"').next().unwrap_or(""))
+        .collect();
+    assert_eq!(merges.len(), 4, "عدد الشرايط المدمجة: {:?}", merges);
+    for m in &merges {
+        assert!(m.ends_with(":H") || m.contains(":H"), "شريط مش بعرض الجدول: {}", m);
+        assert!(m.starts_with("A"), "شريط مش من أول عمود: {}", m);
+    }
 
     // عروض الأعمدة: 8 أعمدة، وكل عرض = أوسع قيمة + 2
     // rust_xlsxwriter بيلم الأعمدة اللي بنفس العرض في <col min max>، فنفردها عمود عمود

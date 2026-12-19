@@ -549,7 +549,6 @@ fn export_account_xlsx(
     state: State<AppState>,
     from: String,
     to: String,
-    hide_buy: Option<bool>,
 ) -> Result<String, String> {
     let name = sahl_core::xlsx::account_file_name(&from, &to)?;
     let Some(path) = with_dir(
@@ -565,7 +564,8 @@ fn export_account_xlsx(
     };
     remember_dir(true, &path);
     let s = lock(&state)?;
-    sahl_core::xlsx::export_account_opts(&s.db, &from, &to, &path, hide_buy.unwrap_or(false))?;
+    // صفوف «بيع» مابتطلعش في التصدير خالص
+    sahl_core::xlsx::export_account_opts(&s.db, &from, &to, &path)?;
     Ok(format!("تم تصدير الملف: {}", path.display()))
 }
 
@@ -848,12 +848,11 @@ fn remember_dir(export: bool, path: &std::path::Path) {
     }
 }
 
-// إعدادات الواجهة: آخر مجلد تصدير/استيراد، وخيار «إظهار صفوف بيع» في تصدير الحصحصة
+// إعدادات الواجهة: آخر مجلد تصدير/استيراد
 #[derive(serde::Serialize)]
 struct SettingsDto {
     export_dir: Option<String>,
     import_dir: Option<String>,
-    hide_buy: bool,
 }
 
 #[tauri::command]
@@ -862,15 +861,7 @@ fn settings_view() -> SettingsDto {
     SettingsDto {
         export_dir: s.export_dir,
         import_dir: s.import_dir,
-        hide_buy: s.hide_buy,
     }
-}
-
-#[tauri::command]
-fn settings_set_hide_buy(hide: bool) -> Result<(), String> {
-    let mut s = sahl_core::settings::load_settings();
-    s.hide_buy = hide;
-    sahl_core::settings::save_settings_file(&s)
 }
 
 // قفل نضيف لقاعدة البيانات قبل أي خروج: بيستنى صفر ثانية لو فيه عملية شغالة،
@@ -928,7 +919,7 @@ fn main() {
             names_export, names_import, reset_state, db_reset, update_run,
             backup_status, export_account_xlsx, app_version,
             auth_state, auth_setup, auth_login, auth_set_password, open_keyboard, app_close,
-            settings_view, settings_set_hide_buy
+            settings_view
         ])
         .build(tauri::generate_context!());
 

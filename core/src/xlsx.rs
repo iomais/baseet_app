@@ -829,19 +829,8 @@ pub fn account_file_name(from: &str, to: &str) -> Result<String, String> {
 
 // الملف الشامل: حركة الخزينة، تقرير حركة مخزن، والخزينة: البنك — تحت بعض في ورقة واحدة
 pub fn export_account(db: &Db, from: &str, to: &str, path: &std::path::Path) -> Result<(), String> {
-    export_account_opts(db, from, to, path, false)
-}
-
-// نفس التصدير، مع خيار إخفاء صفوف «بيع» من قسم حركة الخزينة بس.
-pub fn export_account_opts(
-    db: &Db,
-    from: &str,
-    to: &str,
-    path: &std::path::Path,
-    hide_buy: bool,
-) -> Result<(), String> {
     let (f, t) = (parse_day(from)?, parse_day(to)?);
-    write_account_xlsx(db, f, t, path, hide_buy).map_err(|e| format!("تعذّر حفظ الملف: {}", e))
+    write_account_xlsx(db, f, t, path).map_err(|e| format!("تعذّر حفظ الملف: {}", e))
 }
 
 fn write_account_xlsx(
@@ -849,7 +838,6 @@ fn write_account_xlsx(
     f: NaiveDate,
     t: NaiveDate,
     path: &std::path::Path,
-    hide_buy: bool,
 ) -> Result<(), XlsxError> {
     let mut wb = Workbook::new();
     let ws = wb.add_worksheet();
@@ -872,13 +860,10 @@ fn write_account_xlsx(
         Some(tid) => statement_data(db, tid, f, t),
         None => Vec::new(),
     };
-    if hide_buy {
-        // صفوف البيع بس هي اللي بتتشال من قسم حركة الخزينة، وبعدها نعيد ترقيم العمود «م»
-        // على الصفوف الباقية من غير فراغات
-        drawer_rows.retain(|r| r.movement.trim() != "بيع");
-        for (i, r) in drawer_rows.iter_mut().enumerate() {
-            r.serial = i + 1;
-        }
+    // صفوف «بيع» مابتطلعش في تصدير الحصحصة خالص، وإعادة ترقيم العمود «م» على الباقي
+    drawer_rows.retain(|r| r.movement.trim() != "بيع");
+    for (i, r) in drawer_rows.iter_mut().enumerate() {
+        r.serial = i + 1;
     }
     bar(ws, row, 7, "حركة الخزينة")?;
     row += 1;
@@ -893,10 +878,15 @@ fn write_account_xlsx(
 
     // ٣) الخزينة: البنك
     row += 1; // سطر فاضي زي المرجع
-    let bank_rows = match bank_treasury(db) {
+    let mut bank_rows = match bank_treasury(db) {
         Some(tid) => statement_data(db, tid, f, t),
         None => Vec::new(),
     };
+    // ونفس الحاجة في قسم البنك
+    bank_rows.retain(|r| r.movement.trim() != "بيع");
+    for (i, r) in bank_rows.iter_mut().enumerate() {
+        r.serial = i + 1;
+    }
     bar(ws, row, 7, "الخزينة: البنك")?;
     row += 1;
     // ونفس الحاجة في «الخزينة: البنك»
