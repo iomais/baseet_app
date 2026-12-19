@@ -43,7 +43,7 @@
             <span>طريقة الدفع</span>
             <div class="radios">
               <label><input type="radio" name="inv-credit" value="cash" checked /><span>نقدي</span></label>
-              <label><input type="radio" name="inv-credit" value="credit" /><span>آجل</span></label>
+              <label class="credit-opt"><input type="radio" name="inv-credit" value="credit" /><span>آجل</span><span class="credit-tip" role="tooltip">فاتورة آجلة: لا تؤثر على الخزينة، وتُحسب دينًا على الحساب حتى تُسدد</span></label>
             </div>
           </div>
           <div class="mode-banner" id="mode-banner">وضع الإدخال</div>
@@ -57,7 +57,6 @@
           <button class="btn-ghost" data-go="2" title="التالية" aria-label="التالية"><svg class="ico-nav flip" viewBox="0 0 174 302" fill="none" stroke="currentColor" stroke-width="42" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M23 23L150 150L22 278"/></svg></button>
           <button class="btn-ghost" data-go="3" title="الأخيرة" aria-label="الأخيرة"><svg class="ico-nav flip" viewBox="0 0 302 302" fill="none" stroke="currentColor" stroke-width="42" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M23 23L150 150L22 278"/><path d="M150.6 23L277.6 150L149.6 278"/></svg></button>
         </div>
-        <div class="credit-note wide" id="inv-credit-note" hidden>فاتورة آجلة: لا تؤثر على الخزينة، وتُحسب دينًا على الحساب حتى تُسدد</div>
       </div>
 
       <div class="inv-sub-bar" id="inv-sub-bar" hidden>

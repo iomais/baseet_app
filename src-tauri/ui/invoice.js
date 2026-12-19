@@ -211,15 +211,13 @@ window.addEventListener('resize', () => {
 
 // ====================== الترويسة ======================
 
-// نقدي / آجل: الآجل مش بيحرّك الخزينة، فخانة الخزينة بتتعطل مع ملاحظة
+// نقدي / آجل: الآجل مش بيحرّك الخزينة، فخانة الخزينة بتتعطل (والشرح في tooltip على «آجل»)
 function setCredit(on) {
   document.querySelectorAll('input[name="inv-credit"]').forEach((r) => {
     r.checked = r.value === (on ? 'credit' : 'cash');
   });
   const tr = el('inv-treasury');
   if (tr) tr.disabled = !!on;
-  const note = el('inv-credit-note');
-  if (note) note.hidden = !on;
 }
 
 function creditOn() {
