@@ -5,6 +5,11 @@ pub const DB_FILE: &str = "sahl_v2.db";
 
 pub const SETTINGS_FILE: &str = "sahl_v2_settings.json";
 
+// ذاكرة استيراد matching في قاعدة بيانات لوحدها جنب ملف التشغيل:
+// بيانات الاستيراد (الأيام اللي اتستوردت من ملف الحسابات الخارجي) مش إعدادات،
+// ومش بتخص قاعدة بيانات المحاسبة نفسها.
+pub const MATCHING_DB_FILE: &str = "sahl_v2_matching.db";
+
 // مجلد البرنامج = مجلد ملف التشغيل نفسه. المسارات بقت مبنية عليه، مش على مجلد التشغيل،
 // عشان اختصار على سطح المكتب بـ"بدء التشغيل" مختلف ما يفتحش دفتر تاني فاضي.
 pub fn app_dir() -> PathBuf {
@@ -21,6 +26,10 @@ pub fn db_path() -> PathBuf {
 
 pub fn settings_path() -> PathBuf {
     app_dir().join(SETTINGS_FILE)
+}
+
+pub fn matching_db_path() -> PathBuf {
+    app_dir().join(MATCHING_DB_FILE)
 }
 
 // الاسم المقترح لملف نسخة قاعدة البيانات

@@ -5,7 +5,7 @@ use std::fs;
 
 use serde::Serialize;
 
-use crate::db::{db_has_data, load_db, open_db, save_db, save_db_pending};
+use crate::db::{db_has_data, load_auth, load_db, open_db, save_auth, save_db, save_db_pending};
 use crate::invoice::{available_for_sale, item_code, last_price_for, stock, InvSession, InvoiceView};
 use crate::treasury::{
     delete_tx, ep_options, ep_parse, save_add, save_transfer, save_voucher, statement, tx_detail,
@@ -19,6 +19,8 @@ use crate::settings::{load_settings, NameAccount, NameItem, NamePerson, NamesFil
 pub struct Store {
     pub db: Db,
     pub settings: Settings,
+    // آخر استيراد من matching: بيتقري من ملف ذاكرته (sahl_v2_matching.db) جنب قاعدة البيانات
+    pub matching: Option<crate::settings::MatchingImport>,
     pub sess: InvSession,
     // ستاك التراجع العام (في الذاكرة، ٢٠ خطوة)
     pub undo: crate::undo::UndoStack,
@@ -161,7 +163,7 @@ impl Store {
         label: String,
         f: impl FnOnce(&mut Self) -> Result<T, String>,
     ) -> Result<T, String> {
-        self.undo.push(&self.db, &self.settings.matching_import);
+        self.undo.push(&self.db, &self.matching);
         match f(self) {
             Ok(v) => {
                 self.undo.name_last(label);
@@ -192,13 +194,13 @@ impl Store {
         self.db = db;
         // تتبّع استيراد matching بيرجع مع البيانات: من غيره الأيام تفضل معلّمة «مستوردة»
         // فإعادة فتح نفس الملف بعد التراجع مش هتلاقي صفوف جديدة.
-        self.settings.matching_import = mi;
+        self.matching = mi;
         // الجلسة بتبدأ من جديد لأن أماكن الفواتير اتغيّرت
         let date = self.sess.session_date.clone();
         self.sess = InvSession::open(&mut self.db, &date);
         self.persist()?;
-        // ملف الإعدادات على القرص لازم يرجع كمان، عشان لو البرنامج اتقفل وفتح بعد التراجع
-        self.save_settings()?;
+        // ذاكرة الاستيراد على القرص لازم ترجع كمان، عشان لو البرنامج اتقفل وفتح بعد التراجع
+        self.save_matching()?;
         let st = self.undo.state();
         Ok(crate::undo::UndoDone {
             undone: label,
@@ -232,6 +234,13 @@ impl Store {
             Db::default()
         };
         db.migrate();
+        // ترحيل ملف الإعدادات القديم: كلمة المرور لقاعدة البيانات (جدول auth)،
+        // وذاكرة استيراد matching لملفها المستقل. الخطوات جوه بترتيب آمن:
+        // كتابة ← تحقق بالقراءة ← وبعد كده بس مسح الملف.
+        // لو فشلت الكتابة، بنقفل البرنامج برسالة واضحة بدل ما يفتح ومفيش كلمة مرور.
+        let _migration = crate::settings::migrate_settings_into_db(&conn)
+            .map_err(|e| format!("تعذّر نقل كلمة المرور إلى قاعدة البيانات:\n\n{}", e))?;
+        let matching = crate::matching_db::load_file(&crate::paths::matching_db_path())?;
         let settings = load_settings();
         // فتح جلسة الفواتير: بتضمن وجود مسودة شراء ومسودة بيع وظبط الافتراضيات
         let today = chrono::Local::now().format("%Y-%m-%d").to_string();
@@ -241,6 +250,7 @@ impl Store {
         let store = Store {
             db,
             settings,
+            matching,
             sess,
             undo: crate::undo::UndoStack::new(),
             reset_names_done: false,
@@ -353,6 +363,16 @@ impl Store {
         crate::settings::save_settings_file(&self.settings)
     }
 
+    // ذاكرة الاستيراد: ملفها المستقل جنب قاعدة البيانات (مش ملف الإعدادات).
+    // فاضي = مفيش استيراد مسجّل، وبنشيل الصف عشان القراءة الجاية ترجّع فاضي كمان.
+    fn save_matching(&self) -> Result<(), String> {
+        let path = crate::paths::matching_db_path();
+        match &self.matching {
+            Some(mi) => crate::matching_db::save_file(&path, mi),
+            None => crate::matching_db::clear_file(&path),
+        }
+    }
+
     // ====================== كلمات مرور الحسابين ======================
 
     // فيه بيانات محفوظة في قاعدة البيانات؟ (بتفرق في حالة «مفيش كلمة مرور»)
@@ -367,8 +387,18 @@ impl Store {
             || !self.db.person_tx.is_empty()
     }
 
+    // الحالة بتتقرا من قاعدة البيانات كل مرة (مش من الذاكرة): أداة ريسيت خارجية
+    // بتكتب في نفس الجدول، فأول ما تكتب كلمة مرور جديدة الدخول بيها يشتغل.
     pub fn auth_state(&self) -> AuthStateDto {
-        let a = &self.settings.auth;
+        let a = match load_auth(&self.conn) {
+            Ok(a) => a,
+            // مقدرناش نقرا الجدول: بنقول للواجهة «فيه كلمة مرور بس مش جاهزة»،
+            // فيقفل البرنامج بدل ما يفتح مكشوف
+            Err(_) => crate::settings::Auth {
+                admin_set: true,
+                ..Default::default()
+            },
+        };
         AuthStateDto {
             admin_set: a.admin_set,
             viewer_set: a.viewer_set,
@@ -381,37 +411,36 @@ impl Store {
 
     // أول تشغيل: تعيين كلمة مرور المدير (مرة واحدة بس)
     pub fn auth_setup(&mut self, password: &str) -> Result<(), String> {
-        if self.settings.auth.admin_set {
+        let mut a = self.auth_now()?;
+        if a.admin_set {
             return Err("كلمة مرور المدير متعيّنة بالفعل".to_string());
         }
         if password.trim().is_empty() {
             return Err("اكتب كلمة المرور".to_string());
         }
         crate::auth::check_password(password)?;
-        self.settings.auth.admin_hash = crate::auth::hash_password(password);
-        self.settings.auth.admin_set = true;
-        self.settings.auth.admin_off = false;
-        self.save_settings()
+        a.admin_hash = crate::auth::hash_password(password);
+        a.admin_set = true;
+        a.admin_off = false;
+        self.write_auth(&a)
     }
 
     // الدخول: "admin" أو "viewer"
     pub fn auth_login(&self, account: &str, password: &str) -> Result<(), String> {
+        let a = self.auth_now()?;
         // حساب العرض من غير كلمة مرور: بيدخل على طول، للقراءة بس. أول ما تتعيّن
         // له كلمة مرور من الإعدادات، بيرجع يطلبها زي المدير.
-        if account == "viewer" && !self.settings.auth.viewer_set {
+        if account == "viewer" && !a.viewer_set {
             return Ok(());
         }
         // المدير اللي كلمة مروره اتشالت من الإعدادات: بيدخل من غير كلمة مرور
-        if account != "viewer"
-            && self.settings.auth.admin_off
-            && self.settings.auth.admin_hash.is_empty()
-        {
+        if account != "viewer" && a.admin_off && a.admin_hash.is_empty() {
             return Ok(());
         }
         let (set, hash) = if account == "viewer" {
-            (self.settings.auth.viewer_set, &self.settings.auth.viewer_hash)
+            (a.viewer_set, &a.viewer_hash)
         } else {
-            (self.settings.auth.admin_set, &self.settings.auth.admin_hash)
+            (a.admin_set, &a.admin_hash)
         };
         if !set || hash.is_empty() {
             return Err("الحساب ده لسه مفيش له كلمة مرور".to_string());
@@ -433,42 +462,52 @@ impl Store {
         current: &str,
         password: &str,
     ) -> Result<(), String> {
+        let mut a = self.auth_now()?;
         let is_viewer = account == "viewer";
         let has_pw = if is_viewer {
-            self.settings.auth.viewer_set && !self.settings.auth.viewer_hash.is_empty()
+            a.viewer_set && !a.viewer_hash.is_empty()
         } else {
-            self.settings.auth.admin_set && !self.settings.auth.admin_hash.is_empty()
+            a.admin_set && !a.admin_hash.is_empty()
         };
-        if has_pw
-            && (self.settings.auth.admin_hash.is_empty()
-                || !crate::auth::verify_password(&self.settings.auth.admin_hash, current))
+        if has_pw && (a.admin_hash.is_empty() || !crate::auth::verify_password(&a.admin_hash, current))
         {
             return Err("كلمة المرور الحالية غير صحيحة".to_string());
         }
         if password.is_empty() {
             if is_viewer {
-                self.settings.auth.viewer_hash.clear();
-                self.settings.auth.viewer_set = false;
+                a.viewer_hash.clear();
+                a.viewer_set = false;
             } else {
-                self.settings.auth.admin_hash.clear();
-                self.settings.auth.admin_set = true;
-                self.settings.auth.admin_off = true;
+                a.admin_hash.clear();
+                a.admin_set = true;
+                a.admin_off = true;
             }
-            return self.save_settings();
+            return self.write_auth(&a);
         }
         crate::auth::check_password(password)?;
         let h = crate::auth::hash_password(password);
         if is_viewer {
-            self.settings.auth.viewer_hash = h;
-            self.settings.auth.viewer_set = true;
+            a.viewer_hash = h;
+            a.viewer_set = true;
         } else {
-            self.settings.auth.admin_hash = h;
-            self.settings.auth.admin_set = true;
-            self.settings.auth.admin_off = false;
+            a.admin_hash = h;
+            a.admin_set = true;
+            a.admin_off = false;
         }
-        self.save_settings()
+        self.write_auth(&a)
     }
 
+    // الحسابين من قاعدة البيانات (رسالة الخطأ واضحة للمستخدم)
+    fn auth_now(&self) -> Result<crate::settings::Auth, String> {
+        load_auth(&self.conn)
+            .map_err(|e| format!("تعذّر قراءة كلمات المرور من قاعدة البيانات: {}", e))
+    }
+
+    // كتابة الحسابين في قاعدة البيانات
+    fn write_auth(&self, a: &crate::settings::Auth) -> Result<(), String> {
+        save_auth(&self.conn, a)
+            .map_err(|e| format!("تعذّر حفظ كلمة المرور في قاعدة البيانات: {}", e))
+    }
 
     pub fn lists(&self) -> ListsDto {
         ListsDto {
@@ -873,7 +912,7 @@ impl Store {
 
     // حفظ الفاتورة: كل حاجة في طلب واحد (ترويسة + سطور)، وبعدها حفظ واحد على القرص
     pub fn inv_save(&mut self, p: crate::invoice::InvoiceSave) -> Result<InvoiceView, String> {
-        self.undo.push(&self.db, &self.settings.matching_import);
+        self.undo.push(&self.db, &self.matching);
         let saved = self
             .sess
             .apply_save_payload(&mut self.db, &p)
@@ -1277,8 +1316,7 @@ impl Store {
             .map(|n| n.to_string_lossy().to_string())
             .unwrap_or_default();
         let (seen, last, opened, snaps) = self
-            .settings
-            .matching_import
+            .matching
             .as_ref()
             .map(|m| (m.seen.clone(), m.at.clone(), m.opened, m.days.clone()))
             .unwrap_or_default();
@@ -1298,7 +1336,7 @@ impl Store {
         lines: &[crate::matching::OpeningLine],
         treasury: &[crate::matching::OpeningTreasuryLine],
     ) -> Result<crate::matching::OpeningOutcome, String> {
-        self.undo.push(&self.db, &self.settings.matching_import);
+        self.undo.push(&self.db, &self.matching);
         match self.matching_commit_opening_inner(path, lines, treasury) {
             Ok(v) => {
                 self.undo.name_last("استيراد أرصدة افتتاحية من ملف الحسابات الخارجي");
@@ -1375,8 +1413,7 @@ impl Store {
         // كل أيام الملف بتتسجل مستوردة، عشان الاستيراد اللي بعده ياخد الجديد بس
         let days = all_day_keys(&file);
         let mut all = self
-            .settings
-            .matching_import
+            .matching
             .as_ref()
             .map(|m| m.seen.clone())
             .unwrap_or_default();
@@ -1386,19 +1423,18 @@ impl Store {
             }
         }
         let snaps = self
-            .settings
-            .matching_import
+            .matching
             .as_ref()
             .map(|m| m.days.clone())
             .unwrap_or_default();
-        self.settings.matching_import = Some(crate::settings::MatchingImport {
+        self.matching = Some(crate::settings::MatchingImport {
             at: chrono::Local::now().format("%Y-%m-%d %H:%M").to_string(),
             file: name,
             seen: all,
             opened: true,
             days: snaps,
         });
-        self.save_settings()?;
+        self.save_matching()?;
 
         let opening_note = parts.join(" + ");
         let treasury_note = treasury_parts.join(" | ");
@@ -1432,7 +1468,7 @@ impl Store {
         changed: &[String],
         path: &std::path::Path,
     ) -> Result<crate::matching::ImportOutcome, String> {
-        self.undo.push(&self.db, &self.settings.matching_import);
+        self.undo.push(&self.db, &self.matching);
         let r = self.matching_commit_inner(
             date,
             lines,
@@ -1642,8 +1678,7 @@ impl Store {
             let text = fs::read_to_string(path).map_err(|e| format!("تعذّر قراءة الملف: {}", e))?;
             let parsed = crate::matching::parse_file(&text)?;
             let snaps = self
-                .settings
-                .matching_import
+                .matching
                 .as_ref()
                 .map(|m| m.days.clone())
                 .unwrap_or_default();
@@ -1738,8 +1773,7 @@ impl Store {
         // البصمة على مستوى اليوم (اليوم + نوع الفاتورة)، مش تفاصيل السطور
         if saved {
             let mut all = self
-                .settings
-                .matching_import
+                .matching
                 .as_ref()
                 .map(|m| m.seen.clone())
                 .unwrap_or_default();
@@ -1751,8 +1785,7 @@ impl Store {
             // صور الأيام: بنحدّثها من الملف نفسه بعد ما اليوم اتستورد أو اتعدّل،
             // عشان المرة الجاية نعرف بالظبط إيه اللي زاد. اليوم اللي مش في الملف بيفضل زي ما هو.
             let mut snaps: Vec<crate::settings::SeenDay> = self
-                .settings
-                .matching_import
+                .matching
                 .as_ref()
                 .map(|m| m.days.clone())
                 .unwrap_or_default();
@@ -1786,14 +1819,14 @@ impl Store {
                     }
                 }
             }
-            self.settings.matching_import = Some(crate::settings::MatchingImport {
+            self.matching = Some(crate::settings::MatchingImport {
                 at: chrono::Local::now().format("%Y-%m-%d %H:%M").to_string(),
                 file: file.to_string(),
                 seen: all,
                 opened: true,
                 days: snaps,
             });
-            self.save_settings()?;
+            self.save_matching()?;
         }
 
         let svc_name = svc_item.map(|id| item_name(&self.db, id)).unwrap_or_default();

@@ -209,7 +209,7 @@ fn clear_empties_the_stack() {
 // وإعادة فتح نفس الملف مش هتلاقي صفوف جديدة.
 
 use sahl_core::matching::{all_day_keys, build_preview, parse_file};
-use sahl_core::settings::{MatchingImport, Settings};
+use sahl_core::settings::MatchingImport;
 
 const MATCHING_JSON: &str = r#"{
  "version": 1,
@@ -295,27 +295,39 @@ fn undo_after_import_shows_the_same_file_again() {
     );
 }
 
-// وبعد قفل البرنامج وفتحه: اللي بيتكتب في ملف الإعدادات بعد التراجع مفيهوش تتبّع
+// وبعد قفل البرنامج وفتحه: ملف ذاكرة الاستيراد بعد التراجع مفيهوش أيام معلّمة
 #[test]
-fn tracking_after_undo_is_gone_from_the_saved_settings() {
+fn tracking_after_undo_is_gone_from_the_matching_file() {
     let db = db_with_items();
     let mut undo = UndoStack::new();
     undo.push(&db, &None);
 
-    // الاستيراد سجّل التتبّع في الإعدادات
-    let mut settings = Settings::default();
-    settings.matching_import = tracking(vec!["buy|2026-09-22".to_string()]);
-    assert!(settings.matching_import.is_some());
+    // مكان التتبّع بقى ملف قاعدة بيانات لوحده جنب قاعدة البيانات
+    let mut dir = std::env::temp_dir();
+    let n = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    dir.push(format!("sahl-undo-{}-{}", std::process::id(), n));
+    std::fs::create_dir_all(&dir).expect("مجلد الاختبار");
+    let path = dir.join("sahl_v2_matching.db");
 
-    // التراجع: التتبّع يرجع زي ما كان قبل الاستيراد
+    // الاستيراد سجّل التتبّع في الملف
+    let imported = tracking(vec!["buy|2026-09-22".to_string()]).unwrap();
+    sahl_core::matching_db::save_file(&path, &imported).expect("حفظ التتبّع");
+    assert!(sahl_core::matching_db::load_file(&path).unwrap().is_some());
+
+    // التراجع: التتبّع يرجع زي ما كان قبل الاستيراد (مفيش)
     let (_label, _db_back, tracking_back) = undo.pop().expect("فيه خطوة ترجع");
-    settings.matching_import = tracking_back;
-
-    // نفس اللي بيحصل على القرص: الإعدادات بتتحوّل JSON وبتتقري من جديد
-    let text = serde_json::to_string_pretty(&settings).expect("الإعدادات بتتحوّل");
-    let reopened: Settings = serde_json::from_str(&text).expect("الإعدادات بتتقري");
+    assert!(tracking_back.is_none());
+    // ونفس اللي بيحصل على القرص: فاضي = الصف بيتشال من الملف
+    match tracking_back {
+        Some(mi) => sahl_core::matching_db::save_file(&path, &mi).unwrap(),
+        None => sahl_core::matching_db::clear_file(&path).unwrap(),
+    }
     assert!(
-        reopened.matching_import.is_none(),
+        sahl_core::matching_db::load_file(&path).unwrap().is_none(),
         "بعد التراجع والقفل والفتح مفيش أيام معلّمة مستوردة"
     );
+    let _ = std::fs::remove_dir_all(&dir);
 }

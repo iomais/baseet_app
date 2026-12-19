@@ -352,6 +352,12 @@ impl App {
             format!("تعذّر حفظ قاعدة البيانات في:\n{}\n\n{}", path.display(), e)
         })?;
         let today = Local::now().date_naive();
+        // ترحيل ملف الإعدادات القديم (كلمة المرور + ذاكرة الاستيراد) لقواعد البيانات.
+        // الواجهة القديمة دي مش بتستخدم كلمات المرور، بس الترحيل لازم يحصل هنا كمان
+        // قبل أي كتابة لملف الإعدادات عشان ما يتمسحش اللي فيه.
+        if let Err(e) = sahl_core::settings::migrate_settings_into_db(&conn) {
+            eprintln!("{}", e);
+        }
         let mut app = App {
             db,
             conn,
@@ -467,7 +473,10 @@ impl App {
     }
 
     // ---- الإعدادات: تصدير / استيراد ----
+    // قبل أي كتابة: اللي في الملف القديم من كلمة مرور أو ذاكرة استيراد لازم يكون
+    // اتنقل لقواعده، وإلا الكتابة دي بتمسحه.
     fn save_settings(&self) -> Result<(), String> {
+        sahl_core::settings::migrate_settings_into_db(&self.conn)?;
         save_settings_file(&self.settings)
     }
 

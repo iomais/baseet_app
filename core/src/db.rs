@@ -1,6 +1,11 @@
 use rusqlite::{params, Connection};
 
 use crate::model::*;
+use crate::settings::Auth;
+
+// أسماء الدورين في جدول auth. الأدوات الخارجية بتدور عليهم بالنص ده بالظبط.
+pub const ROLE_ADMIN: &str = "admin";
+pub const ROLE_VIEWER: &str = "viewer";
 
 pub fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
     conn.execute_batch(
@@ -37,7 +42,20 @@ pub fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
              no INTEGER PRIMARY KEY, date TEXT NOT NULL, from_acc INTEGER NOT NULL, from_sub INTEGER NOT NULL,
              to_acc INTEGER NOT NULL, to_sub INTEGER NOT NULL, amount REAL NOT NULL, notes TEXT NOT NULL DEFAULT '',
              from_tr INTEGER, to_tr INTEGER,
-             vkind INTEGER NOT NULL DEFAULT 0, vno INTEGER NOT NULL DEFAULT 0);",
+             vkind INTEGER NOT NULL DEFAULT 0, vno INTEGER NOT NULL DEFAULT 0);
+         -- كلمات مرور الحسابين: صف لكل دور، والصفين بيتعملوا هنا عشان أي أداة
+         -- خارجية تلاقيهم على طول. صيغة البصمة في auth.rs، والشرح في docs/password-reset.md.
+         --   role    = admin (كل حاجة) أو viewer (قراءة فقط)
+         --   hash    = v1$<ملح>$<بصمة>  (فاضي = مفيش كلمة مرور)
+         --   is_set  = كلمة المرور اتعيّنت (منفصلة عن البصمة عن قصد)
+         --   is_off  = المدير شال كلمة مروره بقرار منه (للدور admin بس)
+         CREATE TABLE IF NOT EXISTS auth (
+             role TEXT PRIMARY KEY,
+             hash TEXT NOT NULL DEFAULT '',
+             is_set INTEGER NOT NULL DEFAULT 0,
+             is_off INTEGER NOT NULL DEFAULT 0);
+         INSERT OR IGNORE INTO auth (role) VALUES ('admin');
+         INSERT OR IGNORE INTO auth (role) VALUES ('viewer');",
     )?;
     // قواعد قديمة: الرصيد الافتتاحي للصنف كان في الذاكرة بس (بيضيع مع إعادة التشغيل)
     let _ = conn.execute("ALTER TABLE items ADD COLUMN opening REAL NOT NULL DEFAULT 0", []);
@@ -346,4 +364,59 @@ pub fn load_db(conn: &Connection) -> rusqlite::Result<Db> {
         })
         .unwrap_or_default();
     Ok(db)
+}
+
+// ====================== كلمات المرور في القاعدة ======================
+//
+// قبل كده كانت البصمات في sahl_v2_settings.json. بقت هنا عشان أداة ريسيت خارجية
+// تعدّل صف واحد مباشرة. القراءة بتتعمل في كل مرة (مش محفوظة في الذاكرة) عشان
+// لو الأداة كتبت كلمة مرور جديدة والبرنامج شغال، الدخول بيها يشتغل على طول.
+
+// قراءة الحسابين. لو الصف مش موجود (قاعدة قديمة أو أداة مسحت الجدول) بيرجع
+// «مفيش كلمة مرور» بدل ما يفشل.
+pub fn load_auth(conn: &Connection) -> rusqlite::Result<Auth> {
+    let mut a = Auth::default();
+    let mut st = conn.prepare("SELECT role, hash, is_set, is_off FROM auth")?;
+    let rows = st.query_map([], |r| {
+        Ok((
+            r.get::<_, String>(0)?,
+            r.get::<_, String>(1)?,
+            r.get::<_, i64>(2)?,
+            r.get::<_, i64>(3)?,
+        ))
+    })?;
+    for row in rows {
+        let (role, hash, is_set, is_off) = row?;
+        // بصمة موجودة = كلمة مرور متعيّنة، حتى لو العلم مش مظبوط (أداة خارجية كتبت البصمة بس)
+        let set = is_set != 0 || !hash.is_empty();
+        match role.as_str() {
+            ROLE_ADMIN => {
+                a.admin_hash = hash;
+                a.admin_set = set;
+                a.admin_off = is_off != 0;
+            }
+            ROLE_VIEWER => {
+                a.viewer_hash = hash;
+                a.viewer_set = set;
+            }
+            _ => {}
+        }
+    }
+    Ok(a)
+}
+
+// كتابة الحسابين في معاملة واحدة (الدورين مع بعض أو ولا حاجة)
+pub fn save_auth(conn: &Connection, a: &Auth) -> rusqlite::Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    for (role, hash, set, off) in [
+        (ROLE_ADMIN, a.admin_hash.as_str(), a.admin_set, a.admin_off),
+        (ROLE_VIEWER, a.viewer_hash.as_str(), a.viewer_set, false),
+    ] {
+        tx.execute(
+            "INSERT INTO auth (role, hash, is_set, is_off) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(role) DO UPDATE SET hash = excluded.hash, is_set = excluded.is_set, is_off = excluded.is_off",
+            params![role, hash, set as i64, off as i64],
+        )?;
+    }
+    tx.commit()
 }
