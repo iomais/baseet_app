@@ -191,3 +191,45 @@ fn hide_buy_rows_in_account_export() {
     assert!(text(&p1).contains("بيع"), "من غير الخيار صف البيع لازم يظهر");
     assert!(!text(&p2).contains("بيع"), "مع إخفاء البيع مفيش صف بيع في الملف");
 }
+
+// عروض الأعمدة: كل عمود على قد أطول نص جواه في الورقة اللي هو فيها.
+// تقرير المخزن أرقامه صغيرة (كميات ورصيد)، فبقى في ورقة لوحده بعروض على قد محتواه،
+// مش وارث عروض أعمدة الخزينة (مبالغ وتواريخ وملاحظات طويلة).
+#[test]
+fn stock_section_has_its_own_fitted_widths() {
+    use std::io::Read;
+    let dir = std::env::temp_dir().join("sahl_xlsx_out");
+    let _ = std::fs::create_dir_all(&dir);
+    let p = dir.join("account_widths.xlsx");
+    let mut d = db();
+    d.treasuries.push(named(2, "خزينة البنك"));
+    xlsx::export_account(&d, "2026-12-01", "2026-12-31", &p).expect("account");
+
+    let f = std::fs::File::open(&p).unwrap();
+    let mut zip = zip::ZipArchive::new(f).unwrap();
+    let mut wb = String::new();
+    zip.by_name("xl/workbook.xml").unwrap().read_to_string(&mut wb).unwrap();
+    assert!(wb.contains("حركة الخزينة"), "ورقة حركة الخزينة");
+    assert!(wb.contains("حركة المخزن"), "ورقة حركة المخزن لوحدها");
+
+    // عروض الأعمدة من ورقة المخزن
+    let mut s2 = String::new();
+    zip.by_name("xl/worksheets/sheet2.xml").unwrap().read_to_string(&mut s2).unwrap();
+    let mut widths: Vec<f64> = Vec::new();
+    for part in s2.split("<col ").skip(1) {
+        let tag = part.split('>').next().unwrap_or("");
+        if let Some(w) = tag.split("width=\"").nth(1) {
+            if let Ok(v) = w.split('"').next().unwrap_or("").parse::<f64>() {
+                widths.push(v);
+            }
+        }
+    }
+    assert!(!widths.is_empty(), "لازم يكون فيه عروض أعمدة محددة");
+    let widest = widths.iter().cloned().fold(0.0f64, f64::max);
+    assert!(widest <= 13.0, "أعرض عمود في ورقة المخزن لازم يكون صغير: {:?}", widths);
+
+    // وورقة الخزينة فيها عمود الملاحظات الطويل (محتواه أطول من أي حاجة في المخزن)
+    let mut s1 = String::new();
+    zip.by_name("xl/worksheets/sheet1.xml").unwrap().read_to_string(&mut s1).unwrap();
+    assert!(s1.contains("<col "), "عروض أعمدة الخزينة موجودة");
+}
