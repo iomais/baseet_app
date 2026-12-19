@@ -103,7 +103,7 @@ fn save_saved(folder: &Path) -> Result<(), String> {
 }
 
 fn has_db(folder: &Path) -> bool {
-    folder.join(DB_FILE).is_file()
+    find_db(folder).is_ok()
 }
 
 // المجلد اللي بنشتغل عليه: المحفوظ، وإلا مجلد البرنامج نفسه، وإلا مفيش
@@ -243,7 +243,13 @@ fn view(state: &State<AppState>) -> ViewDto {
         return dto;
     };
     dto.folder = folder.to_string_lossy().to_string();
-    let db = folder.join(DB_FILE);
+    let db = match find_db(&folder) {
+        Ok(p) => p,
+        Err(e) => {
+            dto.problem = e;
+            return dto;
+        }
+    };
 
     let conn = match rusqlite::Connection::open_with_flags(
         &db,
@@ -323,9 +329,13 @@ fn set_password(state: State<AppState>, role: String, password: String) -> Resul
     read_accounts(&conn).map_err(|_| "الملف مش قاعدة بيانات سهل".to_string())?;
 
     // نسخة أمان قبل أي كتابة (مرة واحدة كل دقيقة باسم وقتها)
-    let backup = folder.join(format!(
+    let db_name = db
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| "sahl.db".to_string());
+    let backup = db.with_file_name(format!(
         "{}.before-password-{}.bak",
-        DB_FILE,
+        db_name,
         chrono::Local::now().format("%Y-%m-%d_%H%M")
     ));
     if !backup.exists() {
