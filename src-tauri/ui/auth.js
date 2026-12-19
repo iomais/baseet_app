@@ -126,7 +126,11 @@ function renderSetup(withData) {
       </div>
     </label>
     <div class="login-err" id="login-err" hidden>${LOGIN_ALERT}<span id="login-err-text"></span></div>
-    <button class="login-btn wide" id="setup-go" type="button">حفظ وبدء</button>
+    <div class="login-actions">
+      <button class="login-btn" id="setup-go" type="button">حفظ وبدء</button>
+      <button class="login-iconbtn" id="setup-back" type="button" title="مسح آخر حرف" aria-label="مسح آخر حرف">${LOGIN_BACKSPACE}</button>
+      <button class="login-iconbtn" id="setup-kb" type="button" title="إظهار الكيبورد" aria-label="إظهار الكيبورد">${LOGIN_KEYBOARD}</button>
+    </div>
   `);
 
   const a = el('setup-pw');
@@ -139,6 +143,20 @@ function renderSetup(withData) {
   };
   eye('setup-eye', a);
   eye('setup-eye2', b);
+
+  // مسح آخر حرف من الخانة اللي بيتكتب فيها (أو خانة التأكيد لو فيها نص)
+  el('setup-back').addEventListener('click', () => {
+    const act = document.activeElement;
+    const t = (act === a || act === b) ? act : (b.value ? b : a);
+    t.value = t.value.slice(0, -1);
+    t.focus();
+  });
+  // كيبورد ويندوز اللي على الشاشة
+  el('setup-kb').addEventListener('click', () => {
+    invoke('open_keyboard').catch((e) => {
+      loginError(typeof e === 'string' ? e : (e && e.message) || 'تعذّر فتح الكيبورد');
+    });
+  });
 
   const save = async () => {
     loginError('');
