@@ -17,6 +17,8 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
+mod auth;
+
 // أسماء قاعدة بيانات سهل (الجديد database/sahl.db، والقديم قبل ما يتغيّر الاسم)،
 // وملف البرنامج الصغير اللي بيفتكر فيه المجلد
 const DB_CANDIDATES: [&str; 4] = [
@@ -315,7 +317,7 @@ fn set_password(state: State<AppState>, role: String, password: String) -> Resul
         return Err("اكتب كلمة المرور".to_string());
     }
     // نفس قواعد سهل بالظبط (٦ خانات، حروف وأرقام إنجليزي)
-    sahl_core::auth::check_password(&password)?;
+    auth::check_password(&password)?;
 
     let Some(folder) = current_folder(&state) else {
         return Err("اختار مجلد سهل".to_string());
@@ -348,7 +350,7 @@ fn set_password(state: State<AppState>, role: String, password: String) -> Resul
             .map_err(|e| format!("تعذّر عمل نسخة أمان: {}", e))?;
     }
 
-    let hash = sahl_core::auth::hash_password(&password);
+    let hash = auth::hash_password(&password);
     let changed = conn
         .execute(
             "UPDATE auth SET hash = ?1, is_set = 1, is_off = 0 WHERE role = ?2",

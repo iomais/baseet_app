@@ -14,4 +14,11 @@ serde_json = "1"
 rfd = "0.15"
 rusqlite = { version = "0.32", features = ["bundled"] }
 chrono = "0.4"
-sahl_core = { path = "../../core" }
+
+# البرنامج صغير: تحسين للحجم بدل السرعة، وربط كامل، وتشيل الرموز
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
