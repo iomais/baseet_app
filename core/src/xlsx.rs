@@ -594,6 +594,10 @@ fn write_stock_block(ws: &mut Worksheet, mut row: u32, rows: &[StockRow]) -> Res
     for (c, h) in STOCK_HEADS.iter().enumerate() {
         ws.write_string_with_format(row, c as u16, *h, &f_a_head())?;
     }
+    // زي الملف المرجعي: رؤوس الأعمدة الزيادة بعد «الرصيد» بتفضل فاضية لكن بلون الهيدر والحدود
+    for c in STOCK_HEADS.len()..8usize {
+        ws.write_string_with_format(row, c as u16, "", &f_a_head())?;
+    }
     row += 1;
     for (k, r) in rows.iter().enumerate() {
         let fill = band_fill(k + 1);
@@ -628,6 +632,10 @@ fn write_stock_block(ws: &mut Worksheet, mut row: u32, rows: &[StockRow]) -> Res
                 true,
             ),
         )?;
+        // الأعمدة الزيادة بعد «الرصيد»: خلايا فاضية بنفس تعبئة الصف وحدوده (زي المرجع)
+        for c in 6..8u16 {
+            ws.write_string_with_format(row, c, "", &f_a_data(Al::Right, fill, false, None, false, A_FONT, false))?;
+        }
         row += 1;
     }
     Ok(row)
