@@ -18,14 +18,29 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
+      # كاش الأدوات نفسها (rustup) عشان التنزيل ما يتكررش
+      - name: Cache rust toolchain
+        uses: actions/cache@v4
+        continue-on-error: true
+        with:
+          path: ~/.rustup
+          key: ${{ runner.os }}-rustup-stable-v1-${{ hashFiles('.github/workflows/build-windows.yml') }}
+          restore-keys: |
+            ${{ runner.os }}-rustup-stable-v1-
+
+      # كاش المكتبات والمخرجات: المفتاح فيه اسم البروفايل (release) عشان مايتلخبطش
+      # مع بروفايل تاني، وrestore-keys عشان تغيير بسيط في القفل ما يرميش الكاش كله
       - name: Cache cargo
         uses: actions/cache@v4
+        continue-on-error: true
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             src-tauri/target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('src-tauri/Cargo.lock', 'core/Cargo.lock') }}
+          key: ${{ runner.os }}-sahl-release-v1-${{ hashFiles('src-tauri/Cargo.lock', 'core/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-sahl-release-v1-
 
       - name: Build Tauri shell
         run: cargo build --release --manifest-path src-tauri/Cargo.toml
