@@ -781,9 +781,21 @@ fn open_keyboard() -> Result<(), String> {
     windows_keyboard()
 }
 
+// قفل نضيف لقاعدة البيانات قبل أي خروج: بيستنى صفر ثانية لو فيه عملية شغالة،
+// ومبيرجعش خطأ أبدًا — الخروج بيتم زي ما هو حتى لو التفريغ فشل.
+fn close_db_now(app: &tauri::AppHandle) {
+    use tauri::Manager;
+    if let Some(st) = app.try_state::<AppState>() {
+        if let Ok(mut guard) = st.0.try_lock() {
+            guard.close_db();
+        }
+    }
+}
+
 // X اللي على ركن بطاقة الدخول: بيقفل البرنامج
 #[tauri::command]
 fn app_close(app: tauri::AppHandle) {
+    close_db_now(&app);
     app.exit(0);
 }
 
@@ -804,6 +816,12 @@ fn main() {
 
     let result = tauri::Builder::default()
         .manage(AppState(Mutex::new(store)))
+        // قفل النافذة (X فوق أو Alt+F4) قبل ما البرنامج يخرج
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { .. } = event {
+                close_db_now(window.app_handle());
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             lists, add_entry, rename_entry, reorder_entry, delete_entry, save_item, save_person, set_main_account,
             add_sub, set_sub_person, rename_sub, reorder_sub, delete_sub,
@@ -820,14 +838,23 @@ fn main() {
             backup_status, export_account_xlsx,
             auth_state, auth_setup, auth_login, auth_set_password, open_keyboard, app_close
         ])
-        .run(tauri::generate_context!());
+        .build(tauri::generate_context!());
 
-    if let Err(e) = result {
-        rfd::MessageDialog::new()
-            .set_level(rfd::MessageLevel::Error)
-            .set_title("تعذّر تشغيل النافذة")
-            .set_description(e.to_string())
-            .set_buttons(rfd::MessageButtons::Ok)
-            .show();
+    // أي خروج تاني (زرار الإغلاق في الكارت، خروج بعد التحديث، أي مسار)
+    // بيمر من RunEvent::Exit — بنقفل القاعدة قبل ما العملية تتقفل.
+    match result {
+        Ok(app) => app.run(|app_handle, event| {
+            if let tauri::RunEvent::Exit = event {
+                close_db_now(app_handle);
+            }
+        }),
+        Err(e) => {
+            rfd::MessageDialog::new()
+                .set_level(rfd::MessageLevel::Error)
+                .set_title("تعذّر تشغيل النافذة")
+                .set_description(e.to_string())
+                .set_buttons(rfd::MessageButtons::Ok)
+                .show();
+        }
     }
 }

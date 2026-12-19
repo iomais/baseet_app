@@ -208,6 +208,12 @@ impl Store {
     }
 
     /// يفتح قاعدة البيانات في مجلد البرنامج. لو مش قادرة تفتح أو تتكتب، بيرجع رسالة واضحة.
+    // قفل نضيف عند الخروج (زرار X أو قفل النافذة أو أي خروج): تفريغ الـWAL
+    // ومسح ملفات -wal و -shm. مش بيرجع خطأ ومبيوقفش الخروج لو حصلت مشكلة.
+    pub fn close_db(&mut self) {
+        crate::db::close_clean(&self.conn);
+    }
+
     pub fn open() -> Result<Self, String> {
         let path = db_path();
         let db_str = path.to_string_lossy().to_string();

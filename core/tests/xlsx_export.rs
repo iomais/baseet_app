@@ -68,7 +68,10 @@ fn export_account_has_three_sections() {
     assert!(xml.contains("\u{200E}01/12/2026"), "سطر التاريخ لازم يوم/شهر/سنة بعلامة LTR");
     let mut st = String::new();
     zip.by_name("xl/styles.xml").unwrap().read_to_string(&mut st).unwrap();
-    assert!(st.contains("numFmtId=\"14\""), "تواريخ الجداول لازم تنسيق تاريخ إكسل 14");
+    assert!(
+        st.contains("dd/mm/yyyy"),
+        "تواريخ الجداول لازم بصيغة يوم/شهر/سنة (تنسيق تاريخ مخصص)"
+    );
     println!("OUT {}", p.display());
 }
 

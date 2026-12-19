@@ -63,6 +63,17 @@ pub fn open_db(path: &str) -> rusqlite::Result<Connection> {
     Ok(conn)
 }
 
+// إغلاق نضيف للقاعدة: بنفرّغ الـWAL في ملف القاعدة وبعدها بنرجّع الوضع العادي (DELETE)،
+// وساعتها SQLite بيحذف ملفات -wal و -shm. أي خطأ بيتجاهل عن قصد:
+// الخروج مبيتعلقش ومبيتأخرش، والبيانات آمنة في كل الحالات
+// (لو فشل التفريغ الـWAL بيفضل زي ما هو والبرنامج بيكمّله أول ما يفتح تاني).
+pub fn close_clean(conn: &Connection) {
+    // مفيش أي انتظار لقفل: لو فيه نسخة تانية مفتوحة بنكمّل خروج عادي على طول
+    let _ = conn.execute_batch("PRAGMA busy_timeout = 0;");
+    let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
+    let _ = conn.execute_batch("PRAGMA journal_mode = DELETE;");
+}
+
 // فيه بيانات محفوظة؟ (بنكتب version في meta مع كل حفظ)
 pub fn db_has_data(conn: &Connection) -> rusqlite::Result<bool> {
     let n: i64 = conn.query_row("SELECT COUNT(*) FROM meta", [], |r| r.get(0))?;

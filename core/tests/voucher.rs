@@ -61,8 +61,8 @@ fn receipt_voucher_adds_to_treasury_and_settles_account() {
     let from = chrono::NaiveDate::from_ymd_opt(2026, 12, 1).unwrap();
     let to = chrono::NaiveDate::from_ymd_opt(2026, 12, 31).unwrap();
     let rows = statement_data(&db, 1, from, to);
-    // كشف الخزينة بيكتب الاسم المختصر بس: سند القبض = «إضافة»
-    let row = rows.iter().find(|r| r.movement == "إضافة").expect("سطر السند في كشف الخزينة");
+    // كشف الخزينة بيكتب الاسم المختصر بس: سند القبض = «قبض»
+    let row = rows.iter().find(|r| r.movement == "قبض").expect("سطر السند في كشف الخزينة");
     assert_eq!(row.income, Some(400.0));
     assert_eq!(row.outgo, None);
     assert_eq!(row.account, "العملاء / عيسى");
