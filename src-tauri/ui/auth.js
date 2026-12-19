@@ -259,7 +259,7 @@ function renderLogin(st) {
   });
   // كيبورد البرنامج: نفس الزرار بيفتحه ويقفله
   const osk = oskWire(oskBuild(), () => pw);
-  el('login-body').querySelector('.login-actions').before(osk);
+  el('login-body').querySelector('.login-actions').after(osk);
   const kbBtn = el('login-kb');
   kbBtn.setAttribute('aria-expanded', 'false');
   kbBtn.addEventListener('click', () => {
@@ -347,7 +347,7 @@ function renderSetup(withData) {
     const act = document.activeElement;
     return act === a || act === b ? act : b.value ? b : a;
   });
-  el('login-body').querySelector('.login-actions').before(osk);
+  el('login-body').querySelector('.login-actions').after(osk);
   const kbBtn = el('setup-kb');
   kbBtn.setAttribute('aria-expanded', 'false');
   kbBtn.addEventListener('click', () => {
