@@ -352,6 +352,7 @@ fn settings_file_keeps_only_the_paths() {
     let s = Settings {
         export_dir: Some("D:\\تصدير".to_string()),
         import_dir: None,
+        hide_buy: false,
     };
     save_settings_file_at(&f.settings, &s).unwrap();
     let back = load_settings_file_at(&f.settings);
@@ -423,8 +424,9 @@ fn store_open_keeps_an_existing_password_working() {
     assert!(st.admin_set && st.admin_ready && !st.admin_off);
     assert!(st.has_data, "البيانات لسه موجودة");
 
-    // ذاكرة الاستيراد في ملفها المستقل، والبرنامج شايفها
-    let mi = matching_db::load_file(&matching)
+    // ذاكرة الاستيراد في ملفها المستقل جوه مجلد database (البرنامج بينقلها أول فتح)، والبرنامج شايفها
+    let matching_now = sahl_core::paths::matching_db_path();
+    let mi = matching_db::load_file(&matching_now)
         .expect("قراءة الملف")
         .expect("التتبّع اتنقل");
     assert_eq!(mi.seen, vec!["buy|2026-09-22", "sale|2026-09-22"]);
@@ -436,6 +438,7 @@ fn store_open_keeps_an_existing_password_working() {
     assert!(!text.contains("seen"), "مفيش تتبّع في الملف: {}", text);
 
     drop(store);
+    let _ = fs::remove_dir_all(sahl_core::paths::db_paths().dir.clone());
     for p in [&settings, &db, &matching] {
         let _ = fs::remove_file(p);
     }

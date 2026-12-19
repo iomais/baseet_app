@@ -417,13 +417,17 @@ fn recon_remove(state: State<AppState>, grp: u8, index: usize) -> Result<ReconVi
 // اختيار ملف hesabat_data.json وعرض السطور الجديدة (بدون أي تعديل على البيانات)
 #[tauri::command]
 fn matching_open(state: State<AppState>) -> Result<Option<sahl_core::matching::ImportPreview>, String> {
-    let Some(path) = rfd::FileDialog::new()
-        .set_title("استيراد من matching")
-        .add_filter("ملف matching", &["json"])
-        .pick_file()
+    let Some(path) = with_dir(
+        rfd::FileDialog::new()
+            .set_title("استيراد من matching")
+            .add_filter("ملف matching", &["json"]),
+        false,
+    )
+    .pick_file()
     else {
         return Ok(None); // المستخدم ألغى
     };
+    remember_dir(false, &path);
     let s = lock(&state)?;
     Ok(Some(s.matching_preview(&path)?))
 }
@@ -480,11 +484,18 @@ fn matching_commit_opening(
 
 // بنختار مكان الحفظ الأول (بدون ما نمسك البيانات)، وبعدين نصدّر
 fn ask_save(name: &str) -> Option<std::path::PathBuf> {
-    rfd::FileDialog::new()
-        .set_title("تصدير إلى Excel")
-        .set_file_name(name)
-        .add_filter("Excel", &["xlsx"])
-        .save_file()
+    let path = with_dir(
+        rfd::FileDialog::new()
+            .set_title("تصدير إلى Excel")
+            .set_file_name(name)
+            .add_filter("Excel", &["xlsx"]),
+        true,
+    )
+    .save_file();
+    if let Some(p) = &path {
+        remember_dir(true, p);
+    }
+    path
 }
 
 #[tauri::command]
@@ -534,14 +545,18 @@ fn export_account_xlsx(
     hide_buy: Option<bool>,
 ) -> Result<String, String> {
     let name = sahl_core::xlsx::account_file_name(&from, &to)?;
-    let Some(path) = rfd::FileDialog::new()
-        .set_title("تصدير الحصحصة")
-        .set_file_name(&name)
-        .add_filter("Excel", &["xlsx"])
-        .save_file()
+    let Some(path) = with_dir(
+        rfd::FileDialog::new()
+            .set_title("تصدير الحصحصة")
+            .set_file_name(&name)
+            .add_filter("Excel", &["xlsx"]),
+        true,
+    )
+    .save_file()
     else {
         return Ok(String::new()); // المستخدم ألغى
     };
+    remember_dir(true, &path);
     let s = lock(&state)?;
     sahl_core::xlsx::export_account_opts(&s.db, &from, &to, &path, hide_buy.unwrap_or(false))?;
     Ok(format!("تم تصدير الملف: {}", path.display()))
@@ -549,14 +564,18 @@ fn export_account_xlsx(
 
 #[tauri::command]
 fn db_export(state: State<AppState>) -> Result<String, String> {
-    let Some(path) = rfd::FileDialog::new()
-        .set_title("تصدير قاعدة البيانات")
-        .set_file_name(sahl_core::paths::db_backup_name())
-        .add_filter("SQLite", &["db", "sqlite", "sqlite3"])
-        .save_file()
+    let Some(path) = with_dir(
+        rfd::FileDialog::new()
+            .set_title("تصدير قاعدة البيانات")
+            .set_file_name(sahl_core::paths::db_backup_name())
+            .add_filter("SQLite", &["db", "sqlite", "sqlite3"]),
+        true,
+    )
+    .save_file()
     else {
         return Ok(String::new()); // المستخدم ألغى
     };
+    remember_dir(true, &path);
     let mut s = lock(&state)?;
     s.db_export(&path)?;
     Ok(format!("تم تصدير قاعدة البيانات إلى: {}", path.display()))
@@ -564,13 +583,17 @@ fn db_export(state: State<AppState>) -> Result<String, String> {
 
 #[tauri::command]
 fn db_import(state: State<AppState>) -> Result<String, String> {
-    let Some(path) = rfd::FileDialog::new()
-        .set_title("استيراد قاعدة بيانات")
-        .add_filter("SQLite", &["db", "sqlite", "sqlite3"])
-        .pick_file()
+    let Some(path) = with_dir(
+        rfd::FileDialog::new()
+            .set_title("استيراد قاعدة بيانات")
+            .add_filter("SQLite", &["db", "sqlite", "sqlite3"]),
+        false,
+    )
+    .pick_file()
     else {
         return Ok(String::new());
     };
+    remember_dir(false, &path);
     let sure = rfd::MessageDialog::new()
         .set_level(rfd::MessageLevel::Warning)
         .set_title("استيراد قاعدة بيانات")
@@ -589,14 +612,18 @@ fn db_import(state: State<AppState>) -> Result<String, String> {
 
 #[tauri::command]
 fn names_export(state: State<AppState>) -> Result<String, String> {
-    let Some(path) = rfd::FileDialog::new()
-        .set_title("تصدير الأسماء")
-        .set_file_name("أسماء الأصناف والحسابات والخزائن.json")
-        .add_filter("JSON", &["json"])
-        .save_file()
+    let Some(path) = with_dir(
+        rfd::FileDialog::new()
+            .set_title("تصدير الأسماء")
+            .set_file_name("أسماء الأصناف والحسابات والخزائن.json")
+            .add_filter("JSON", &["json"]),
+        true,
+    )
+    .save_file()
     else {
         return Ok(String::new());
     };
+    remember_dir(true, &path);
     let file = {
         let mut s = lock(&state)?;
         let f = s.export_names()?;
@@ -618,13 +645,17 @@ fn names_export(state: State<AppState>) -> Result<String, String> {
 
 #[tauri::command]
 fn names_import(state: State<AppState>) -> Result<String, String> {
-    let Some(path) = rfd::FileDialog::new()
-        .set_title("استيراد الأسماء")
-        .add_filter("JSON", &["json"])
-        .pick_file()
+    let Some(path) = with_dir(
+        rfd::FileDialog::new()
+            .set_title("استيراد الأسماء")
+            .add_filter("JSON", &["json"]),
+        false,
+    )
+    .pick_file()
     else {
         return Ok(String::new());
     };
+    remember_dir(false, &path);
     let text = std::fs::read_to_string(&path).map_err(|e| format!("تعذّر قراءة الملف: {}", e))?;
     let file: sahl_core::settings::NamesFile = serde_json::from_str(&text)
         .map_err(|_| "الملف ليس بصيغة الأسماء المتوقعة (JSON)".to_string())?;
@@ -786,6 +817,55 @@ fn open_keyboard() -> Result<(), String> {
     windows_keyboard()
 }
 
+// ====================== مجلدات التصدير/الاستيراد ======================
+// آخر مجلد استخدمه المستخدم بيتحفظ في ملف الإعدادات وبيتفتح عليه المرة الجاية.
+fn with_dir(dlg: rfd::FileDialog, export: bool) -> rfd::FileDialog {
+    let s = sahl_core::settings::load_settings();
+    let dir = if export { s.export_dir } else { s.import_dir };
+    match dir {
+        Some(d) if !d.trim().is_empty() => dlg.set_directory(d),
+        _ => dlg,
+    }
+}
+
+fn remember_dir(export: bool, path: &std::path::Path) {
+    if let Some(dir) = path.parent() {
+        let mut s = sahl_core::settings::load_settings();
+        let dir = dir.to_string_lossy().to_string();
+        if export {
+            s.export_dir = Some(dir);
+        } else {
+            s.import_dir = Some(dir);
+        }
+        let _ = sahl_core::settings::save_settings_file(&s);
+    }
+}
+
+// إعدادات الواجهة: آخر مجلد تصدير/استيراد، وخيار «إظهار صفوف بيع» في تصدير الحصحصة
+#[derive(serde::Serialize)]
+struct SettingsDto {
+    export_dir: Option<String>,
+    import_dir: Option<String>,
+    hide_buy: bool,
+}
+
+#[tauri::command]
+fn settings_view() -> SettingsDto {
+    let s = sahl_core::settings::load_settings();
+    SettingsDto {
+        export_dir: s.export_dir,
+        import_dir: s.import_dir,
+        hide_buy: s.hide_buy,
+    }
+}
+
+#[tauri::command]
+fn settings_set_hide_buy(hide: bool) -> Result<(), String> {
+    let mut s = sahl_core::settings::load_settings();
+    s.hide_buy = hide;
+    sahl_core::settings::save_settings_file(&s)
+}
+
 // قفل نضيف لقاعدة البيانات قبل أي خروج: بيستنى صفر ثانية لو فيه عملية شغالة،
 // ومبيرجعش خطأ أبدًا — الخروج بيتم زي ما هو حتى لو التفريغ فشل.
 fn close_db_now(app: &tauri::AppHandle) {
@@ -840,7 +920,8 @@ fn main() {
             matching_open, matching_commit, matching_commit_opening, matching_service_item,
             names_export, names_import, reset_state, db_reset, update_run,
             backup_status, export_account_xlsx,
-            auth_state, auth_setup, auth_login, auth_set_password, open_keyboard, app_close
+            auth_state, auth_setup, auth_login, auth_set_password, open_keyboard, app_close,
+            settings_view, settings_set_hide_buy
         ])
         .build(tauri::generate_context!());
 

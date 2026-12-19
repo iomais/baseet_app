@@ -103,11 +103,13 @@ fn store_close_removes_wal_after_a_real_change() {
     use sahl_core::store::Store;
 
     // Store::open بيبني المسارات من مجلد ملف التشغيل، وده مجلد الاختبار نفسه
+    // (وملفات القاعدة بقت جوه مجلد database)
     let dir = std::env::current_exe().unwrap().parent().unwrap().to_path_buf();
-    let path = dir.join(sahl_core::paths::DB_FILE);
+    let path = sahl_core::paths::db_path();
     for p in [&path, &wal(&path), &shm(&path)] {
         let _ = fs::remove_file(p);
     }
+    let _ = dir;
 
     let mut store = Store::open().unwrap();
     store.add("items", "صنف اختبار الإغلاق").unwrap();
@@ -133,4 +135,5 @@ fn store_close_removes_wal_after_a_real_change() {
     for p in [&path, &wal(&path), &shm(&path)] {
         let _ = fs::remove_file(p);
     }
+    let _ = fs::remove_dir_all(sahl_core::paths::db_paths().dir.clone());
 }

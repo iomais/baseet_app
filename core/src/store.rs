@@ -218,6 +218,10 @@ impl Store {
 
     pub fn open() -> Result<Self, String> {
         let path = db_path();
+        // المجلد لازم يكون موجود (لو اتمسح والبرنامج مقفول، أو أول تشغيل)
+        if let Some(d) = path.parent() {
+            let _ = std::fs::create_dir_all(d);
+        }
         let db_str = path.to_string_lossy().to_string();
         let conn = open_db(&db_str).map_err(|e| {
             format!(
@@ -241,7 +245,13 @@ impl Store {
         let _migration = crate::settings::migrate_settings_into_db(&conn)
             .map_err(|e| format!("تعذّر نقل كلمة المرور إلى قاعدة البيانات:\n\n{}", e))?;
         let matching = crate::matching_db::load_file(&crate::paths::matching_db_path())?;
+        // ملف الإعدادات القديم: المسارين بيتنقلوا للملف الجديد (sahl_settings.json) والقديم بيتشال
+        let _settings_warning = crate::settings::migrate_legacy_settings_file();
         let settings = load_settings();
+        // أول تشغيل: نكتب الملف بالقيم الافتراضية عشان يبقى موجود
+        if !crate::paths::settings_path().exists() {
+            let _ = crate::settings::save_settings_file(&settings);
+        }
         // فتح جلسة الفواتير: بتضمن وجود مسودة شراء ومسودة بيع وظبط الافتراضيات
         let today = chrono::Local::now().format("%Y-%m-%d").to_string();
         let sess = InvSession::open(&mut db, &today);

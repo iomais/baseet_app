@@ -9,11 +9,14 @@ use crate::paths::settings_path;
 
 // ====================== ملف الإعدادات ======================
 //
-// الملف ده فيه المسارات بس (مجلدات التصدير/الاستيراد). اللي كان فيه غير كده اتنقل:
-//   - كلمات المرور: جدول auth في sahl_v2.db (db::load_auth/save_auth، وdocs/password-reset.md)
-//   - تتبّع استيراد matching: ملف لوحده sahl_v2_matching.db (crate::matching_db)
-// الملف القديم بيتقرا مرة واحدة عند الفتح ويتنقل اللي فيه، وبعدها بيتشال منه
-// (migrate_settings_into_db تحت).
+// ملف صغير جنب ملف التشغيل (sahl_settings.json) فيه تلات حاجات بس:
+//   - آخر مجلد تصدير
+//   - آخر مجلد استيراد
+//   - خيار «إظهار صفوف بيع في حركة الخزينة» في تصدير الحصحصة (hide_buy = متشالش)
+// اللي كان في الملف القديم غير كده اتنقل خلاص:
+//   - كلمات المرور: جدول auth في قاعدة البيانات (db::load_auth/save_auth)
+//   - تتبّع استيراد matching: قاعدة بيانات لوحدها جوه مجلد database (crate::matching_db)
+// الملف القديم (sahl_v2_settings.json) بيتقرا مرة واحدة عند الفتح ويتنقل اللي فيه، وبعدها بيتشال.
 
 #[derive(Default, Clone, Serialize, Deserialize)]
 pub struct Settings {
@@ -21,6 +24,35 @@ pub struct Settings {
     pub export_dir: Option<String>,
     #[serde(default)]
     pub import_dir: Option<String>,
+    // true = صفوف «بيع» متشالة من حركة الخزينة في ملف الحصحصة (الافتراضي: بتظهر)
+    #[serde(default)]
+    pub hide_buy: bool,
+}
+
+// ترحيل الملف القديم للملف الجديد: بيتنقل المسارين، وبعدها الملف القديم بيتشال.
+// (كلمة المرور وتتبّع matching بيهمّهم migrate_settings_into_db، وبيتنفذوا قبله.)
+pub fn migrate_legacy_settings_file() -> Option<String> {
+    let old = crate::paths::legacy_settings_path();
+    let new = settings_path();
+    if new.exists() || !old.is_file() {
+        return None;
+    }
+    let legacy: LegacySettings = fs::read_to_string(&old)
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default();
+    let s = Settings {
+        export_dir: legacy.export_dir,
+        import_dir: legacy.import_dir,
+        hide_buy: false,
+    };
+    match save_settings_file_at(&new, &s) {
+        Ok(()) => {
+            let _ = fs::remove_file(&old);
+            None
+        }
+        Err(e) => Some(format!("تعذّر إنشاء ملف الإعدادات الجديد: {}", e)),
+    }
 }
 
 // كلمة مرور كل حساب: بصمة + علامة إنها اتعيّنت.
@@ -249,7 +281,11 @@ impl MigrationReport {
 // الترتيب مقصود: كتابة في القاعدة ← قراءة تحقق من القاعدة ← بعد كده بس مسح الملف.
 // لو الكتابة فشلت بيرجع خطأ والملف بيفضل زي ما هو (الكلمة لسه فيه ومش بتضيع).
 pub fn migrate_settings_into_db(conn: &Connection) -> Result<MigrationReport, String> {
-    migrate_settings_into_db_at(conn, &settings_path(), &crate::paths::matching_db_path())
+    migrate_settings_into_db_at(
+        conn,
+        &crate::paths::legacy_settings_path(),
+        &crate::paths::matching_db_path(),
+    )
 }
 
 // `conn` = قاعدة بيانات المحاسبة (كلمات المرور)، `matching` = ملف ذاكرة الاستيراد
@@ -364,6 +400,7 @@ pub fn migrate_settings_into_db_at(
         let clean = Settings {
             export_dir: legacy.export_dir,
             import_dir: legacy.import_dir,
+            hide_buy: false,
         };
         match save_settings_file_at(path, &clean) {
             Ok(()) => report.json_cleaned = true,

@@ -141,6 +141,17 @@ async function openSettings(message) {
     buyBox.type = 'checkbox';
     buyBox.id = 'acc-show-buy';
     buyBox.checked = true;
+    // الخيار محفوظ في ملف الإعدادات: بيتقرا وقت الفتح وبيتحفظ مع كل تغيير
+    let buyTouched = false;
+    invoke('settings_view')
+      .then((st2) => {
+        if (!buyTouched && st2) buyBox.checked = !st2.hide_buy;
+      })
+      .catch(() => {});
+    buyBox.addEventListener('change', () => {
+      buyTouched = true;
+      invoke('settings_set_hide_buy', { hide: !buyBox.checked }).catch(() => {});
+    });
     const buyTxt = document.createElement('span');
     buyTxt.textContent = 'إظهار صفوف «بيع» في حركة الخزينة داخل الملف';
     buyLabel.append(buyBox, buyTxt);
