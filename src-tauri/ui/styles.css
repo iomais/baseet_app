@@ -810,6 +810,11 @@ html, body { font-size: 13.5px; background: var(--bg); }
   border-bottom: 1px solid #cfdcd3;
 }
 .inv-table tbody tr { border-bottom: 1px solid var(--line); }
+/* ارتفاع سطر شبكة الفاتورة: بيتحسب في JS عشان المساحة تخلص عند حد سطر (مش نص سطر) */
+#view-invoice .inv-table tbody tr { height: var(--inv-row-h, auto); }
+/* وقت التمرير السطور بتقف على بدايتها بدل ما تتقصّ */
+#view-invoice .inv-body { scroll-snap-type: y proximity; }
+#view-invoice .inv-table tbody tr.line { scroll-snap-align: start; }
 .inv-table tbody tr:nth-child(even) { background: #fcfcf8; }
 .inv-table tbody tr:hover { background: var(--green-soft); }
 /* سطور فاضية للعرض بس (زي الأكسيل) — نفس لون وحدود السطور الحقيقية بالظبط،

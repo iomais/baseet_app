@@ -172,6 +172,9 @@ function renderInvoice(v) {
 // المساحة الفاضية تحت أصناف الفاتورة بتتملى بسطور وهمية زي الأكسيل، بألوان متبادلة،
 // عشان يبان إن المكان ده محجوز لأسماء الأصناف. السطور دي للعرض بس:
 // مش inputs، مش بتتحفظ، ومش داخلة في أي حساب.
+// المساحة المتاحة بتتقسم على عدد صحيح من السطور: بنحسب كام سطر كامل يدخل،
+// وبعدين بنوزّع الباقي على السطور بالتساوي — فالجدول بيخلص عند حد سطر بالظبط
+// (مش في نص سطر)، في أي مقاس نافذة ومع أي عدد سطور.
 function paintFillerRows() {
   const body = el('inv-lines');
   if (!body) return;
@@ -179,14 +182,23 @@ function paintFillerRows() {
   if (!wrap) return;
   body.querySelectorAll('tr.filler').forEach((tr) => tr.remove());
   const real = body.querySelectorAll('tr.line');
-  // ارتفاع السطر الحقيقي، ولو الجدول فاضي بناخد ارتفاع افتراضي
-  const rowH = real.length ? Math.round(real[0].getBoundingClientRect().height) : 31;
-  if (!(rowH > 0)) return;
+  // بنشيل ارتفاع السطر المحسوب الأول عشان نقيس الارتفاع الطبيعي (مش المحسوب)
+  wrap.style.removeProperty('--inv-row-h');
+  const base = real.length ? real[0].getBoundingClientRect().height : 31;
+  if (!(base > 0) || wrap.clientHeight <= 0) return;
   const head = wrap.querySelector('thead');
+  const headH = head ? head.getBoundingClientRect().height : 0;
   const emptyBox = el('inv-empty');
-  const emptyH = emptyBox && !emptyBox.hidden ? emptyBox.offsetHeight : 0;
-  const avail = wrap.clientHeight - (head ? head.offsetHeight : 0) - emptyH;
-  const want = Math.floor(avail / rowH) - real.length;
+  const emptyH = emptyBox && !emptyBox.hidden ? emptyBox.getBoundingClientRect().height : 0;
+  const inner = wrap.clientHeight - headH - emptyH;
+  const fit = Math.max(1, Math.floor(inner / base));
+  // ارتفاع السطر النهائي = المساحة كلها على عدد صحيح من السطور.
+  // بنقرّب لتحت عشان (عدد السطور × الارتفاع) ما يزيدش عن المساحة ويفضل الحساب ثابت.
+  const rowH = Math.floor((inner / fit) * 100) / 100;
+  wrap.style.setProperty('--inv-row-h', rowH + 'px');
+  // الترويسة ثابتة فوق، فالسطور بتتسنّب على بدايتها وقت التمرير بدل ما تتقصّ في نصها
+  wrap.style.scrollPaddingTop = headH + 'px';
+  const want = Math.max(0, fit - real.length);
   for (let i = 0; i < want; i++) {
     const tr = document.createElement('tr');
     // نفس تبادل ألوان السطور الحقيقية (بيجي من nth-child في نفس الـ tbody)
@@ -199,15 +211,21 @@ function paintFillerRows() {
   }
 }
 
-// لو النافذة اتغيّرت، عدد السطور بيتظبط من جديد
+// لو النافذة اتغيّرت أو المساحة حوالين الجدول اتغيّرت، السطور بتتظبط من جديد
 let fillerTimer = null;
-window.addEventListener('resize', () => {
+function refitGrid() {
   if (fillerTimer) clearTimeout(fillerTimer);
   fillerTimer = setTimeout(() => {
     const inv = el('view-invoice');
     if (inv && !inv.hidden) paintFillerRows();
-  }, 150);
-});
+  }, 120);
+}
+window.addEventListener('resize', refitGrid);
+// مراقبة المساحة المتاحة نفسها (مش الجدول) عشان مايحصلش لفّة لا نهائية
+const invBodyEl = document.querySelector('#view-invoice .inv-body');
+if (invBodyEl && invBodyEl.parentElement && typeof ResizeObserver !== 'undefined') {
+  new ResizeObserver(refitGrid).observe(invBodyEl.parentElement);
+}
 
 // ====================== الترويسة ======================
 
