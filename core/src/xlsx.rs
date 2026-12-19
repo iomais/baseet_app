@@ -649,7 +649,13 @@ const TREASURY_HEADS: [&str; 8] = ["م", "الحركة", "التاريخ", "وا
 const STOCK_HEADS: [&str; 6] = ["م", "اسم الصنف", "رصيد سابق", "توزيع", "شراء", "الرصيد"];
 
 // جدول حركة خزينة: بيرجع رقم الصف اللي بعده
-fn write_treasury_block(ws: &mut Worksheet, mut row: u32, rows: &[Stmt]) -> Result<u32, XlsxError> {
+// hide_balance: عمود الرصيد يبقى فاضي في كل صفوف الحركة، ويفضل بس في «رصيد سابق» والإجمالي
+fn write_treasury_block(
+    ws: &mut Worksheet,
+    mut row: u32,
+    rows: &[Stmt],
+    hide_balance: bool,
+) -> Result<u32, XlsxError> {
     for (c, h) in TREASURY_HEADS.iter().enumerate() {
         ws.write_string_with_format(row, c as u16, *h, &f_a_head())?;
     }
@@ -705,7 +711,12 @@ fn write_treasury_block(ws: &mut Worksheet, mut row: u32, rows: &[Stmt]) -> Resu
             Some(v) => {
                 let v = z(v);
                 last_bal = v;
-                ws.write_number_with_format(row, 5, v, &bal_f(v < 0.0))?;
+                if hide_balance && r.movement.trim() != "رصيد سابق" {
+                    // الرصيد بيتعرض في صف «رصيد سابق» وفي الإجمالي بس
+                    ws.write_string_with_format(row, 5, "", &bal_f(false))?;
+                } else {
+                    ws.write_number_with_format(row, 5, v, &bal_f(v < 0.0))?;
+                }
             }
             None => {
                 ws.write_string_with_format(row, 5, "", &bal_f(false))?;
@@ -851,7 +862,8 @@ fn write_account_xlsx(
     }
     bar(ws, row, 7, "حركة الخزينة")?;
     row += 1;
-    row = write_treasury_block(ws, row, &drawer_rows)?;
+    // قسم «حركة الخزينة» بس: عمود الرصيد فاضي في صفوف الحركة، ويفضل في «رصيد سابق» والإجمالي
+    row = write_treasury_block(ws, row, &drawer_rows, true)?;
 
     // ٢) تقرير حركة مخزن
     let stock_rows = crate::stock::rows(db, f, t);
@@ -867,7 +879,7 @@ fn write_account_xlsx(
     };
     bar(ws, row, 7, "الخزينة: البنك")?;
     row += 1;
-    write_treasury_block(ws, row, &bank_rows)?;
+    write_treasury_block(ws, row, &bank_rows, false)?;
 
     // عرض كل عمود على قد أطول نص جواه (الاتنين جدولين + عناوينهم)
     let mut fit = ColFit::new();
