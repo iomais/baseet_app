@@ -10,7 +10,7 @@ use sahl_core::recon::ReconView;
 use sahl_core::accounts::{AccountStmt, AccountView};
 use sahl_core::store::{ItemInfoDto, ListsDto, StatementDto, StockViewDto, Store, TxDefaults};
 use sahl_core::treasury::{EpOption, TxDto, VoucherDto, VoucherOptions};
-use tauri::State;
+use tauri::{Manager, State};
 
 struct AppState(Mutex<Store>);
 
@@ -784,7 +784,6 @@ fn open_keyboard() -> Result<(), String> {
 // قفل نضيف لقاعدة البيانات قبل أي خروج: بيستنى صفر ثانية لو فيه عملية شغالة،
 // ومبيرجعش خطأ أبدًا — الخروج بيتم زي ما هو حتى لو التفريغ فشل.
 fn close_db_now(app: &tauri::AppHandle) {
-    use tauri::Manager;
     if let Some(st) = app.try_state::<AppState>() {
         if let Ok(mut guard) = st.0.try_lock() {
             guard.close_db();
