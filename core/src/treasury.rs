@@ -229,10 +229,10 @@ pub fn statement_data(db: &Db, tid: u32, from: NaiveDate, to: NaiveDate) -> Vec<
         let Some(d) = parse_date(&t.date) else { continue };
         let (fe, te) = (t.from_ep(), t.to_ep());
         let per_to_per = matches!((fe, te), (Ep::Per(..), Ep::Per(..)));
-        // أسماء مختصرة في كشف الخزينة: سند قبض = «إضافة»، سند صرف = «صرف»، والباقي «تحويل».
+        // أسماء مختصرة في كشف الخزينة: سند قبض = «قبض»، سند صرف = «صرف»، والباقي «تحويل».
         // (كشف الحساب بيفضل بيكتب «سند قبض رقم 3» لأنه محتاج المصدر والرقم.)
         let vlabel: Option<&'static str> = match t.vkind {
-            1 => Some("إضافة"),
+            1 => Some("قبض"),
             2 => Some("صرف"),
             _ => None,
         };
