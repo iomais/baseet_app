@@ -53,6 +53,14 @@ fn f_cell_right() -> Format {
     bordered(seg(9.0)).set_align(FormatAlign::Right).set_align(FormatAlign::VerticalCenter)
 }
 
+// نفس خلية النص بس بتلتف على أكتر من سطر (عمود الملاحظات لما يوصل الحد الأقصى)
+fn f_cell_wrap() -> Format {
+    bordered(seg(9.0))
+        .set_align(FormatAlign::Right)
+        .set_align(FormatAlign::VerticalCenter)
+        .set_text_wrap()
+}
+
 fn f_cell_date() -> Format {
     f_cell_right()
 }
@@ -135,12 +143,10 @@ fn num_text(v: f64, decimals: usize) -> String {
 }
 
 // ====================== عروض الأعمدة ======================
-// عرض العمود بيتحسب من عرض النص الحقيقي بخط الخلية (مش من عدد الحروف)، وبعدين
-// بيتحوّل لوحدات عرض إكسل: الوحدة = عرض الرقم «0» في خط الورقة الافتراضي (Calibri 11)
-// = 7 بكسل، وإكسل بيحسب البكسلات = العرض*7 + 5.
-const COL_MARGIN_PX: f64 = 4.0; // مسافة متساوية يمين وشمال النص
-const MIN_COL_PX: f64 = 44.0; // أضيق عمود مسموح
-
+// نفس نموذج الملف المرجعي: عرض تقريبي لكل حرف (em) × مقاس الخط × 96/72 (× 1.07 لو عريض)،
+// + هامش داخلي 4 بكسل + هامش إضافي 10 بكسل (5 يمين + 5 شمال)،
+// والتحويل لوحدات إكسل: العرض = (البكسل - 5) / 7.
+// عمود «ملاحظات» بيتحدّد بحد أقصى 360 بكسل والنص بيلتف جواه.
 struct ColFit {
     max_px: [f64; 8],
 }
@@ -156,7 +162,7 @@ impl ColFit {
         self.note_styled(c, text, true);
     }
     fn note_styled(&mut self, c: usize, text: &str, bold: bool) {
-        let w = crate::fontmetrics::width_px(text, 12.0, bold);
+        let w = crate::fontmetrics::text_px(text, 9.0, bold);
         if w > self.max_px[c] {
             self.max_px[c] = w;
         }
@@ -171,15 +177,21 @@ impl ColFit {
     fn note_date(&mut self, c: usize) {
         self.note(c, "00/00/0000");
     }
-    fn apply(&self, ws: &mut Worksheet) -> Result<(), XlsxError> {
+    fn apply(&self, ws: &mut Worksheet, notes_cols: &[usize]) -> Result<(), XlsxError> {
         for (c, px) in self.max_px.iter().enumerate() {
             if *px <= 0.0 {
                 continue;
             }
-            let total_px = (*px + 2.0 * COL_MARGIN_PX).ceil().max(MIN_COL_PX);
-            // إكسل: البكسل = العرض*7 + 5، والمكتبة بتزود 0.7109375 وقت الكتابة
-            let units = (total_px - 5.0) / 7.0 - 0.7109375;
-            ws.set_column_width(c as u16, units.max(0.1))?;
+            let mut px = *px
+                + crate::fontmetrics::EXCEL_INNER_MARGIN_PX
+                + crate::fontmetrics::EXTRA_PADDING_PX;
+            if notes_cols.contains(&c) {
+                px = px.min(crate::fontmetrics::NOTES_MAX_WIDTH_PX);
+            }
+            let w = ((px - 5.0) / 7.0).max(2.0);
+            let w = (w * 100.0).round() / 100.0;
+            // المكتبة بتزود 0.7109375 وقت الكتابة، فبنشيلها عشان الملف يطلع بالعرض المطلوب
+            ws.set_column_width(c as u16, (w - 0.7109375).max(0.1))?;
         }
         Ok(())
     }
@@ -263,7 +275,8 @@ fn write_stock_xlsx(
     fit.note_num_bold(4, s_sales, 0);
     fit.note_num_bold(5, s_buy, 0);
     fit.note_num_bold(6, s_bal, 0);
-    fit.apply(ws)?;
+    // مفيش عمود ملاحظات في تصدير المخزن
+    fit.apply(ws, &[])?;
     wb.save(path)
 }
 
@@ -313,7 +326,19 @@ fn write_xlsx(
             None => { ws.write_number_with_format(row, 5, 0.0, &f_int())?; }
         }
         ws.write_string_with_format(row, 6, &r.account, &f_cell_right())?;
-        ws.write_string_with_format(row, 7, &r.notes, &f_cell_right())?;
+        // عمود الملاحظات بيلتف لو النص أطول من الحد الأقصى للعرض
+        let notes_f = if crate::fontmetrics::text_px(&r.notes, 9.0, false) + 14.0
+            > crate::fontmetrics::NOTES_MAX_WIDTH_PX
+        {
+            let lines = ((crate::fontmetrics::text_px(&r.notes, 9.0, false) + 14.0)
+                / crate::fontmetrics::NOTES_MAX_WIDTH_PX)
+                .ceil();
+            ws.set_row_height(row, A_DEFAULT_ROW_HEIGHT * lines)?;
+            f_cell_wrap()
+        } else {
+            f_cell_right()
+        };
+        ws.write_string_with_format(row, 7, &r.notes, &notes_f)?;
     }
 
     let sum_bal = sum_in - sum_out;
@@ -352,7 +377,7 @@ fn write_xlsx(
     fit.note_num_bold(3, sum_in, 0);
     fit.note_num_bold(4, sum_out, 0);
     fit.note_num_bold(5, sum_bal, 0);
-    fit.apply(ws)?;
+    fit.apply(ws, &[7])?;
     wb.save(path)
 }
 
@@ -894,6 +919,6 @@ fn write_account_xlsx(
         fit.note_num_bold(4, s_out, 0);
         fit.note_num_bold(5, last, 0);
     }
-    fit.apply(ws)?;
+    fit.apply(ws, &[7])?;
     wb.save(path)
 }

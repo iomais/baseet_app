@@ -291,20 +291,14 @@ fn account_sheet_keeps_all_eight_columns_and_fits_each_one() {
     }
     widths.extend(by_col.values().cloned());
     assert_eq!(widths.len(), 8, "عروض الأعمدة: {:?}", widths);
-    // عرض العمود بالبكسل = العرض*7 + 5 (زي إكسل)، ولازم يكون على قد النص الحقيقي
-    // بخط الخلية + هامش صغير متساوي على الجهتين (3 بكسل لكل جهة)
-    let px = |i: usize| widths[i] * 7.0 + 5.0;
-    let name_px = sahl_core::fontmetrics::width_px(&long_name, 12.0, false);
+    // نموذج العرض: عرض النص بالبكسل (em لكل حرف × 9pt × 96/72) + 4 + 10،
+    // والتحويل: العرض = (البكسل - 5) / 7
+    let name_px = sahl_core::fontmetrics::text_px(&long_name, 9.0, false);
+    let expected = (((name_px + 14.0 - 5.0) / 7.0).max(2.0) * 100.0).round() / 100.0;
     assert!(
-        px(1) >= name_px + 4.0,
-        "عمود اسم الصنف أضيق من الاسم الطويل: {} مقابل {}",
-        px(1),
-        name_px
-    );
-    assert!(
-        px(1) <= name_px + 9.0,
-        "عمود اسم الصنف أوسع من الاسم الطويل + الهامش: {} مقابل {}",
-        px(1),
-        name_px
+        (widths[1] - expected).abs() < 0.02,
+        "عرض عمود اسم الصنف {} مش متوقع {}",
+        widths[1],
+        expected
     );
 }
