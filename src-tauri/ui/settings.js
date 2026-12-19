@@ -279,7 +279,7 @@ function openPasswordDialog() {
   // المرور القديمة (أي طول) تقدر تتغيّر من غير ما تتقفل بره البرنامج.
   const hint = document.createElement('div');
   hint.className = 'login-hint';
-  hint.textContent = PW_HINT;
+  hint.innerHTML = PW_HINT;
   box.append(cur.fld, nw.fld, cf.fld, hint);
   pwLimit(nw.input, hint);
   pwLimit(cf.input, hint);

@@ -51,8 +51,10 @@ const LOGIN_ALERT =
 // بدل ما الحرف يتشال في الخفا. الأرقام العربي (٥) بتتحول لإنجليزي (5) عشان
 // الكيبورد العربي يبقى مقبول من غير ما المستخدم يغيّر لغة الكيبورد.
 const PW_MAX = 6;
-// النجمة قبل السطر، وقبلها علامة RTL عشان تطلع في أول السطر من ناحية اليمين
-const PW_HINT = '\u200F* ٦ خانات كحد أقصى — حروف وأرقام إنجليزية فقط';
+// النجمة في عنصر لوحدها عشان تتسنتر على خط الكلام (النجمة العادية بتطلع فوق).
+// وقبلها علامة RTL عشان تطلع في أول السطر من ناحية اليمين.
+const PW_HINT_STAR = '<span class="star">\u200F*</span>';
+const PW_HINT = PW_HINT_STAR + '&nbsp;&nbsp;٦ خانات كحد أقصى — حروف وأرقام إنجليزية فقط';
 const PW_HINT_HIT = 'المسموح حروف وأرقام إنجليزية فقط، ٦ خانات كحد أقصى';
 const PW_AR_DIGITS = {
   '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9',
@@ -85,7 +87,7 @@ function pwLimit(input, hint) {
     hint.classList.add('hit');
     clearTimeout(timer);
     timer = setTimeout(() => {
-      hint.textContent = PW_HINT;
+      hint.innerHTML = PW_HINT;
       hint.classList.remove('hit');
     }, 1600);
   });
