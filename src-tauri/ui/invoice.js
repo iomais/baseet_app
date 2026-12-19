@@ -189,8 +189,8 @@ function paintFillerRows() {
   const want = Math.floor(avail / rowH) - real.length;
   for (let i = 0; i < want; i++) {
     const tr = document.createElement('tr');
-    const pos = real.length + i;
-    tr.className = 'filler' + (pos % 2 === 1 ? ' alt' : '');
+    // نفس تبادل ألوان السطور الحقيقية (بيجي من nth-child في نفس الـ tbody)
+    tr.className = 'filler';
     tr.style.height = rowH + 'px';
     const td = document.createElement('td');
     td.colSpan = 6;
