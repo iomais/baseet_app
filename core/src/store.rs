@@ -395,6 +395,13 @@ impl Store {
         if account == "viewer" && !self.settings.auth.viewer_set {
             return Ok(());
         }
+        // المدير اللي كلمة مروره اتشالت من الإعدادات: بيدخل من غير كلمة مرور
+        if account != "viewer"
+            && self.settings.auth.admin_off
+            && self.settings.auth.admin_hash.is_empty()
+        {
+            return Ok(());
+        }
         let (set, hash) = if account == "viewer" {
             (self.settings.auth.viewer_set, &self.settings.auth.viewer_hash)
         } else {

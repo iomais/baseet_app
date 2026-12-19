@@ -280,10 +280,7 @@ function openPasswordDialog() {
   const hint = document.createElement('div');
   hint.className = 'login-hint';
   hint.textContent = PW_HINT;
-  // سطر بيوصف حالة الحساب: عليه كلمة مرور ولا لأ
-  const note = document.createElement('div');
-  note.className = 'login-hint';
-  box.append(cur.fld, note, nw.fld, cf.fld, hint);
+  box.append(cur.fld, nw.fld, cf.fld, hint);
   pwLimit(nw.input, hint);
   pwLimit(cf.input, hint);
 
@@ -304,12 +301,8 @@ function openPasswordDialog() {
       ? !!authState.viewer_set
       : !!authState.admin_set && !!authState.admin_ready && !authState.admin_off;
   const refresh = () => {
-    const has = hasPassword();
-    cur.fld.hidden = !has;
+    cur.fld.hidden = !hasPassword();
     cur.input.value = '';
-    note.textContent = has
-      ? 'لو سيبت الخانتين الجداد فاضيين، كلمة المرور بتتشال والحساب يدخل على طول'
-      : 'الحساب ده مفيش عليه كلمة مرور — لو سيبت الخانتين فاضيين هيفضل كده ويدخل على طول';
     say('');
   };
   const loadState = async () => {
