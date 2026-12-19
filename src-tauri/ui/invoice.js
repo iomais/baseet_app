@@ -157,7 +157,17 @@ function renderInvoice(v) {
       if (i >= 2) td.className = 'c-num';
       tr.appendChild(td);
     });
+    // زي الخزينة والحسابات وحركة المخزن بالظبط: نقرة تحدد الخانة، ونقرتان تفتحان التعديل
+    tr.title = 'نقرة تحدد الخانة • نقرتان تفتحان السطر';
     tr.addEventListener('click', (ev) => {
+      const td = ev.target && ev.target.closest ? ev.target.closest('td') : null;
+      if (!td) return;
+      body.querySelectorAll('td.picked').forEach((x) => x.classList.remove('picked'));
+      body.querySelectorAll('tr.sel-row').forEach((x) => x.classList.remove('sel-row'));
+      td.classList.add('picked');
+      tr.classList.add('sel-row');
+    });
+    tr.addEventListener('dblclick', (ev) => {
       const td = ev.target && ev.target.closest ? ev.target.closest('td') : null;
       const cell = td ? Array.prototype.indexOf.call(tr.children, td) : -1;
       openLineDialog(l, cell);
@@ -174,10 +184,10 @@ function renderInvoice(v) {
 // المساحة الفاضية تحت أصناف الفاتورة بتتملى بسطور وهمية زي الأكسيل، بألوان متبادلة،
 // عشان يبان إن المكان ده محجوز لأسماء الأصناف. السطور دي للعرض بس:
 // مش inputs، مش بتتحفظ، ومش داخلة في أي حساب.
-// ارتفاع السطر ثابت زي التصميم (٣٧)، والجدول بيقف عند آخر سطر كامل (مش في نص سطر)،
-// والمساحة الباقية بترفع خانة الملاحظات شوية بس — بحد أقصى نص ارتفاعها الطبيعي.
-// أي زيادة عن كده بتفضل فراغ عادي تحت، مش بتتمدّد على الصفحة.
-const NOTES_GROW_MAX = 0.5;
+// ارتفاع السطر واحد في كل جداول البرنامج (٣٧ بكسل، مقيس من الخزينة والحسابات وحركة المخزن
+// ومكتوب مرة واحدة في styles.css باسم --row-h).
+// الجدول بيقف عند آخر سطر كامل (مش في نص سطر ولا ربعه)، وأي مساحة باقية بعد السطور
+// الكاملة بتروح لخانة الملاحظات كلها — مفيش مساحة تضيع تحت.
 function paintFillerRows() {
   const body = el('inv-lines');
   if (!body) return;
@@ -194,10 +204,9 @@ function paintFillerRows() {
   wrap.style.flex = '1 1 auto';
   wrap.style.height = 'auto';
   const avail = wrap.clientHeight;
-  const notesNatural = notes ? notes.getBoundingClientRect().height : 0;
   const inputNatural = notesInput ? notesInput.getBoundingClientRect().height : 0;
-  // ارتفاع السطر الطبيعي، ولو الجدول فاضي بناخد ارتفاع افتراضي
-  const rowH = real.length ? real[0].getBoundingClientRect().height : 37;
+  // ارتفاع السطر: من متغيّر التنسيق المشترك، ولو مش متاح بنقيسه من أول سطر حقيقي
+  const rowH = sharedRowHeight() || (real.length ? real[0].getBoundingClientRect().height : 37);
   if (!(rowH > 0) || avail <= 0) return;
 
   const head = wrap.querySelector('thead');
@@ -209,14 +218,13 @@ function paintFillerRows() {
 
   // الجدول بيقف عند آخر سطر كامل
   wrap.style.flex = '0 0 auto';
-  wrap.style.height = headH + fit * rowH + border + 'px';
+  wrap.style.height = Math.round(headH + fit * rowH + border) + 'px';
   // الترويسة ثابتة فوق، فالسطور بتتسنّب على بدايتها وقت التمرير بدل ما تتقصّ في نصها
   wrap.style.scrollPaddingTop = headH + 'px';
 
-  // والباقي بيرفع الملاحظات شوية (بحد أقصى نص ارتفاعها)، وأي زيادة بتفضل فراغ تحت
+  // أي مساحة باقية بعد السطور الكاملة بتروح لخانة الملاحظات (مش فراغ تحت الجدول)
   const spare = Math.max(0, room - fit * rowH);
-  const extra = Math.min(spare, Math.round(notesNatural * NOTES_GROW_MAX));
-  if (notesInput && extra > 0) notesInput.style.height = Math.round(inputNatural + extra) + 'px';
+  if (notesInput && spare >= 1) notesInput.style.height = Math.floor(inputNatural + spare) + 'px';
 
   const want = Math.max(0, fit - real.length);
   for (let i = 0; i < want; i++) {
@@ -229,6 +237,26 @@ function paintFillerRows() {
     tr.appendChild(td);
     body.appendChild(tr);
   }
+
+  // ضبط أخير بالقياس: حد السطر الأخير الكامل يبقى هو بالظبط حد الجدول الداخلي،
+  // فما يبانش شريط من السطر اللي بعده ولا يتقصّ من السطر الأخير (الفروق بتبقى بكسر البكسل)
+  const rowsNow = body.querySelectorAll('tr');
+  const lastFit = rowsNow[fit - 1];
+  if (lastFit) {
+    const borderBottom = border - wrap.clientTop;
+    const innerBottom = wrap.getBoundingClientRect().bottom - borderBottom;
+    const fix = Math.round((lastFit.getBoundingClientRect().bottom - innerBottom) * 10) / 10;
+    if (Math.abs(fix) >= 0.5) {
+      wrap.style.height = wrap.getBoundingClientRect().height + fix + 'px';
+    }
+  }
+}
+
+// ارتفاع السطر المشترك من styles.css (--row-h) — رقم واحد لكل الجداول
+function sharedRowHeight() {
+  const v = getComputedStyle(document.documentElement).getPropertyValue('--row-h');
+  const n = parseFloat(String(v || '').trim());
+  return n > 0 ? n : 0;
 }
 
 // لو النافذة اتغيّرت أو المساحة حوالين الجدول اتغيّرت، السطور بتتظبط من جديد
