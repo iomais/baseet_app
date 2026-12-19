@@ -217,16 +217,17 @@ async function openSettings(message) {
 
 
   if (message) box.appendChild(settingsNote(message));
-  // إصدار البرنامج اللي شغّال دلوقتي: من البناء نفسه (أمر app_version)، مش رقم مكتوب هنا
-  const verLine = document.createElement('p');
-  verLine.className = 'dlg-ver';
-  verLine.textContent = 'إصدار البرنامج: ' + (APP_VERSION || '—');
-  box.appendChild(verLine);
+  // سطر الإغلاق: زرار «إغلاق» زي ما هو على الشمال، وإصدار البرنامج على يمين نفس السطر.
+  // الرقم من البناء نفسه (أمر app_version)، مش مكتوب هنا.
+  const verSpan = document.createElement('span');
+  verSpan.className = 'dlg-ver';
+  verSpan.textContent = 'إصدار البرنامج: ' + (APP_VERSION || '—');
   loadAppVersion().then((v) => {
-    if (v) verLine.textContent = 'إصدار البرنامج: ' + v;
+    if (v) verSpan.textContent = 'إصدار البرنامج: ' + v;
   });
-  // إغلاق تحت في سطر لوحده على الشمال
-  box.append(settingsRow([settingsButton('إغلاق', 'primary', () => closeDialog())], 'left'));
+  box.append(
+    settingsRow([verSpan, settingsButton('إغلاق', 'primary', () => closeDialog())], 'left ver-row')
+  );
 
   el('backdrop').hidden = false;
 }

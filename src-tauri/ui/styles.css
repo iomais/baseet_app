@@ -1857,12 +1857,17 @@ body.viewer #columns .row::after { content: none; }
   white-space: nowrap;
 }
 
-/* سطر الإصدار في نافذة الإعدادات: تحت خالص قبل «إغلاق»، بلون هادي */
+/* إصدار البرنامج في نافذة الإعدادات: على يمين نفس سطر «إغلاق» بالظبط.
+   الهامش الأوتوماتيك في آخر السطر بياخد المساحة الفاضية كلها، فالرقم يقف على
+   اليمين وزرار «إغلاق» يفضل مكانه على الشمال بنفس المقاس، من غير ما النافذة تتغيّر */
+/* سطر «إغلاق»: الرقم على أول السطر (يمين) والزرار على آخره (شمال) — نفس السطر ونفس الطول */
+.dialog-actions.ver-row { justify-content: space-between; }
 .dlg-ver {
-  margin: 6px 0 0;
-  text-align: center;
+  margin: 0;
+  align-self: center;
   font-size: 12px;
   color: var(--muted);
   direction: ltr;
   unicode-bidi: plaintext;
+  white-space: nowrap;
 }
