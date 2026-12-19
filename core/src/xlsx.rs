@@ -317,8 +317,9 @@ fn f_report_title() -> Format {
 }
 
 fn f_bar() -> Format {
+    // عناوين الأقسام في تصدير الحصحصة بنفس خط عناوين التصدير في الملفات التانية (DIN)
     Format::new()
-        .set_font_name("Arial")
+        .set_font_name("DIN")
         .set_font_size(14.0)
         .set_bold()
         .set_font_color(Color::White)

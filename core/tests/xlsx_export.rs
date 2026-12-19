@@ -68,3 +68,59 @@ fn export_account_has_three_sections() {
     assert!(xml.contains("\u{200E}01/12/2026"), "التاريخ لازم يوم/شهر/سنة بعلامة LTR");
     println!("OUT {}", p.display());
 }
+
+// كل عناوين التصدير بخط DIN: عنوان حركة الخزينة (26) وعناوين أقسام الحصحصة (14)
+#[test]
+fn every_export_title_uses_din() {
+    use std::io::Read;
+    let dir = std::env::temp_dir().join("sahl_xlsx_out");
+    let _ = std::fs::create_dir_all(&dir);
+    let p1 = dir.join("t_din.xlsx");
+    let p2 = dir.join("a_din.xlsx");
+    let mut d = db();
+    d.treasuries.push(named(2, "خزينة البنك"));
+    xlsx::export_statement(&d, 1, "2026-12-01", "2026-12-31", &p1).expect("treasury");
+    xlsx::export_account(&d, "2026-12-01", "2026-12-31", &p2).expect("account");
+
+    let fonts = |path: &std::path::Path| -> Vec<(String, String)> {
+        let f = std::fs::File::open(path).unwrap();
+        let mut zip = zip::ZipArchive::new(f).unwrap();
+        let mut xml = String::new();
+        zip.by_name("xl/styles.xml").unwrap().read_to_string(&mut xml).unwrap();
+        let mut out = Vec::new();
+        for chunk in xml.split("<font>").skip(1) {
+            let name = chunk
+                .split("<name val=\"")
+                .nth(1)
+                .and_then(|s| s.split('"').next())
+                .unwrap_or("")
+                .to_string();
+            let size = chunk
+                .split("<sz val=\"")
+                .nth(1)
+                .and_then(|s| s.split('"').next())
+                .unwrap_or("")
+                .to_string();
+            out.push((name, size));
+        }
+        out
+    };
+
+    let t_fonts = fonts(&p1);
+    assert!(
+        t_fonts.iter().any(|(n, sz)| n == "DIN" && sz.starts_with("26")),
+        "عنوان تصدير الخزينة لازم DIN 26: {:?}",
+        t_fonts
+    );
+    let a_fonts = fonts(&p2);
+    assert!(
+        a_fonts.iter().any(|(n, sz)| n == "DIN" && sz.starts_with("14")),
+        "عناوين أقسام الحصحصة لازم DIN 14: {:?}",
+        a_fonts
+    );
+    assert!(
+        !a_fonts.iter().any(|(n, sz)| n == "Arial" && sz.starts_with("14")),
+        "مفيش عنوان قسم بخط Arial 14 بعد التعديل: {:?}",
+        a_fonts
+    );
+}
