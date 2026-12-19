@@ -695,8 +695,12 @@ fn write_account_xlsx(
         None => Vec::new(),
     };
     if hide_buy {
-        // صفوف البيع بس هي اللي بتتشال من قسم حركة الخزينة
+        // صفوف البيع بس هي اللي بتتشال من قسم حركة الخزينة، وبعدها نعيد ترقيم العمود «م»
+        // على الصفوف الباقية من غير فراغات
         drawer_rows.retain(|r| r.movement.trim() != "بيع");
+        for (i, r) in drawer_rows.iter_mut().enumerate() {
+            r.serial = i + 1;
+        }
     }
     bar(ws, row, 7, "حركة الخزينة")?;
     row += 1;
