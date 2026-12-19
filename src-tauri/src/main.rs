@@ -565,7 +565,7 @@ fn export_account_xlsx(
     remember_dir(true, &path);
     let s = lock(&state)?;
     // صفوف «بيع» مابتطلعش في التصدير خالص
-    sahl_core::xlsx::export_account_opts(&s.db, &from, &to, &path)?;
+    sahl_core::xlsx::export_account(&s.db, &from, &to, &path)?;
     Ok(format!("تم تصدير الملف: {}", path.display()))
 }
 
