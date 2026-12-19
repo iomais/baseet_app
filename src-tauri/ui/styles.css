@@ -1871,3 +1871,7 @@ body.viewer #columns .row::after { content: none; }
   unicode-bidi: plaintext;
   white-space: nowrap;
 }
+
+/* عنوان كل نافذة في نص عرضها (مش على اليمين): نفس الخط والحجم واللون،
+   والاتجاه عربي زي ما هو، والسحب من العنوان ما بيتغيّرش */
+.dialog > h2 { text-align: center; }
