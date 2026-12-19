@@ -191,19 +191,18 @@ async function openSettings(message) {
   };
   const toggleExport = () => (exportBox ? closeExport() : openExport());
 
+  // كلمة المرور قصاد تهيئة البرنامج، وتحديث البرنامج لوحده تحت
   const ready = !!st[0] && !!st[1];
   box.append(
     settingsRow(
       [
-        settingsButton('تحديث البرنامج', '', () => settingsRun('update_run', false)),
+        settingsButton('كلمة المرور', '', () => openPasswordDialog()),
         settingsButton('تهيئة البرنامج', 'danger', () => settingsRun('db_reset', true), !ready),
       ],
       'eq'
     )
   );
-
-  // كلمة المرور في آخر سطر لوحده
-  box.append(settingsRow([settingsButton('كلمة المرور', '', () => openPasswordDialog())], 'half'));
+  box.append(settingsRow([settingsButton('تحديث البرنامج', '', () => settingsRun('update_run', false))], 'half'));
 
 
   if (message) box.appendChild(settingsNote(message));
