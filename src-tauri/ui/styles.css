@@ -965,7 +965,16 @@ html, body { font-size: 13.5px; background: var(--bg); }
   justify-content: center;
 }
 .topbar > .gear-wrap > .gear svg { display: block; }
-.topbar > .gear-wrap > .gear:hover, .topbar > .gear-wrap > .gear:active { background: #efeee5; color: var(--green); }
+.topbar > .gear-wrap > .gear:hover, .topbar > .gear-wrap > .gear:active { color: var(--green); }
+/* الخلفية الفاتحة وقت الوقوف والضغط: أكبر من مساحة الزر ومرسومة حوالين الأيقونة من غير ما تحرّكها */
+.topbar > .gear-wrap > .gear { position: relative; }
+.topbar > .gear-wrap > .gear::before, #undo::before {
+  content: ''; position: absolute; inset: -5px; border-radius: 5px;
+  background: transparent; pointer-events: none;
+}
+.topbar > .gear-wrap > .gear:hover::before, .topbar > .gear-wrap > .gear:active::before,
+#undo:hover:not(:disabled)::before, #undo:active:not(:disabled)::before { background: #efeee5; }
+.topbar > .gear-wrap > .gear svg, #undo svg { position: relative; z-index: 1; }
 
 /* أزرار النسخ الاحتياطي: في شريط الحالة على الشمال */
 .statusbar { position: relative; }
@@ -1501,6 +1510,7 @@ input.bad { border-color: #b03a2e; background: #fdf0ee; }
   height: calc(var(--bar-h) * var(--btn-h-ratio));
 }
 #undo {
+  position: relative;
   width: auto;
   height: 100%;
   aspect-ratio: var(--btn-aspect);
@@ -1514,7 +1524,7 @@ input.bad { border-color: #b03a2e; background: #fdf0ee; }
   box-shadow: none;
 }
 /* نفس تأثير الوقوف بتاع زر الإعدادات بالظبط */
-#undo:hover:not(:disabled), #undo:active:not(:disabled) { background: #efeee5; color: var(--green); }
+#undo:hover:not(:disabled), #undo:active:not(:disabled) { color: var(--green); }
 #undo svg { display: block; }
 #undo.is-off { opacity: .45; cursor: not-allowed; }
 .undo-tip {
