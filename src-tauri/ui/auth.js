@@ -38,7 +38,7 @@ const WRITE_COMMANDS = new Set([
 const LOGIN_EYE =
   '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 12S5.6 5.8 12 5.8 21.8 12 21.8 12 18.4 18.2 12 18.2 2.2 12 2.2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const LOGIN_BACKSPACE =
-  '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H9.6L3 12l6.6 7H21a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/><path d="M16.6 9.4l-4.6 5.2M12 9.4l4.6 5.2"/></svg>';
+  '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(-0.43 0)"><path d="M21 5H9.6L3 12l6.6 7H21a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/><path d="M16.6 9.4l-4.6 5.2M12 9.4l4.6 5.2"/></g></svg>';
 const LOGIN_KEYBOARD =
   '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="2" y="6" width="20" height="12" rx="2.2"/><path d="M5.6 9.8h.01M9.2 9.8h.01M12.8 9.8h.01M16.4 9.8h.01M5.6 12.8h.01M9.2 12.8h.01M12.8 12.8h.01M16.4 12.8h.01M8 15.6h8"/></svg>';
 const LOGIN_LOCK =
