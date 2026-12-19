@@ -1150,7 +1150,7 @@ impl Store {
         self.undo.push(&self.db, &self.settings.matching_import);
         match self.matching_commit_opening_inner(path, lines, treasury) {
             Ok(v) => {
-                self.undo.name_last("استيراد أرصدة افتتاحية من Matching");
+                self.undo.name_last("استيراد أرصدة افتتاحية من ملف الحسابات الخارجي");
                 Ok(v)
             }
             Err(e) => {
@@ -1295,7 +1295,7 @@ impl Store {
         );
         match r {
             Ok(v) => {
-                self.undo.name_last("استيراد من Matching");
+                self.undo.name_last("استيراد ملف حسابات خارجي");
                 Ok(v)
             }
             Err(e) => {
@@ -1388,14 +1388,18 @@ impl Store {
 
         for g in &groups {
             let mut inv_lines: Vec<Line> = Vec::new();
+            let mut svc_group = false;
             for (kind, qty, price, is_service) in group_plan(g) {
                 let item = if is_service {
-                    service_lines += g.service_count;
+                    svc_group = true;
                     svc_item.ok_or("لا يوجد صنف خدمي للاستيراد")?
                 } else {
                     existing_type_item(&self.db, &kind)?
                 };
                 inv_lines.push(Line { item, qty, price });
+            }
+            if svc_group {
+                service_lines += g.service_count;
             }
             if inv_lines.is_empty() {
                 continue;

@@ -1420,6 +1420,8 @@ pub struct Group {
     pub date: String,
     pub account: u32,
     pub sub: u32,
+    // اسم الخدمة الموحّد لمجموعة خدمة (فاضي لمجموعة الحيوانات): كل بند خدمة فاتورته لوحده
+    pub key_name: String,
     pub animals: Sums,
     pub services: Vec<ServiceSum>,
     // نصوص خانة «ملاحظات» لسطور الخدمات زي ما هي — بتروح في ملاحظات الفاتورة
@@ -1451,16 +1453,19 @@ pub fn group_lines(lines: &[ImportLine], main_account: u32, fallback_date: &str)
             other => return Err(format!("نوع غير معروف: {}", other)),
         };
         let date = if l.date.trim().is_empty() { fallback_date.to_string() } else { l.date.clone() };
-        let gi = match groups
-            .iter()
-            .position(|g| g.account == account && g.sub == sub && g.date == date)
-        {
+        // الخدمة مالهاش فاتورة اليوم: كل بند خدمة (اسم + يوم + حساب) فاتورته لوحده،
+        // والحيوانات فاتورة اليوم زي ما هي.
+        let key_name = if l.kind == KIND_SERVICE { norm_name(&service_name(&l.note)) } else { String::new() };
+        let gi = match groups.iter().position(|g| {
+            g.account == account && g.sub == sub && g.date == date && g.key_name == key_name
+        }) {
             Some(p) => p,
             None => {
                 groups.push(Group {
                     date,
                     account,
                     sub,
+                    key_name,
                     animals: Sums::default(),
                     services: Vec::new(),
                     service_notes: Vec::new(),
@@ -1489,10 +1494,19 @@ pub fn group_lines(lines: &[ImportLine], main_account: u32, fallback_date: &str)
             add_sum(&mut g.animals, &l.kind, qty, total);
         }
     }
-    // الحساب الرئيسي الأول، وبعدين بالتاريخ
+    // الحساب الرئيسي الأول، وبعدين بالتاريخ، وفي نفس اليوم الحيوانات الأول وبعدها الخدمات
+    // (الخدمات بترتيب ظهورها في الملف — الفرز مستقر)
     groups.sort_by(|a, b| {
-        let ka = (if a.account == main_account && a.sub == 0 { 0 } else { 1 }, a.date.clone());
-        let kb = (if b.account == main_account && b.sub == 0 { 0 } else { 1 }, b.date.clone());
+        let ka = (
+            if a.account == main_account && a.sub == 0 { 0 } else { 1 },
+            a.date.clone(),
+            if a.services.is_empty() { 0 } else { 1 },
+        );
+        let kb = (
+            if b.account == main_account && b.sub == 0 { 0 } else { 1 },
+            b.date.clone(),
+            if b.services.is_empty() { 0 } else { 1 },
+        );
         ka.cmp(&kb)
     });
     Ok(groups)
@@ -1511,11 +1525,11 @@ pub fn group_plan(g: &Group) -> Vec<(String, f64, f64, bool)> {
             out.push((t.kind.to_string(), s.qty, s.total / s.qty, false));
         }
     }
-    // كل سطور الخدمة على بند واحد بصنف الخدمات: الكمية مجموعها، والسعر = الإجمالي ÷ الكمية
-    let svc_qty: f64 = g.services.iter().map(|s| s.sum.qty).sum();
-    let svc_total: f64 = g.services.iter().map(|s| s.sum.total).sum();
-    if svc_qty > 0.0 {
-        out.push((ITEM_SERVICE.to_string(), svc_qty, svc_total / svc_qty, true));
+    // بند خدمة واحد لكل مجموعة خدمة (المجموعة نفسها بند خدمة واحد بتاريخه وحسابه)
+    for s in g.services.iter() {
+        if s.sum.qty > 0.0 {
+            out.push((ITEM_SERVICE.to_string(), s.sum.qty, s.sum.total / s.sum.qty, true));
+        }
     }
     out
 }

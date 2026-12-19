@@ -308,24 +308,29 @@ fn sale_note_verb_follows_the_invoice_content() {
 }
 
 #[test]
-fn services_in_a_mixed_invoice_share_one_service_line() {
+fn each_service_line_gets_its_own_invoice() {
     let lines = vec![
         line("sheep", "4", "78000", "312000", "", 0, 0),
         line("service", "1", "10000", "10000", "دواء", 0, 0),
         line("service", "2", "50500", "101000", "تذكرة", 0, 0),
     ];
     let groups = group_lines(&lines, 1, "").unwrap();
-    // صيغة «شراء … * …» للحيوانات؛ ونصوص الخدمة زي ما هي في ملاحظات الفاتورة
-    assert_eq!(group_notes(&groups[0]), "شراء 4 خـ * 78 + دواء + تذكرة");
-    assert_eq!(groups[0].service_count, 2);
-    let plan = group_plan(&groups[0]);
-    // بند خراف + بند خدمات واحد مجموع (2 خدمة، إجمالي 111000)
-    assert_eq!(plan.len(), 2);
-    assert_eq!(plan[0].0, KIND_SHEEP);
-    assert_eq!(plan[1].0, ITEM_SERVICE);
-    assert!(plan[1].3, "بند الخدمات لازم يكون خدمي");
-    assert_eq!(plan[1].1, 3.0, "كمية الخدمات = 1 + 2");
-    assert_eq!(plan[1].2, 111000.0 / 3.0);
+    // فاتورة الحيوانات لوحدها، وكل بند خدمة في فاتورة منفصلة
+    assert_eq!(groups.len(), 3);
+    assert_eq!(group_notes(&groups[0]), "شراء 4 خـ * 78");
+    assert_eq!(group_notes(&groups[1]), "دواء");
+    assert_eq!(group_notes(&groups[2]), "تذكرة");
+    assert_eq!(groups[0].service_count, 0);
+    assert_eq!(groups[1].service_count, 1);
+    let plan = group_plan(&groups[1]);
+    assert_eq!(plan.len(), 1);
+    assert_eq!(plan[0].0, ITEM_SERVICE);
+    assert!(plan[0].3, "بند الخدمات لازم يكون خدمي");
+    assert_eq!(plan[0].1, 1.0);
+    assert_eq!(plan[0].2, 10000.0);
+    let plan2 = group_plan(&groups[2]);
+    assert_eq!(plan2[0].1, 2.0);
+    assert_eq!(plan2[0].2, 50500.0);
 }
 
 #[test]
@@ -336,10 +341,13 @@ fn service_on_another_account_makes_its_own_group() {
         line("service", "1", "5000", "5000", "مستلزمات", 7, 0),
     ];
     let groups = group_lines(&lines, 1, "").unwrap();
-    assert_eq!(groups.len(), 2);
-    assert_eq!(groups[0].account, 1); // الحساب الرئيسي الأول
+    // الحيوانات على الرئيسي، وكل بند خدمة على الحساب 7 في فاتورة لوحده
+    assert_eq!(groups.len(), 3);
+    assert_eq!(groups[0].account, 1);
     assert_eq!(groups[1].account, 7);
-    assert_eq!(groups[1].services.len(), 2);
+    assert_eq!(groups[1].services.len(), 1);
+    assert_eq!(groups[2].account, 7);
+    assert_eq!(groups[2].services.len(), 1);
     // مجموع الفواتير = مجموع السطور
     let total: f64 = groups.iter().map(|g| group_plan(g).iter().map(|(_, q, p, _)| q * p).sum::<f64>()).sum();
     assert!((total - (312000.0 + 30000.0 + 5000.0)).abs() < 0.005);
@@ -848,23 +856,25 @@ fn service_only_notes_are_just_the_name() {
 
 // أكتر من خدمة: الأسماء بس، مفصولة بـ +
 #[test]
-fn several_services_notes_are_names_only() {
+fn several_services_are_split_into_separate_invoices() {
     let lines = vec![
         line("service", "1", "20000", "20000", "إصلاح الإطارات", 2, 0),
         line("service", "3", "5000", "15000", "دواء", 2, 0),
     ];
     let groups = group_lines(&lines, 1, "").unwrap();
-    assert_eq!(groups.len(), 1);
-    assert_eq!(group_notes(&groups[0]), "إصلاح الإطارات + دواء");
-    // كلهم على بند واحد بصنف الخدمات
+    assert_eq!(groups.len(), 2);
+    assert_eq!(group_notes(&groups[0]), "إصلاح الإطارات");
+    assert_eq!(group_notes(&groups[1]), "دواء");
     let plan = group_plan(&groups[0]);
     assert_eq!(plan.len(), 1);
     assert_eq!(plan[0].0, ITEM_SERVICE);
-    assert_eq!(plan[0].1, 4.0);
-    assert_eq!(plan[0].2, 35000.0 / 4.0);
+    assert_eq!(plan[0].1, 1.0);
+    assert_eq!(plan[0].2, 20000.0);
+    let plan2 = group_plan(&groups[1]);
+    assert_eq!(plan2[0].1, 3.0);
+    assert_eq!(plan2[0].2, 5000.0);
 }
 
-// حيوانات + خدمة في نفس الفاتورة: صيغة الشراء للحيوانات، والخدمة باسمها
 #[test]
 fn mixed_invoice_keeps_animal_format_and_service_name() {
     let lines = vec![
@@ -872,15 +882,15 @@ fn mixed_invoice_keeps_animal_format_and_service_name() {
         line("service", "1", "20000", "20000", "إصلاح الإطارات", 1, 0),
     ];
     let groups = group_lines(&lines, 1, "").unwrap();
-    assert_eq!(groups.len(), 1);
-    assert_eq!(group_notes(&groups[0]), "شراء 4 خـ * 78 + إصلاح الإطارات");
-    let plan = group_plan(&groups[0]);
-    assert_eq!(plan.len(), 2);
-    assert_eq!(plan[1].0, ITEM_SERVICE);
-    assert_eq!(plan[1].1, 1.0);
+    assert_eq!(groups.len(), 2);
+    assert_eq!(group_notes(&groups[0]), "شراء 4 خـ * 78");
+    assert_eq!(group_notes(&groups[1]), "إصلاح الإطارات");
+    let plan = group_plan(&groups[1]);
+    assert_eq!(plan.len(), 1);
+    assert_eq!(plan[0].0, ITEM_SERVICE);
+    assert_eq!(plan[0].1, 1.0);
 }
 
-// الحساب اللي جنب السطر في الشاشة بيتنفّذ زي ما هو: نفس اليوم بحسابين = فاتورتين
 #[test]
 fn each_line_keeps_the_account_chosen_next_to_it() {
     let lines = vec![
@@ -889,16 +899,16 @@ fn each_line_keeps_the_account_chosen_next_to_it() {
         line("service", "1", "20000", "20000", "إصلاح الإطارات", 0, 0),
     ];
     let groups = group_lines(&lines, 1, "").unwrap();
-    // الرئيسي (0 ← 1) فيه الخراف الأربعة + الخدمة، والحساب 3 فيه الخراف التانية
-    assert_eq!(groups.len(), 2);
-    let main = groups.iter().find(|g| g.account == 1).expect("مفيش فاتورة للحساب الرئيسي");
+    // الرئيسي (0 ← 1) فيه الخراف الأربعة، والخدمة فاتورة لوحدها على الرئيسي، والحساب 3 فيه الخراف التانية
+    assert_eq!(groups.len(), 3);
+    let main = groups.iter().find(|g| g.account == 1 && g.services.is_empty()).expect("مفيش فاتورة حيوانات للحساب الرئيسي");
+    let svc = groups.iter().find(|g| g.account == 1 && !g.services.is_empty()).expect("مفيش فاتورة خدمة للحساب الرئيسي");
     let other = groups.iter().find(|g| g.account == 3).expect("مفيش فاتورة للحساب التاني");
-    assert_eq!(group_notes(main), "شراء 4 خـ * 78 + إصلاح الإطارات");
+    assert_eq!(group_notes(main), "شراء 4 خـ * 78");
+    assert_eq!(group_notes(svc), "إصلاح الإطارات");
     assert_eq!(group_notes(other), "شراء 2 خـ * 80");
     assert_eq!(group_plan(other)[0].1, 2.0);
 }
-
-// ====================== اليوم القديم اللي اتغيّر ======================
 
 fn snap(key: &str, sheep: f64, goats: f64, cows: f64, sheep_t: f64, goats_t: f64, cows_t: f64, total: f64) -> SeenDay {
     SeenDay {

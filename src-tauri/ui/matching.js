@@ -118,7 +118,7 @@ function impTable(headers) {
 // أول استيراد والداتابيز فاضية: كل الموجود في الملف بيتحوّل رصيد افتتاحي كميات بس.
 // مفيش فواتير، ولا أسعار، ولا حركة خزينة، والرصيد بيتسجل على الحساب الرئيسي.
 function openOpeningDialog(prev) {
-  const { box, err, actions } = dialogShell('الاستيراد الأول من matching — رصيد افتتاحي');
+  const { box, err, actions } = dialogShell('الاستيراد الأول من ملف الحسابات الخارجي — رصيد افتتاحي');
   box.classList.add('wide');
   const content = document.createElement('div');
   content.className = 'imp-content';
@@ -345,7 +345,7 @@ function openMatchingDialog(prev) {
     openOpeningDialog(prev);
     return;
   }
-  const { box, err, actions } = dialogShell('استيراد من matching');
+  const { box, err, actions } = dialogShell('استيراد ملف حسابات خارجي');
   box.classList.add('wide');
   // كل حاجة بتتحط في حاوية واحدة بالترتيب (الـ dialog فيه العنوان والخطأ والأزرار)
   const content = document.createElement('div');
@@ -768,7 +768,7 @@ function openMatchingDialog(prev) {
   if (rows.some((r) => r.kind === 'service' && !r.carry)) {
     buildSvcGroups();
     content.appendChild(
-      impSection('بنود الخدمات', 'سطر لكل يوم — البند المتكرر بيتقسم على أيامه، وكل سطر بتاريخه وحسابه')
+      impSection('بنود الخدمات', 'سطر لكل يوم — كل بند خدمة في فاتورة منفصلة، وكل سطر بتاريخه وحسابه')
     );
     const svc = impTable([
       { text: 'استيراد', cls: 'c-on' },
@@ -1204,11 +1204,12 @@ function openMatchingDialog(prev) {
       const isService = r.kind === 'service';
       const acc = isService ? r.account || mainAccount : mainAccount;
       const sub = isService ? r.sub || 0 : 0;
-      const key = r.date + '|' + acc + ':' + sub;
+      // كل بند خدمة فاتورته لوحده: (اليوم + الحساب + اسم الخدمة)، والحيوانات فاتورة اليوم
+      const name = isService ? String(r.note || '').trim() || 'خدمات' : '';
+      const key = r.date + '|' + acc + ':' + sub + (isService ? '|svc:' + name : '');
       if (!map.has(key)) map.set(key, { date: r.date, account: acc, sub, animals: {}, services: new Map() });
       const g = map.get(key);
       if (isService) {
-        const name = String(r.note || '').trim() || 'خدمات';
         const s = g.services.get(name) || { name, qty: 0, total: 0 };
         s.qty += q;
         s.total += t;
@@ -1223,8 +1224,11 @@ function openMatchingDialog(prev) {
     const list = Array.from(map.values());
     list.sort((x, y) => {
       const k = (g) => (g.account === mainAccount && g.sub === 0 ? 0 : 1);
+      const s = (g) => (g.services.size ? 1 : 0);
       const d = k(x) - k(y);
-      return d !== 0 ? d : x.date < y.date ? -1 : x.date > y.date ? 1 : 0;
+      if (d !== 0) return d;
+      if (x.date !== y.date) return x.date < y.date ? -1 : 1;
+      return s(x) - s(y);
     });
     return list;
   }

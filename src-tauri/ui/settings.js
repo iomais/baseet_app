@@ -48,6 +48,9 @@ async function openSettings(message) {
   }
   const box = el('dialog');
   box.textContent = '';
+  // #dialog عنصر واحد مشترك: من غير التصفير ده نافذة الإعدادات بتورث كلاس «wide»
+  // من آخر نافذة استيراد اتفتحت، فتطلع بعرض الشاشة بدل عرضها الصغير.
+  box.className = 'dialog';
 
   const h = document.createElement('h2');
   h.textContent = 'الإعدادات';
@@ -76,7 +79,7 @@ async function openSettings(message) {
   // سطر الاستيراد ومعاه زرار التصدير على شماله
   const importRow = settingsRow(
     [
-      settingsButton('استيراد من Matching', '', async () => {
+      settingsButton('استيراد ملف حسابات خارجي', '', async () => {
         closeDialog();
         await matchingImport();
       }),
