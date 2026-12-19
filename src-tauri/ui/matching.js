@@ -670,33 +670,52 @@ function openMatchingDialog(prev) {
     buy.tbody.appendChild(tr);
   });
 
-  // ---------- بنود الخدمات: سطر واحد لكل اسم، والحساب جنبه ----------
-  // نفس اسم البند المتكرر بيتجمع في سطر واحد (عدد الأيام والكمية والإجمالي مجموعين)،
-  // والحساب اللي يتختار بيتطبق على كل سطور الاسم ده في كل الأيام.
-  const svcGroups = [];
-  const svcMap = new Map();
-  rows.forEach((r) => {
-    if (r.kind !== 'service' || r.carry) return;
-    const name = String(r.note || '').trim().replace(/\s+/g, ' ') || 'خدمات';
-    let g = svcMap.get(name);
-    if (!g) {
-      g = { name, lines: [], account: mainAccount, sub: 0, on: true, qtyText: '', priceText: '', totalText: '', sel: null };
-      svcMap.set(name, g);
-      svcGroups.push(g);
-    }
-    g.lines.push(r);
-  });
+  // ---------- بنود الخدمات: سطر لكل (اسم + يوم)، والحساب جنبه ----------
+  // البند اللي بيتكرر في أكتر من يوم بيتقسم لسطر لكل يوم، وكل سطر بتاريخه المستقل.
+  // الحساب اللي يتختار بيتطبق على سطور اليوم الواحد بس.
+  let svcGroups = [];
+
+  function buildSvcGroups() {
+    const list = [];
+    const map = new Map();
+    const nameOrder = [];
+    rows.forEach((r) => {
+      if (r.kind !== 'service' || r.carry) return;
+      const name = String(r.note || '').trim().replace(/\s+/g, ' ') || 'خدمات';
+      const key = name + '|' + r.date;
+      let g = map.get(key);
+      if (!g) {
+        g = {
+          name,
+          date: r.date,
+          lines: [],
+          account: r.account || mainAccount,
+          sub: r.sub || 0,
+          on: !!r.on,
+          qtyText: '',
+          priceText: '',
+          totalText: '',
+          sel: null,
+        };
+        map.set(key, g);
+        list.push(g);
+        if (nameOrder.indexOf(name) < 0) nameOrder.push(name);
+      }
+      g.lines.push(r);
+    });
+    // أيام نفس البند تتجاور، والأسماء بترتيب ظهورها في الملف
+    list.sort((a, b) => {
+      const d = nameOrder.indexOf(a.name) - nameOrder.indexOf(b.name);
+      if (d) return d;
+      return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
+    });
+    list.forEach(syncGroup);
+    svcGroups = list;
+  }
 
   function svcLineTotal(r) {
     const t = String(r.totalText).trim();
     return t === '' ? mParse(r.qtyText) * mParse(r.priceText) : mParse(r.totalText);
-  }
-  function svcDates(g) {
-    const seen = [];
-    g.lines.forEach((r) => {
-      if (r.on && !seen.includes(r.date)) seen.push(r.date);
-    });
-    return seen;
   }
   function syncGroup(g) {
     const q = g.lines.reduce((s, r) => s + mParse(r.qtyText), 0);
@@ -731,7 +750,7 @@ function openMatchingDialog(prev) {
     syncGroup(g);
   }
 
-  // الحساب اللي يتختار لبند خدمة بيتكتب على كل سطوره (كل الأيام)
+  // الحساب اللي يتختار لسطر خدمة بيتكتب على سطور اليوم الواحد
   function setGroupAccount(g, account, sub) {
     g.account = account;
     g.sub = sub || 0;
@@ -746,15 +765,15 @@ function openMatchingDialog(prev) {
   const svcCells = [];
   let svcFocus = null; // آخر بند خدمة اتلمس حسابه — الحساب الجديد بيتحط عليه
 
-  if (svcGroups.length) {
-    svcGroups.forEach(syncGroup);
+  if (rows.some((r) => r.kind === 'service' && !r.carry)) {
+    buildSvcGroups();
     content.appendChild(
-      impSection('بنود الخدمات', 'الاسم المتكرر في سطر واحد — اختر حساب كل بند، والباقي يُحسب تلقائيًا')
+      impSection('بنود الخدمات', 'سطر لكل يوم — البند المتكرر بيتقسم على أيامه، وكل سطر بتاريخه وحسابه')
     );
     const svc = impTable([
       { text: 'استيراد', cls: 'c-on' },
       { text: 'بند الخدمة' },
-      { text: 'الأيام', cls: 'c-num' },
+      { text: 'التاريخ' },
       { text: 'الكمية', cls: 'c-num' },
       { text: 'السعر', cls: 'c-num' },
       { text: 'الإجمالي', cls: 'c-num' },
@@ -764,85 +783,115 @@ function openMatchingDialog(prev) {
     svc.scroll.classList.add('short');
     content.appendChild(svc.scroll);
 
-    svcGroups.forEach((g) => {
-      const tr = document.createElement('tr');
+    // الجدول بيتبني من جديد بعد تغيير تاريخ سطر، عشان السطور تترتب على أيامها
+    function paintSvcRows() {
+      svc.tbody.textContent = '';
+      svcCells.length = 0;
+      svcFocus = null;
 
-      const tdOn = document.createElement('td');
-      tdOn.className = 'c-on';
-      const cb = document.createElement('input');
-      cb.type = 'checkbox';
-      cb.checked = g.on;
-      cb.addEventListener('change', () => {
-        g.on = cb.checked;
-        g.lines.forEach((r) => (r.on = g.on));
-        tr.classList.toggle('off', !g.on);
-        refresh();
-      });
-      tdOn.appendChild(cb);
+      svcGroups.forEach((g) => {
+        const tr = document.createElement('tr');
 
-      const tdName = document.createElement('td');
-      tdName.className = 'imp-note';
-      const nm = document.createElement('b');
-      nm.textContent = g.name;
-      tdName.appendChild(nm);
-
-      const tdDays = document.createElement('td');
-      tdDays.className = 'imp-num imp-days';
-      const daySet = [];
-      g.lines.forEach((r) => {
-        if (!daySet.includes(r.date)) daySet.push(r.date);
-      });
-      tdDays.textContent = mNum(daySet.length);
-
-      const svcNum = (key, cls) => {
-        const td = document.createElement('td');
-        const inp = document.createElement('input');
-        inp.type = 'text';
-        inp.className = 'imp-num ' + cls;
-        inp.inputMode = 'decimal';
-        inp.value = g[key];
-        inp.addEventListener('change', () => {
-          if (key === 'qtyText') scaleGroup(g, mParse(inp.value), -1);
-          else scaleGroup(g, -1, mParse(inp.value));
-          inp.value = g[key];
-          total.inp.value = g.totalText;
-          price.inp.value = g.priceText;
+        const tdOn = document.createElement('td');
+        tdOn.className = 'c-on';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = g.on;
+        cb.addEventListener('change', () => {
+          g.on = cb.checked;
+          g.lines.forEach((r) => (r.on = g.on));
+          tr.classList.toggle('off', !g.on);
           refresh();
         });
-        inp.addEventListener('blur', () => {
+        tdOn.appendChild(cb);
+
+        const tdName = document.createElement('td');
+        tdName.className = 'imp-note';
+        const nm = document.createElement('b');
+        nm.textContent = g.name;
+        tdName.appendChild(nm);
+
+        // تاريخ السطر — نفس خانة تاريخ سطور الشراء
+        const tdDate = document.createElement('td');
+        const dateInput = document.createElement('input');
+        dateInput.type = 'text';
+        dateInput.className = 'imp-date';
+        dateInput.inputMode = 'numeric';
+        dateInput.maxLength = 10;
+        dateInput.value = isoToDmy(g.date);
+        dateInput.dataset.iso = g.date;
+        const applyDate = () => {
+          tidyInput(dateInput);
+          const iso = isoOf(dateInput);
+          if (!iso || iso === g.date) {
+            dateInput.value = isoToDmy(g.date);
+            return;
+          }
+          g.lines.forEach((r) => (r.date = iso));
+          g.date = iso;
+          // ممكن ينضم لبند تاني في نفس اليوم، أو يتقسم
+          buildSvcGroups();
+          paintSvcRows();
+          paintSvcTarget();
+          refresh();
+        };
+        dateInput.addEventListener('blur', applyDate);
+        dateInput.addEventListener('change', applyDate);
+        tdDate.appendChild(dateInput);
+        attachDatePicker(dateInput);
+
+        const svcNum = (key, cls) => {
+          const td = document.createElement('td');
+          const inp = document.createElement('input');
+          inp.type = 'text';
+          inp.className = 'imp-num ' + cls;
+          inp.inputMode = 'decimal';
           inp.value = g[key];
+          inp.addEventListener('change', () => {
+            if (key === 'qtyText') scaleGroup(g, mParse(inp.value), -1);
+            else scaleGroup(g, -1, mParse(inp.value));
+            inp.value = g[key];
+            total.inp.value = g.totalText;
+            price.inp.value = g.priceText;
+            refresh();
+          });
+          inp.addEventListener('blur', () => {
+            inp.value = g[key];
+          });
+          td.appendChild(inp);
+          return { td, inp };
+        };
+        const qty = svcNum('qtyText', 'qty');
+        const price = svcNum('priceText', 'price');
+        price.inp.readOnly = true;
+        price.inp.classList.add('imp-ro');
+        const total = svcNum('totalText', 'total');
+
+        const tdAcc = document.createElement('td');
+        tdAcc.className = 'imp-acc';
+        // الحساب اللي يتختار للسطر بيتكتب على سطور اليوم الواحد
+        g.sel = accPicker(g, () => {
+          setGroupAccount(g, g.account, g.sub);
+          refresh();
         });
-        td.appendChild(inp);
-        return { td, inp };
-      };
-      const qty = svcNum('qtyText', 'qty');
-      const price = svcNum('priceText', 'price');
-      price.inp.readOnly = true;
-      price.inp.classList.add('imp-ro');
-      const total = svcNum('totalText', 'total');
+        g.sel.addEventListener('focus', () => {
+          svcFocus = g;
+          paintSvcTarget();
+        });
+        tdAcc.appendChild(g.sel);
 
-      const tdAcc = document.createElement('td');
-      tdAcc.className = 'imp-acc';
-      // الحساب اللي يتختار للبند بيتكتب على كل سطوره في كل الأيام
-      g.sel = accPicker(g, () => {
-        setGroupAccount(g, g.account, g.sub);
-        refresh();
+        const tdInv = document.createElement('td');
+        const invSpan = document.createElement('span');
+        invSpan.className = 'imp-inv';
+        tdInv.appendChild(invSpan);
+        svcCells.push({ g, span: invSpan });
+
+        tr.append(tdOn, tdName, tdDate, qty.td, price.td, total.td, tdAcc, tdInv);
+        svc.tbody.appendChild(tr);
       });
-      g.sel.addEventListener('focus', () => {
-        svcFocus = g;
-        paintSvcTarget();
-      });
-      tdAcc.appendChild(g.sel);
+    }
 
-      const tdInv = document.createElement('td');
-      const invSpan = document.createElement('span');
-      invSpan.className = 'imp-inv';
-      tdInv.appendChild(invSpan);
-      svcCells.push({ g, span: invSpan });
-
-      tr.append(tdOn, tdName, tdDays, qty.td, price.td, total.td, tdAcc, tdInv);
-      svc.tbody.appendChild(tr);
-    });
+    paintSvcRows();
 
     // ---------- شريط تحت جدول الخدمات: الصنف + حساب جديد ----------
     const foot = document.createElement('div');
@@ -1296,15 +1345,14 @@ function openMatchingDialog(prev) {
       span.textContent = isoToDmy(r.date) + ' — ' + accountLabel(acc, sub);
       span.className = 'imp-inv';
     });
-    // بند الخدمة: عدد الأيام اللي دخلت + الحساب
+    // سطر الخدمة: يومه + الحساب (زي سطور الشراء)
     svcCells.forEach(({ g, span }) => {
       if (!g.on) {
         span.textContent = 'غير مُدرج';
         span.className = 'imp-inv muted';
         return;
       }
-      const n = svcDates(g).length;
-      span.textContent = n + (n === 1 ? ' يوم' : ' أيام') + ' — ' + accountLabel(g.account || mainAccount, g.sub || 0);
+      span.textContent = isoToDmy(g.date) + ' — ' + accountLabel(g.account || mainAccount, g.sub || 0);
       span.className = 'imp-inv';
     });
     planBody.textContent = '';
