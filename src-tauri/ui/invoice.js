@@ -470,7 +470,10 @@ async function showTab(n) {
   el('view-stock').hidden = n !== 3;
   el('view-recon').hidden = n !== 5;
   el('view-accounts').hidden = n !== 6;
-  el('hint').textContent = isInvoice
+  const viewerNow = typeof VIEWER !== 'undefined' && VIEWER;
+  el('hint').textContent = viewerNow
+    ? 'حساب عرض — الشاشات للقراءة فقط'
+    : isInvoice
     ? 'اضغط على أي صنف في الجدول لتعديل كميته أو سعره • الكود = ترتيب الصنف في تبويب الأصناف'
     : n === 2
       ? 'اختر الخزينة والفترة • «كل الخزائن» يجمع حركات كل الخزائن المسجلة'

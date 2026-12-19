@@ -34,6 +34,19 @@ pub struct Store {
     backup_failed_day: std::cell::RefCell<Option<String>>,
 }
 
+// حالة كلمات المرور عند فتح البرنامج
+#[derive(Serialize, Clone)]
+pub struct AuthStateDto {
+    // اتعيّنت علامة كلمة المرور
+    pub admin_set: bool,
+    pub viewer_set: bool,
+    // البصمة موجودة وسليمة الشكل
+    pub admin_ready: bool,
+    pub viewer_ready: bool,
+    // فيه بيانات محفوظة (عشان «مفيش كلمة مرور + فيه بيانات» = البرنامج يقفل)
+    pub has_data: bool,
+}
+
 // حالة النسخ الاحتياطي للعرض في الإعدادات
 #[derive(Serialize, Clone)]
 pub struct BackupStatus {
@@ -330,6 +343,87 @@ impl Store {
 
     pub fn save_settings(&self) -> Result<(), String> {
         crate::settings::save_settings_file(&self.settings)
+    }
+
+    // ====================== كلمات مرور الحسابين ======================
+
+    // فيه بيانات محفوظة في قاعدة البيانات؟ (بتفرق في حالة «مفيش كلمة مرور»)
+    // مش بنسأل جدول meta: البرنامج بيكتبه أول ما يفتح حتى لو فاضي، فمش دليل على بيانات.
+    pub fn has_data(&self) -> bool {
+        !self.db.items.is_empty()
+            || !self.db.accounts.is_empty()
+            || !self.db.treasuries.is_empty()
+            || !self.db.persons.is_empty()
+            || !self.db.invoices.is_empty()
+            || !self.db.transactions.is_empty()
+            || !self.db.person_tx.is_empty()
+    }
+
+    pub fn auth_state(&self) -> AuthStateDto {
+        let a = &self.settings.auth;
+        AuthStateDto {
+            admin_set: a.admin_set,
+            viewer_set: a.viewer_set,
+            admin_ready: !a.admin_hash.is_empty(),
+            viewer_ready: !a.viewer_hash.is_empty(),
+            has_data: self.has_data(),
+        }
+    }
+
+    // أول تشغيل: تعيين كلمة مرور المدير (مرة واحدة بس)
+    pub fn auth_setup(&mut self, password: &str) -> Result<(), String> {
+        if self.settings.auth.admin_set {
+            return Err("كلمة مرور المدير متعيّنة بالفعل".to_string());
+        }
+        if password.trim().is_empty() {
+            return Err("اكتب كلمة المرور".to_string());
+        }
+        self.settings.auth.admin_hash = crate::auth::hash_password(password);
+        self.settings.auth.admin_set = true;
+        self.save_settings()
+    }
+
+    // الدخول: "admin" أو "viewer"
+    pub fn auth_login(&self, account: &str, password: &str) -> Result<(), String> {
+        let (set, hash) = if account == "viewer" {
+            (self.settings.auth.viewer_set, &self.settings.auth.viewer_hash)
+        } else {
+            (self.settings.auth.admin_set, &self.settings.auth.admin_hash)
+        };
+        if !set || hash.is_empty() {
+            return Err("الحساب ده لسه مفيش له كلمة مرور".to_string());
+        }
+        if !crate::auth::verify_password(hash, password) {
+            return Err("كلمة المرور غير صحيحة".to_string());
+        }
+        Ok(())
+    }
+
+    // تغيير كلمة المرور من الإعدادات: لازم كلمة مرور المدير الحالية
+    // (المدير هو اللي بيدخل الإعدادات، وهو اللي بيعيّن كلمة مرور العرض كمان)
+    pub fn auth_set_password(
+        &mut self,
+        account: &str,
+        current: &str,
+        password: &str,
+    ) -> Result<(), String> {
+        if self.settings.auth.admin_hash.is_empty()
+            || !crate::auth::verify_password(&self.settings.auth.admin_hash, current)
+        {
+            return Err("كلمة المرور الحالية غير صحيحة".to_string());
+        }
+        if password.trim().is_empty() {
+            return Err("اكتب كلمة المرور الجديدة".to_string());
+        }
+        let h = crate::auth::hash_password(password);
+        if account == "viewer" {
+            self.settings.auth.viewer_hash = h;
+            self.settings.auth.viewer_set = true;
+        } else {
+            self.settings.auth.admin_hash = h;
+            self.settings.auth.admin_set = true;
+        }
+        self.save_settings()
     }
 
 

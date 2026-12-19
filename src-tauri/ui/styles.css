@@ -1552,3 +1552,203 @@ select,
 .field select { padding: 9px 14px 9px 24px; }
 .imp-table select { padding: 6px 11px 6px 21px; }
 .subs-add select.person-pick { padding: 5px 10px 5px 22px; }
+
+/* ===== شاشة الدخول =====
+   بتغطي البرنامج كله لحد ما حد يدخل. النصوص والأحجام زي الموك أب المعتمد. */
+.login-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.login-screen[hidden] { display: none; }
+.login-card {
+  position: relative;
+  width: 430px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(34, 49, 43, .08);
+  padding: 26px 30px 20px;
+}
+/* X على ركن البطاقة: نصه جوه ونصه بره */
+.login-x {
+  position: absolute;
+  top: -17px;
+  right: -17px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #fff;
+  border: 1px solid #d8d3c4;
+  box-shadow: 0 5px 14px rgba(34, 49, 43, .20);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #6f6a5e;
+  padding: 0;
+  cursor: pointer;
+}
+.login-x:hover { background: #fbeae7; border-color: #e7c4bd; color: var(--danger); }
+.login-brand { text-align: center; margin-bottom: 6px; }
+.login-logo { font-size: 34px; font-weight: 800; color: var(--green); letter-spacing: -.5px; }
+.login-sub { display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.login-rule { height: 1px; background: #f0eee5; margin: 18px -30px 20px; }
+.login-title { font-size: 16px; font-weight: 700; margin-bottom: 14px; text-align: center; }
+.login-title.bad { color: var(--danger); }
+.login-note { text-align: center; font-size: 12.5px; color: var(--muted); margin: 0 0 16px; }
+.login-text { font-size: 13px; line-height: 1.75; color: var(--ink); margin: 0 0 12px; text-align: center; }
+.login-lock { text-align: center; color: var(--danger); margin: 2px 0 10px; }
+.login-fld { display: block; }
+.login-fld > span { display: block; font-size: 12px; color: #6f6a5e; margin-bottom: 6px; }
+.login-fld select {
+  width: 100%;
+  height: 42px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background-color: var(--surface-alt);
+  padding: 0 10px 0 24px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  margin-bottom: 14px;
+}
+.login-pw { position: relative; }
+.login-pw input {
+  width: 100%;
+  height: 42px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-alt);
+  padding: 0 12px 0 38px;
+  font: inherit;
+  font-size: 15px;
+  color: var(--ink);
+  direction: ltr;
+  letter-spacing: 2px;
+}
+.login-pw input:focus {
+  outline: none;
+  border-color: var(--green);
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(29, 107, 79, .12);
+}
+.login-fld.bad .login-pw input {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  box-shadow: 0 0 0 3px rgba(179, 38, 30, .10);
+}
+.login-eye {
+  position: absolute;
+  left: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  padding: 0;
+  cursor: pointer;
+}
+.login-eye:hover { background: var(--bg); color: var(--ink); }
+.login-err {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--danger);
+  font-size: 12.5px;
+  font-weight: 600;
+  margin-top: 8px;
+}
+.login-actions { display: flex; gap: 8px; margin-top: 16px; direction: rtl; }
+.login-btn {
+  flex: 1 1 auto;
+  height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--green);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.login-btn:hover { background: var(--green-dark); }
+.login-btn.wide { width: 100%; margin-top: 16px; }
+.login-iconbtn {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  color: #6f6a5e;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+}
+.login-iconbtn:hover { background: var(--bg); color: var(--ink); border-color: #cfd9d2; }
+.login-iconbtn:active { background: #eef3ef; }
+/* البرنامج نفسه مخفي ورا شاشة الدخول */
+body.locked .topbar,
+body.locked .page,
+body.locked .statusbar,
+body.locked .trash { display: none !important; }
+
+/* ===== حساب العرض =====
+   الشاشات للقراءة فقط: أدوات الإضافة والتعديل والحذف والتصدير والإعدادات متشالة.
+   العلامة الوحيدة: أيقونة شخص بعين جنب سهم التراجع. */
+.viewer-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: var(--green);
+  background: var(--green-soft);
+  margin-inline-end: 2px;
+}
+.viewer-mark[hidden] { display: none; }
+body.viewer #settings,
+body.viewer #undo,
+body.viewer #db-export,
+body.viewer #db-import,
+body.viewer .inv-add,
+body.viewer #inv-save,
+body.viewer #inv-delete,
+body.viewer #v-receipt,
+body.viewer #v-payment,
+body.viewer #tx-transfer,
+body.viewer #tx-add,
+body.viewer #st-export,
+body.viewer #sk-export,
+body.viewer #acc-pay,
+body.viewer #acc-collect,
+body.viewer #columns .addrow,
+body.viewer #rc-add-extra,
+body.viewer #rc-add-bank { display: none !important; }
+body.viewer #inv-notes,
+body.viewer #view-recon input { pointer-events: none; background: var(--surface-alt); }
+/* نافذة كلمة المرور: مسافة أوضح بين الخانات */
+.pw-fld { margin-bottom: 14px; }
+.pw-fld > span { margin-top: 4px; }
+
+/* حساب العرض: شاشة الفاتورة للقراءة — ترويسة الفاتورة والملاحظات مش قابلة للتغيير،
+   وشريط «وضع التعديل» مالوش لازمة وهو مش بيعمل حاجة */
+body.viewer #mode-banner { display: none !important; }
+body.viewer #view-invoice .inv-fields select,
+body.viewer #view-invoice .inv-fields input,
+body.viewer #view-invoice .radios { pointer-events: none; }
+body.viewer #columns .row { cursor: default; }
+body.viewer #columns .row::after { content: none; }

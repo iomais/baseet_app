@@ -724,6 +724,69 @@ fn update_run(app: tauri::AppHandle, state: State<AppState>) -> Result<String, S
     }
 }
 
+// ---------- الحسابان: المدير والعرض ----------
+
+#[tauri::command]
+fn auth_state(state: State<AppState>) -> Result<sahl_core::store::AuthStateDto, String> {
+    Ok(lock(&state)?.auth_state())
+}
+
+#[tauri::command]
+fn auth_setup(state: State<AppState>, password: String) -> Result<(), String> {
+    lock(&state)?.auth_setup(&password)
+}
+
+// بيرجع نوع الحساب اللي دخل: admin أو viewer
+#[tauri::command]
+fn auth_login(state: State<AppState>, account: String, password: String) -> Result<String, String> {
+    lock(&state)?.auth_login(&account, &password)?;
+    Ok(if account == "viewer" {
+        "viewer".to_string()
+    } else {
+        "admin".to_string()
+    })
+}
+
+#[tauri::command]
+fn auth_set_password(
+    state: State<AppState>,
+    account: String,
+    current: String,
+    password: String,
+) -> Result<(), String> {
+    lock(&state)?.auth_set_password(&account, &current, &password)
+}
+
+// زرار «إظهار الكيبورد»: بيفتح كيبورد ويندوز اللي على الشاشة
+#[cfg(windows)]
+fn windows_keyboard() -> Result<(), String> {
+    use std::process::Command;
+    if Command::new("osk.exe").spawn().is_ok() {
+        return Ok(());
+    }
+    let tabtip = r"C:\Program Files\Common Files\microsoft shared\ink\TabTip.exe";
+    if Command::new(tabtip).spawn().is_ok() {
+        return Ok(());
+    }
+    Err("تعذّر فتح كيبورد ويندوز".to_string())
+}
+
+#[cfg(not(windows))]
+fn windows_keyboard() -> Result<(), String> {
+    Err("كيبورد ويندوز متاح على ويندوز بس".to_string())
+}
+
+#[tauri::command]
+fn open_keyboard() -> Result<(), String> {
+    windows_keyboard()
+}
+
+// X اللي على ركن بطاقة الدخول: بيقفل البرنامج
+#[tauri::command]
+fn app_close(app: tauri::AppHandle) {
+    app.exit(0);
+}
+
 fn main() {
     let store = match Store::open() {
         Ok(s) => s,
@@ -754,7 +817,8 @@ fn main() {
             export_stock_xlsx, export_statement_xlsx, db_export, db_import,
             matching_open, matching_commit, matching_commit_opening, matching_service_item,
             names_export, names_import, reset_state, db_reset, update_run,
-            backup_status, export_account_xlsx
+            backup_status, export_account_xlsx,
+            auth_state, auth_setup, auth_login, auth_set_password, open_keyboard, app_close
         ])
         .run(tauri::generate_context!());
 

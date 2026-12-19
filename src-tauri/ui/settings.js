@@ -76,6 +76,7 @@ async function openSettings(message) {
     )
   );
 
+
   // سطر الاستيراد ومعاه زرار التصدير على شماله
   const importRow = settingsRow(
     [
@@ -188,6 +189,9 @@ async function openSettings(message) {
   };
   const toggleExport = () => (exportBox ? closeExport() : openExport());
 
+  // كلمة مرور الحسابين (المدير والعرض)
+  box.append(settingsRow([settingsButton('كلمة المرور', '', () => openPasswordDialog())], 'half'));
+
   const ready = !!st[0] && !!st[1];
   box.append(
     settingsRow(
@@ -204,4 +208,113 @@ async function openSettings(message) {
   box.append(settingsRow([settingsButton('إغلاق', 'primary', () => closeDialog())], 'left'));
 
   el('backdrop').hidden = false;
+}
+
+// ====================== نافذة كلمة المرور ======================
+// المدير هو اللي بيفتحها (الإعدادات مقفولة على حساب العرض)، وهو بيعيّن
+// كلمة مرور العرض كمان. عشان كده «كلمة المرور الحالية» معناها كلمة مرور المدير.
+
+const PW_EYE_SVG =
+  '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 12S5.6 5.8 12 5.8 21.8 12 21.8 12 18.4 18.2 12 18.2 2.2 12 2.2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+
+function pwField(labelText) {
+  const fld = document.createElement('label');
+  fld.className = 'fld pw-fld';
+  const sp = document.createElement('span');
+  sp.textContent = labelText;
+  const wrap = document.createElement('div');
+  wrap.className = 'login-pw';
+  const input = document.createElement('input');
+  input.type = 'password';
+  input.setAttribute('autocomplete', 'off');
+  const eye = document.createElement('button');
+  eye.type = 'button';
+  eye.className = 'login-eye';
+  eye.title = 'إظهار كلمة المرور';
+  eye.setAttribute('aria-label', 'إظهار كلمة المرور');
+  eye.innerHTML = PW_EYE_SVG;
+  eye.addEventListener('click', () => {
+    input.type = input.type === 'password' ? 'text' : 'password';
+    input.focus();
+  });
+  wrap.append(input, eye);
+  fld.append(sp, wrap);
+  return { fld, input };
+}
+
+function openPasswordDialog() {
+  const box = el('dialog');
+  box.textContent = '';
+  box.className = 'dialog';
+
+  const h = document.createElement('h2');
+  h.textContent = 'كلمة المرور';
+  box.appendChild(h);
+
+  const accFld = document.createElement('label');
+  accFld.className = 'fld';
+  const accSp = document.createElement('span');
+  accSp.textContent = 'الحساب';
+  const acc = document.createElement('select');
+  [
+    ['admin', 'المدير'],
+    ['viewer', 'عرض'],
+  ].forEach((pair) => {
+    const o = document.createElement('option');
+    o.value = pair[0];
+    o.textContent = pair[1];
+    acc.appendChild(o);
+  });
+  accFld.append(accSp, acc);
+  box.appendChild(accFld);
+
+  const cur = pwField('كلمة المرور الحالية');
+  const nw = pwField('كلمة المرور الجديدة');
+  const cf = pwField('تأكيد كلمة المرور الجديدة');
+  box.append(cur.fld, nw.fld, cf.fld);
+
+  const err = document.createElement('div');
+  err.className = 'login-err';
+  err.hidden = true;
+  box.appendChild(err);
+
+  const say = (text) => {
+    err.textContent = text || '';
+    err.hidden = !text;
+  };
+
+  const save = settingsButton('حفظ', 'primary', async () => {
+    say('');
+    if (!cur.input.value) {
+      say('اكتب كلمة المرور الحالية');
+      cur.input.focus();
+      return;
+    }
+    if (!nw.input.value) {
+      say('اكتب كلمة المرور الجديدة');
+      nw.input.focus();
+      return;
+    }
+    if (nw.input.value !== cf.input.value) {
+      say('كلمتا المرور مش زي بعض');
+      cf.input.focus();
+      return;
+    }
+    try {
+      await invoke('auth_set_password', {
+        account: acc.value,
+        current: cur.input.value,
+        password: nw.input.value,
+      });
+      closeDialog();
+      setStatus(acc.value === 'viewer' ? 'تم تعيين كلمة مرور حساب العرض' : 'تم تغيير كلمة مرور المدير');
+    } catch (e) {
+      say(typeof e === 'string' ? e : (e && e.message) || 'تعذّر الحفظ');
+    }
+  });
+  const cancel = settingsButton('إلغاء', '', () => closeDialog());
+  box.append(settingsRow([save, cancel], 'half'));
+
+  el('backdrop').hidden = false;
+  cur.input.focus();
 }

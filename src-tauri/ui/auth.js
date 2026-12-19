@@ -1,0 +1,256 @@
+// سهل — شاشة الدخول وحساب العرض.
+// كلمة المرور بتتخزن بصمة (SHA-256 بملح) في ملف الإعدادات جنب قاعدة البيانات.
+// حسابين: المدير (كل حاجة) والعرض (بيشوف كل الشاشات، وممنوع يضيف أو يعدّل أو
+// يحذف أو يصدّر أو يدخل الإعدادات).
+
+let VIEWER = false;
+
+// كل الأوامر اللي بتغيّر بيانات أو بتصدّر ملفات: حساب العرض ممنوع منها.
+// المفتاح هنا واحد لكل البرنامج، فأي زرار أو صف أو اختصار بيحاول يغيّر حاجة
+// بيترفض حتى لو كان مخفي بالـ CSS.
+const WRITE_COMMANDS = new Set([
+  'add_entry', 'rename_entry', 'reorder_entry', 'delete_entry', 'save_item', 'save_person',
+  'set_main_account', 'add_sub', 'set_sub_person', 'rename_sub', 'reorder_sub', 'delete_sub',
+  'set_sub_opening', 'inv_add_line', 'inv_edit_line', 'inv_delete_line', 'inv_undo',
+  'inv_save', 'inv_delete', 'inv_note_hint',
+  'tx_save_add', 'tx_save_transfer', 'tx_delete', 'voucher_save',
+  'undo_run', 'recon_toggle', 'recon_set_name', 'recon_set_amount', 'recon_set_field',
+  'recon_add', 'recon_remove',
+  'export_stock_xlsx', 'export_statement_xlsx', 'export_account_xlsx',
+  'db_export', 'db_import', 'db_reset', 'names_export', 'names_import',
+  'matching_commit', 'matching_commit_opening', 'matching_service_item',
+  'update_run',
+]);
+
+(function guardInvoke() {
+  const core = window.__TAURI__ && window.__TAURI__.core;
+  if (!core || core.__sahlGuarded) return;
+  const orig = core.invoke.bind(core);
+  core.invoke = (cmd, args) => {
+    if (VIEWER && WRITE_COMMANDS.has(cmd)) {
+      return Promise.reject('حساب عرض — الشاشات للقراءة فقط');
+    }
+    return orig(cmd, args || {});
+  };
+  core.__sahlGuarded = true;
+})();
+
+const LOGIN_EYE =
+  '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 12S5.6 5.8 12 5.8 21.8 12 21.8 12 18.4 18.2 12 18.2 2.2 12 2.2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const LOGIN_BACKSPACE =
+  '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H9.6L3 12l6.6 7H21a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/><path d="M16.6 9.4l-4.6 5.2M12 9.4l4.6 5.2"/></svg>';
+const LOGIN_KEYBOARD =
+  '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="2" y="6" width="20" height="12" rx="2.2"/><path d="M5.6 9.8h.01M9.2 9.8h.01M12.8 9.8h.01M16.4 9.8h.01M5.6 12.8h.01M9.2 12.8h.01M12.8 12.8h.01M16.4 12.8h.01M8 15.6h8"/></svg>';
+const LOGIN_LOCK =
+  '<svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="9.8" rx="2.1"/><path d="M8 10.5V7.6a4 4 0 0 1 8 0v2.9"/><circle cx="12" cy="15.4" r="1.3" fill="currentColor" stroke="none"/></svg>';
+const LOGIN_ALERT =
+  '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.2"/><path d="M12 7.6v5.2"/><path d="M12 16.4h.01"/></svg>';
+
+function loginBody(html) {
+  el('login-body').innerHTML = html;
+}
+
+function loginError(text) {
+  const box = el('login-err');
+  if (!box) return;
+  el('login-err-text').textContent = text || '';
+  box.hidden = !text;
+}
+
+// ====================== الشاشات الثلاث ======================
+
+function renderLogin() {
+  loginBody(`
+    <div class="login-title">تسجيل الدخول</div>
+    <label class="login-fld"><span>الحساب</span>
+      <select id="login-account">
+        <option value="admin">المدير</option>
+        <option value="viewer">عرض</option>
+      </select>
+    </label>
+    <label class="login-fld" id="login-pw-fld"><span>كلمة المرور</span>
+      <div class="login-pw">
+        <input type="password" id="login-pw" autocomplete="off" />
+        <button class="login-eye" id="login-eye" type="button" title="إظهار كلمة المرور" aria-label="إظهار كلمة المرور">${LOGIN_EYE}</button>
+      </div>
+      <div class="login-err" id="login-err" hidden>${LOGIN_ALERT}<span id="login-err-text"></span></div>
+    </label>
+    <div class="login-actions">
+      <button class="login-btn" id="login-go" type="button">دخول</button>
+      <button class="login-iconbtn" id="login-back" type="button" title="مسح آخر حرف" aria-label="مسح آخر حرف">${LOGIN_BACKSPACE}</button>
+      <button class="login-iconbtn" id="login-kb" type="button" title="إظهار الكيبورد" aria-label="إظهار الكيبورد">${LOGIN_KEYBOARD}</button>
+    </div>
+  `);
+
+  const pw = el('login-pw');
+  el('login-eye').addEventListener('click', () => {
+    pw.type = pw.type === 'password' ? 'text' : 'password';
+    pw.focus();
+  });
+  // مسح آخر حرف من كلمة المرور
+  el('login-back').addEventListener('click', () => {
+    pw.value = pw.value.slice(0, -1);
+    pw.focus();
+  });
+  // كيبورد ويندوز اللي على الشاشة
+  el('login-kb').addEventListener('click', () => {
+    invoke('open_keyboard').catch((e) => {
+      loginError(typeof e === 'string' ? e : (e && e.message) || 'تعذّر فتح الكيبورد');
+    });
+  });
+  el('login-go').addEventListener('click', doLogin);
+  pw.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') doLogin();
+  });
+  pw.addEventListener('input', () => {
+    el('login-pw-fld').classList.remove('bad');
+    loginError('');
+  });
+  pw.focus();
+}
+
+function renderSetup(withData) {
+  loginBody(`
+    <div class="login-title">إنشاء كلمة مرور المدير</div>
+    <p class="login-note">${withData ? 'البرنامج فيه بيانات بالفعل — اعمل كلمة مرور المدير عشان تحميها' : 'أول تشغيل — اعمل كلمة مرور للمدير'}</p>
+    <label class="login-fld"><span>كلمة المرور</span>
+      <div class="login-pw">
+        <input type="password" id="setup-pw" autocomplete="off" />
+        <button class="login-eye" id="setup-eye" type="button" title="إظهار كلمة المرور" aria-label="إظهار كلمة المرور">${LOGIN_EYE}</button>
+      </div>
+    </label>
+    <label class="login-fld"><span>تأكيد كلمة المرور</span>
+      <div class="login-pw">
+        <input type="password" id="setup-pw2" autocomplete="off" />
+        <button class="login-eye" id="setup-eye2" type="button" title="إظهار كلمة المرور" aria-label="إظهار كلمة المرور">${LOGIN_EYE}</button>
+      </div>
+    </label>
+    <div class="login-err" id="login-err" hidden>${LOGIN_ALERT}<span id="login-err-text"></span></div>
+    <button class="login-btn wide" id="setup-go" type="button">حفظ وبدء</button>
+  `);
+
+  const a = el('setup-pw');
+  const b = el('setup-pw2');
+  const eye = (btn, input) => {
+    el(btn).addEventListener('click', () => {
+      input.type = input.type === 'password' ? 'text' : 'password';
+      input.focus();
+    });
+  };
+  eye('setup-eye', a);
+  eye('setup-eye2', b);
+
+  const save = async () => {
+    loginError('');
+    if (!a.value) {
+      loginError('اكتب كلمة المرور');
+      a.focus();
+      return;
+    }
+    if (a.value !== b.value) {
+      loginError('كلمتا المرور مش زي بعض');
+      b.focus();
+      return;
+    }
+    try {
+      await tauriInvoke('auth_setup', { password: a.value });
+      await enterApp('admin');
+    } catch (e) {
+      loginError(typeof e === 'string' ? e : (e && e.message) || 'تعذّر حفظ كلمة المرور');
+    }
+  };
+  el('setup-go').addEventListener('click', save);
+  [a, b].forEach((f) => {
+    f.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') save();
+    });
+  });
+  a.focus();
+}
+
+// البيانات موجودة وكلمة المرور ضايعة: البرنامج يقفل، مش يعمل كلمة مرور جديدة
+function renderRefused() {
+  loginBody(`
+    <div class="login-lock">${LOGIN_LOCK}</div>
+    <div class="login-title bad">البرنامج مقفول</div>
+    <p class="login-text">قاعدة البيانات فيها بيانات، لكن سجل كلمة المرور مش موجود. عشان بياناتك تفضل محمية، البرنامج مش هيفتح ومش هيعمل كلمة مرور جديدة من نفسه.</p>
+    <p class="login-note">لو كلمة المرور ضاعت: رجّع نسخة احتياطية فيها كلمة المرور، أو ارجع اللي عمل البرنامج.</p>
+    <button class="login-btn wide" id="refuse-close" type="button">إغلاق</button>
+  `);
+  el('refuse-close').addEventListener('click', () => invoke('app_close'));
+}
+
+// ====================== الدخول ======================
+
+async function doLogin() {
+  loginError('');
+  el('login-pw-fld').classList.remove('bad');
+  const account = el('login-account').value;
+  const password = el('login-pw').value;
+  try {
+    const role = await tauriInvoke('auth_login', { account, password });
+    await enterApp(role);
+  } catch (e) {
+    el('login-pw-fld').classList.add('bad');
+    loginError(typeof e === 'string' ? e : (e && e.message) || 'كلمة المرور غير صحيحة');
+    el('login-pw').focus();
+    el('login-pw').select();
+  }
+}
+
+async function enterApp(role) {
+  VIEWER = role === 'viewer';
+  document.body.classList.toggle('viewer', VIEWER);
+  const mark = el('viewer-mark');
+  if (mark) mark.hidden = !VIEWER;
+  document.body.classList.remove('locked');
+  el('login-screen').hidden = true;
+  loginBody('');
+  await reloadAll();
+}
+
+// ====================== البداية ======================
+
+el('login-x').addEventListener('click', () => invoke('app_close'));
+
+(async function loginStart() {
+  document.body.classList.add('locked');
+  el('login-screen').hidden = false;
+  let st;
+  try {
+    st = await tauriInvoke('auth_state');
+  } catch (e) {
+    renderRefused();
+    return;
+  }
+  // فيه بيانات ومفيش كلمة مرور (أو بصمتها ضايعة): البرنامج مقفول
+  if (st.admin_set && st.admin_ready) {
+    renderLogin();
+    return;
+  }
+  // أول تشغيل: لسه مفيش كلمة مرور للمدير → نعملها
+  if (!st.admin_set) {
+    renderSetup(!!st.has_data);
+    return;
+  }
+  // العلامة موجودة والبصمة ضايعة: البرنامج يقفل، مش يعمل كلمة مرور جديدة من نفسه
+  renderRefused();
+})();
+
+// ====================== حساب العرض: منع التعديل من أي مكان ======================
+
+// العناصر اللي بتفتح تعديل أو بتسحب وترتّب: بنمنعها في حساب العرض
+const VIEWER_BLOCKED =
+  '#columns .row, #inv-lines tr, #st-rows tr, #acc-stmt-rows tr, #view-recon input, .trash';
+
+function viewerBlock(e) {
+  if (!VIEWER) return;
+  const hit = e.target && e.target.closest ? e.target.closest(VIEWER_BLOCKED) : null;
+  if (!hit) return;
+  e.preventDefault();
+  e.stopPropagation();
+  setStatus('حساب عرض — الشاشات للقراءة فقط', true);
+}
+
+document.addEventListener('click', viewerBlock, true);
+document.addEventListener('mousedown', viewerBlock, true);

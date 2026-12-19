@@ -14,6 +14,24 @@ pub struct Settings {
     pub import_dir: Option<String>,
     #[serde(default)]
     pub matching_import: Option<MatchingImport>,
+    // كلمات مرور الحسابين: المدير (كل حاجة) والعرض (قراءة فقط)
+    #[serde(default)]
+    pub auth: Auth,
+}
+
+// كلمة مرور كل حساب: بصمة + علامة إنها اتعيّنت.
+// علامة «اتعيّنت» منفصلة عن البصمة عن قصد: لو البصمة ضاعت والعلامة موجودة،
+// البرنامج يقفل وميعملش كلمة مرور جديدة من نفسه.
+#[derive(Default, Clone, Serialize, Deserialize)]
+pub struct Auth {
+    #[serde(default)]
+    pub admin_hash: String,
+    #[serde(default)]
+    pub admin_set: bool,
+    #[serde(default)]
+    pub viewer_hash: String,
+    #[serde(default)]
+    pub viewer_set: bool,
 }
 
 // آخر استيراد من matching: وقته، والملف، وبصمات الأيام اللي اتستوردت.
