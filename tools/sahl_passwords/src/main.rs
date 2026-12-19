@@ -41,6 +41,8 @@ struct ViewDto {
     accounts: Vec<AccountDto>,
     // سهل شغال دلوقتي: الواجهة بتطلع رسالة «اقفل سهل الأول»
     locked: bool,
+    // سبب القفل (عملية شغالة أو قاعدة مشغولة) — سطر قصير للتوضيح
+    why: String,
     // رسالة قصيرة (فاضي = كل حاجة تمام)
     problem: String,
     // فيه قاعدة بيانات سليمة في المجلد؟
@@ -112,37 +114,68 @@ fn current_folder(state: &State<AppState>) -> Option<PathBuf> {
 
 // ====================== هل سهل شغال؟ ======================
 
-// سهل شغال = عملية سهل موجودة، أو ملف القاعدة مقفول علينا
-fn sahl_running(db: &Path) -> bool {
-    #[cfg(windows)]
-    if process_running("sahl_desktop.exe") {
-        return true;
+// سهل شغال = فيه دليل حقيقي بس: عملية سهل موجودة دلوقتي، أو القاعدة مقفولة
+// بكتابة من برنامج تاني. أي شك أو خطأ مش متأكدين منه مايمنعش البرنامج يفتح.
+fn sahl_running(db: &Path) -> Option<String> {
+    if let Some(name) = sahl_process() {
+        return Some(format!("عملية {}", name));
     }
-    // تفريغ الـWAL بيحتاج القاعدة تبقى مش مفتوحة عند حد تاني؛ لو رجع مشغولة يبقى فيه اتصال تاني
-    if let Ok(conn) = rusqlite::Connection::open(db) {
-        let _ = conn.busy_timeout(std::time::Duration::from_millis(0));
-        let busy = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);").is_err();
-        let _ = conn.close();
-        if busy {
-            return true;
-        }
+    if db_write_locked(db) {
+        return Some("القاعدة مشغولة بكتابة من برنامج تاني".to_string());
     }
-    false
+    None
 }
 
+// أي عملية اسمها فيه sahl أو سهل، ما عدا البرنامج الصغير نفسه.
+// بنقرا أول عمود بس من tasklist (اسم الصورة) عشان مفيش تطابق وهمي من نص تاني.
 #[cfg(windows)]
-fn process_running(exe: &str) -> bool {
+fn sahl_process() -> Option<String> {
     use std::os::windows::process::CommandExt;
     let out = std::process::Command::new("tasklist")
-        .args(["/FI", &format!("IMAGENAME eq {}", exe), "/NH"])
+        .args(["/FO", "CSV", "/NH"])
         .creation_flags(0x0800_0000) // CREATE_NO_WINDOW: مفيش نافذة سوداء تطلع وتختفي
-        .output();
-    match out {
-        Ok(o) => String::from_utf8_lossy(&o.stdout)
-            .to_ascii_lowercase()
-            .contains(&exe.to_ascii_lowercase()),
-        Err(_) => false,
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    for line in text.lines() {
+        let first = line.trim_start_matches('"').split('"').next().unwrap_or("").trim();
+        if first.is_empty() {
+            continue;
+        }
+        let name = first.to_ascii_lowercase();
+        if name == "sahl_passwords.exe" || name == "tasklist.exe" {
+            continue;
+        }
+        if name.contains("sahl") || name.contains("سهل") {
+            return Some(first.to_string());
+        }
     }
+    None
+}
+
+#[cfg(not(windows))]
+fn sahl_process() -> Option<String> {
+    None
+}
+
+// القاعدة مقفولة بكتابة؟ بنشوف النتيجة اللي بيرجعها الـcheckpoint نفسه (busy)،
+// مش مجرد إن النداء رجع خطأ. ومفيش ملف WAL متبقي = مفيش قفل يستاهل المنع.
+fn db_write_locked(db: &Path) -> bool {
+    let mut wal = db.as_os_str().to_os_string();
+    wal.push("-wal");
+    if !PathBuf::from(wal).is_file() {
+        return false;
+    }
+    let Ok(conn) = rusqlite::Connection::open(db) else {
+        return false; // مقدرناش نفتح خالص: مش سبب كافي نمنع بيه البرنامج
+    };
+    let _ = conn.busy_timeout(std::time::Duration::from_millis(0));
+    let busy = conn
+        .query_row("PRAGMA wal_checkpoint(TRUNCATE);", [], |r| r.get::<_, i64>(0))
+        .map(|b| b != 0)
+        .unwrap_or(false);
+    let _ = conn.close();
+    busy
 }
 
 // ====================== قراءة الحسابات ======================
@@ -184,6 +217,7 @@ fn view(state: &State<AppState>) -> ViewDto {
         folder: String::new(),
         accounts: Vec::new(),
         locked: false,
+        why: String::new(),
         problem: String::new(),
         ready: false,
     };
@@ -215,8 +249,11 @@ fn view(state: &State<AppState>) -> ViewDto {
     }
     drop(conn);
 
-    if dto.ready && sahl_running(&db) {
-        dto.locked = true;
+    if dto.ready {
+        if let Some(why) = sahl_running(&db) {
+            dto.locked = true;
+            dto.why = why;
+        }
     }
     dto
 }
@@ -260,7 +297,7 @@ fn set_password(state: State<AppState>, role: String, password: String) -> Resul
     if !db.is_file() {
         return Err("مفيش sahl_v2.db في المجلد ده".to_string());
     }
-    if sahl_running(&db) {
+    if sahl_running(&db).is_some() {
         return Err("سهل مفتوح دلوقتي".to_string());
     }
 

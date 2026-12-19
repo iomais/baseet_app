@@ -56,6 +56,12 @@ function draw() {
   drawAccounts();
   el("save").disabled = !view.ready || !selected;
   el("scrim").hidden = !view.locked;
+  const why = el("why");
+  if (why) {
+    const reason = view.locked && view.why ? view.why : "";
+    why.textContent = reason ? "السبب: " + reason : "";
+    why.hidden = !reason;
+  }
   if (view.problem && view.ready) say(view.problem, "bad");
 }
 
