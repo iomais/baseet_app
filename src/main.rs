@@ -1210,7 +1210,11 @@ impl App {
     }
 
     fn submit_add(&mut self, date: &str, amount: &str, notes: &str) -> Result<(), String> {
-        let msg = save_add(&mut self.db, self.add_cur, date, amount, notes)?;
+        // الواجهة النصية لسه بتحط مبلغ الإضافة على خزينة البنك زي الأول
+        let target = bank_like(&self.db).map(Ep::Tr).ok_or(
+            "لا توجد خزينة باسم «خزينة البنك». أضفها أولاً",
+        )?;
+        let msg = save_add(&mut self.db, self.add_cur, target, date, amount, notes)?;
         self.info = msg;
         Ok(())
     }

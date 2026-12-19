@@ -880,7 +880,8 @@ impl Store {
 #[derive(Serialize, Clone)]
 pub struct TxDefaults {
     pub date: String,
-    pub bank: String,
+    // الخزينة الافتراضية في نافذة «إضافة رأس مال»: خزينة البنك
+    pub treasury_key: String,
     // افتراضيات نافذة التحويل: «من» خزينة البنك و«إلى» درج النقدية
     pub from_key: String,
     pub to_key: String,
@@ -905,9 +906,7 @@ impl Store {
         let drawer = crate::treasury::drawer_like(&self.db);
         TxDefaults {
             date: self.sess.session_date.clone(),
-            bank: crate::invoice::default_treasury(&self.db)
-                .map(|id| crate::lists::name_of(&self.db.treasuries, Some(id)))
-                .unwrap_or_default(),
+            treasury_key: bank.map(|id| format!("tr:{}", id)).unwrap_or_default(),
             from_key: bank.map(|id| format!("tr:{}", id)).unwrap_or_default(),
             to_key: drawer.map(|id| format!("tr:{}", id)).unwrap_or_default(),
         }
@@ -916,6 +915,7 @@ impl Store {
     pub fn tx_save_add(
         &mut self,
         cur: Option<u32>,
+        treasury: &str,
         date: &str,
         amount: &str,
         notes: &str,
@@ -925,8 +925,9 @@ impl Store {
         } else {
             "إضافة حركة خزينة".to_string()
         };
+        let target = ep_parse(treasury).ok_or("اختر الخزينة من القائمة")?;
         self.undoable(label, |s| {
-            let msg = save_add(&mut s.db, cur, date, amount, notes)?;
+            let msg = save_add(&mut s.db, cur, target, date, amount, notes)?;
             s.persist()?;
             Ok(msg)
         })

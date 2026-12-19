@@ -556,11 +556,19 @@ pub fn tx_detail(db: &Db, no: u32) -> Option<TxDto> {
     })
 }
 
-// إضافة مبلغ للبنك (أو تعديل حركة إضافة موجودة)
-pub fn save_add(db: &mut Db, cur: Option<u32>, date: &str, amount: &str, notes: &str) -> Result<String, String> {
-    let bank = bank_treasury(db).ok_or(
-        "لا توجد خزينة باسم «خزينة البنك». أضفها أولاً من تبويب البيانات الأساسية",
-    )?;
+// إضافة رأس مال على الخزينة المختارة (أو تعديل حركة إضافة موجودة)
+pub fn save_add(
+    db: &mut Db,
+    cur: Option<u32>,
+    target: Ep,
+    date: &str,
+    amount: &str,
+    notes: &str,
+) -> Result<String, String> {
+    let Ep::Tr(tid) = target else {
+        return Err("اختر الخزينة اللي المبلغ هيتضاف عليها".into());
+    };
+    ep_check(db, target)?;
     let d = parse_date(date).ok_or("التاريخ غير صحيح (مثال: 2026-11-12)")?;
     let amt = parse_num(amount)
         .filter(|a| *a > 0.0)
@@ -569,6 +577,7 @@ pub fn save_add(db: &mut Db, cur: Option<u32>, date: &str, amount: &str, notes: 
         if let Some(t) = db.transactions.iter_mut().find(|t| t.no == no) {
             t.date = d.format("%Y-%m-%d").to_string();
             t.amount = amt;
+            t.to = tid;
             t.notes = notes.trim().to_string();
             return Ok("تم تحديث الحركة".to_string());
         }
@@ -578,14 +587,14 @@ pub fn save_add(db: &mut Db, cur: Option<u32>, date: &str, amount: &str, notes: 
         no,
         date: d.format("%Y-%m-%d").to_string(),
         from: None,
-        to: bank,
+        to: tid,
         amount: amt,
         notes: notes.trim().to_string(),
     });
     Ok(format!(
         "تمت إضافة {} إلى {}",
         fmt_money(amt),
-        name_of(&db.treasuries, Some(bank))
+        name_of(&db.treasuries, Some(tid))
     ))
 }
 

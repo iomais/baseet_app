@@ -166,16 +166,19 @@ async function openTxRow(no) {
 }
 
 async function txAddDialog(existing) {
-  const def = existing || (await invoke('tx_defaults'));
-  const { box, err, actions } = dialogShell(existing ? 'تعديل إضافة للبنك' : 'إضافة مبلغ للبنك');
+  const [options, def] = await Promise.all([invoke('tx_options'), invoke('tx_defaults')]);
+  const { box, err, actions } = dialogShell(existing ? 'تعديل إضافة رأس مال' : 'إضافة رأس مال');
+  // الخزينة اللي المبلغ هيتضاف عليها: افتراضي خزينة البنك، ولو بنعدّل حركة قديمة نبدأ بخزينتها
+  const target = txFieldSelect(
+    'الخزينة',
+    options,
+    (existing && existing.to_key) || def.treasury_key || (options[0] && options[0].key)
+  );
   const date = dateField('التاريخ', existing ? existing.date : def.date);
   const amount = field('المبلغ', existing ? existing.amount_text : '');
   const notes = field('ملاحظات', existing ? existing.notes : '');
-  const note = document.createElement('div');
-  note.className = 'dialog-note';
-  note.textContent = 'تُضاف إلى «' + (def.bank || 'خزينة البنك') + '»';
   const frag = document.createDocumentFragment();
-  frag.append(date.wrap, amount.wrap, notes.wrap, note);
+  frag.append(target.wrap, date.wrap, amount.wrap, notes.wrap);
   box.insertBefore(frag, err.nextSibling);
 
   const doDelete = async () => {
@@ -198,6 +201,7 @@ async function txAddDialog(existing) {
       try {
         const msg = await invoke('tx_save_add', {
           cur: existing ? existing.no : null,
+          treasury: target.input.value,
           date: isoOf(date.input),
           amount: amount.input.value,
           notes: notes.input.value,

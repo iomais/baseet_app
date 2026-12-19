@@ -275,11 +275,12 @@ fn tx_defaults(state: State<AppState>) -> Result<TxDefaults, String> {
 fn tx_save_add(
     state: State<AppState>,
     cur: Option<u32>,
+    treasury: String,
     date: String,
     amount: String,
     notes: String,
 ) -> Result<String, String> {
-    lock(&state)?.tx_save_add(cur, &date, &amount, &notes)
+    lock(&state)?.tx_save_add(cur, &treasury, &date, &amount, &notes)
 }
 
 #[tauri::command]
