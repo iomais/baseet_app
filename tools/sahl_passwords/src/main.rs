@@ -40,7 +40,11 @@ fn find_db(folder: &std::path::Path) -> Result<PathBuf, String> {
             return Ok(p);
         }
     }
-    Err("مفيش sahl.db (ولا sahl_v2.db) في المجلد ده".to_string())
+    // الرسالة بتقول بحثنا فين، عشان لو القاعدة اتنقلت تاني نعرف نطلب المكان الصح
+    Err(format!(
+        "مفيش sahl.db ولا sahl_v2.db في {} ولا جوه مجلد database ولا جنب البرنامج",
+        folder.display()
+    ))
 }
 
 // حساب واحد زي ما الواجهة بتعرضه
