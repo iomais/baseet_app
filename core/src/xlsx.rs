@@ -57,6 +57,12 @@ fn f_cell_date() -> Format {
     f_cell_right()
 }
 
+// الفلوس: فاصلة آلاف من غير كسور (6,664,500 مش 6,664,500.00)
+fn f_money() -> Format {
+    seg(9.0).set_num_format("#,##0").set_align(FormatAlign::Right)
+}
+
+// الكميات في تقرير المخزن: ممكن تبقى بكسر، فبتفضل بخانتين
 fn f_num() -> Format {
     seg(9.0).set_num_format("#,##0.00").set_align(FormatAlign::Right)
 }
@@ -282,16 +288,16 @@ fn write_xlsx(
         ws.write_string_with_format(row, 1, &r.movement, &f_cell_right())?;
         write_date_cell(ws, row, 2, &r.date, &f_cell_right())?;
         match r.income {
-            Some(v) => { sum_in += v; ws.write_number_with_format(row, 3, z(v), &f_num())?; }
-            None => { ws.write_number_with_format(row, 3, 0.0, &f_num())?; }
+            Some(v) => { sum_in += v; ws.write_number_with_format(row, 3, z(v), &f_money())?; }
+            None => { ws.write_number_with_format(row, 3, 0.0, &f_money())?; }
         }
         match r.outgo {
-            Some(v) => { sum_out += v; ws.write_number_with_format(row, 4, z(v), &f_num())?; }
-            None => { ws.write_number_with_format(row, 4, 0.0, &f_num())?; }
+            Some(v) => { sum_out += v; ws.write_number_with_format(row, 4, z(v), &f_money())?; }
+            None => { ws.write_number_with_format(row, 4, 0.0, &f_money())?; }
         }
         match r.balance {
-            Some(v) => { ws.write_number_with_format(row, 5, z(v), &f_num())?; }
-            None => { ws.write_number_with_format(row, 5, 0.0, &f_num())?; }
+            Some(v) => { ws.write_number_with_format(row, 5, z(v), &f_money())?; }
+            None => { ws.write_number_with_format(row, 5, 0.0, &f_money())?; }
         }
         ws.write_string_with_format(row, 6, &r.account, &f_cell_right())?;
         ws.write_string_with_format(row, 7, &r.notes, &f_cell_right())?;
@@ -319,20 +325,20 @@ fn write_xlsx(
         fit.note(1, &r.movement);
         fit.note_date(2);
         if let Some(v) = r.income {
-            fit.note_num(3, v, 2);
+            fit.note_num(3, v, 0);
         }
         if let Some(v) = r.outgo {
-            fit.note_num(4, v, 2);
+            fit.note_num(4, v, 0);
         }
         if let Some(v) = r.balance {
-            fit.note_num(5, v, 2);
+            fit.note_num(5, v, 0);
         }
         fit.note(6, &r.account);
         fit.note(7, &r.notes);
     }
-    fit.note_num(3, sum_in, 2);
-    fit.note_num(4, sum_out, 2);
-    fit.note_num(5, sum_bal, 2);
+    fit.note_num(3, sum_in, 0);
+    fit.note_num(4, sum_out, 0);
+    fit.note_num(5, sum_bal, 0);
     fit.apply(ws)?;
     wb.save(path)
 }
@@ -411,7 +417,7 @@ pub fn export_statement(
 // التنسيق مأخوذ حرفيًا من الملف المرجعي (تقرير مجمّع بتاريخ 19/12/2026):
 // شرائط أقسام «justagain DIN» 19 أبيض عريض، والباقي «justagain Segoe UI» 9،
 // تظليل صفوف متبادل، عمود رصيد كريمي، إجمالي أخضر، حدود رفيعة CBD5DE،
-// أرقام #,##0 (والرصيد في جدول الخزينة #,##0.00)، والتواريخ تواريخ إكسل حقيقية بتنسيق قصير.
+// أرقام #,##0 (من غير كسور في الفلوس)، والتواريخ تواريخ إكسل حقيقية بتنسيق قصير.
 
 const A_DATE_FILL: u32 = 0xE8EEF4; // شريط التاريخ
 const A_DATE_FONT: u32 = 0x1F3547;
@@ -439,7 +445,6 @@ const A_DEFAULT_ROW_HEIGHT: f64 = 15.0;
 
 // تنسيقات الأرقام المدمجة في إكسل (نفس أرقامها في الملف المرجعي)
 const NUM_INT: u8 = 3; // #,##0
-const NUM_2DP: u8 = 4; // #,##0.00
 const NUM_DATE: u8 = 14; // تاريخ قصير حسب إعدادات الجهاز
 
 fn a_bordered(f: Format) -> Format {
@@ -605,7 +610,7 @@ fn write_treasury_block(ws: &mut Worksheet, mut row: u32, rows: &[Stmt]) -> Resu
         let fill = band_fill(k + 1);
         let d = f_a_data(Al::Right, fill, false, None, false, A_FONT, false);
         let n = |neg: bool| f_a_data(Al::Right, fill, neg, Some(NUM_INT), false, A_FONT, false);
-        let bal_f = |neg: bool| f_a_data(Al::Right, A_BAL_FILL, neg, Some(NUM_2DP), false, A_FONT, false);
+        let bal_f = |neg: bool| f_a_data(Al::Right, A_BAL_FILL, neg, Some(NUM_INT), false, A_FONT, false);
 
         ws.write_number_with_format(
             row,
@@ -837,7 +842,7 @@ fn write_account_xlsx(
             fit.note_num(4, v, 0);
         }
         if let Some(v) = r.balance {
-            fit.note_num(5, v, 2);
+            fit.note_num(5, v, 0);
         }
         fit.note(6, &r.account);
         fit.note(7, &r.notes);
