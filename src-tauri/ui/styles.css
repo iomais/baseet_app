@@ -1672,6 +1672,10 @@ select,
   cursor: pointer;
 }
 .login-eye:hover { background: var(--bg); color: var(--ink); }
+/* عين WebView2 اللي بيحطها هو جوه خانة الباسورد: بتتشال، وبتفضل عين البرنامج وحدها.
+   ده كنترول داخلي في المحرك (Edge/WebView2) مش عنصر في الصفحة، فطريقة شيله CSS بس. */
+.login-pw input::-ms-reveal,
+.login-pw input::-ms-clear { display: none; }
 .login-err {
   display: flex;
   align-items: center;
