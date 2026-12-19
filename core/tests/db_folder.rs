@@ -128,3 +128,26 @@ fn legacy_settings_password_moves_to_db_and_file_is_trimmed() {
     let auth = sahl_core::db::load_auth(&conn).unwrap();
     assert_eq!(auth.admin_hash, "h");
 }
+
+// النسخة الحالية عند المستخدم: الأسماء القديمة جوه مجلد database بتتحول للأسماء الجديدة
+#[test]
+fn old_names_inside_database_are_renamed() {
+    let root = tmp("rename");
+    let dir = root.join(DB_DIR);
+    fs::create_dir_all(&dir).unwrap();
+    let old_db = dir.join("sahl_v2.db");
+    make_db(&old_db);
+    let old_match = dir.join("sahl_v2_matching.db");
+    fs::write(&old_match, "matching").unwrap();
+
+    let paths = migrate_db_dir_at(&root);
+    assert_eq!(paths.db, dir.join(DB_FILE), "المسار الجديد: {}", paths.warning);
+    assert_eq!(paths.matching, dir.join(MATCHING_DB_FILE));
+    assert!(paths.db.is_file());
+    assert!(paths.matching.is_file());
+    assert!(!old_db.exists(), "الاسم القديم لسه موجود");
+    assert!(!old_match.exists(), "اسم matching القديم لسه موجود");
+
+    let conn = open_db(paths.db.to_str().unwrap()).unwrap();
+    assert!(load_db(&conn).unwrap().items.iter().any(|i| i.name == "صنف القاعدة"));
+}

@@ -19,7 +19,7 @@ use crate::settings::{load_settings, NameAccount, NameItem, NamePerson, NamesFil
 pub struct Store {
     pub db: Db,
     pub settings: Settings,
-    // آخر استيراد من matching: بيتقري من ملف ذاكرته (sahl_v2_matching.db) جنب قاعدة البيانات
+    // آخر استيراد من matching: بيتقري من قاعدة ذاكرته (sahl_matching.db) جوه مجلد database
     pub matching: Option<crate::settings::MatchingImport>,
     pub sess: InvSession,
     // ستاك التراجع العام (في الذاكرة، ٢٠ خطوة)

@@ -77,7 +77,7 @@ pub struct Auth {
 // آخر استيراد من matching: وقته، والملف، وبصمات الأيام اللي اتستوردت.
 // بصمة اليوم = اليوم + نوع الفاتورة (شراء/بيع)، مش تفاصيل السطور: أي يوم اتستورد
 // بيتجاهل بالكامل بعد كده حتى لو اتغيرت فيه كمية أو سعر أو تاريخ سطر.
-// (مكانه: ملف ذاكرة الاستيراد sahl_v2_matching.db — شوف crate::matching_db)
+// (مكانه: قاعدة بيانات ذاكرة الاستيراد sahl_matching.db جوه مجلد database — شوف crate::matching_db)
 #[derive(Default, Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct MatchingImport {
     #[serde(default)]

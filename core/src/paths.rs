@@ -3,10 +3,14 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 // قاعدة البيانات الأساسية (SQLite).
-pub const DB_FILE: &str = "sahl_v2.db";
+pub const DB_FILE: &str = "sahl.db";
+
+// الأسماء القديمة (اتغيّرت لـ sahl.db / sahl_matching.db): بتتنقل للأسماء الجديدة أول تشغيل
+pub const LEGACY_DB_FILE: &str = "sahl_v2.db";
 
 // ذاكرة استيراد matching في قاعدة بيانات لوحدها (برضه جوه مجلد database)
-pub const MATCHING_DB_FILE: &str = "sahl_v2_matching.db";
+pub const MATCHING_DB_FILE: &str = "sahl_matching.db";
+pub const LEGACY_MATCHING_DB_FILE: &str = "sahl_v2_matching.db";
 
 // كل ملفات قواعد البيانات جوه المجلد ده جنب ملف التشغيل
 pub const DB_DIR: &str = "database";
@@ -91,58 +95,75 @@ fn same_bytes(a: &Path, b: &Path) -> bool {
 // والبرنامج بيكمّل شغل من المكان القديم (عمره ما بيفتح قاعدة فاضية).
 pub fn migrate_db_dir_at(base: &Path) -> DbPaths {
     let dir = base.join(DB_DIR);
-    let legacy_db = base.join(DB_FILE);
-    let legacy_match = base.join(MATCHING_DB_FILE);
+    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S").to_string();
     let new_db = dir.join(DB_FILE);
     let new_match = dir.join(MATCHING_DB_FILE);
-    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S").to_string();
+    let dir_legacy_db = dir.join(LEGACY_DB_FILE);
+    let dir_legacy_match = dir.join(LEGACY_MATCHING_DB_FILE);
+    let root_db = base.join(DB_FILE);
+    let root_legacy_db = base.join(LEGACY_DB_FILE);
+    let root_match = base.join(MATCHING_DB_FILE);
+    let root_legacy_match = base.join(LEGACY_MATCHING_DB_FILE);
 
-    let fallback = |warning: String| DbPaths {
-        dir: base.to_path_buf(),
-        db: legacy_db.clone(),
-        matching: legacy_match.clone(),
-        moved: false,
-        warning,
-    };
-
+    // مش قادرين نعمل المجلد؟ بنكمّل من الجذر زي الأول
     if let Err(e) = fs::create_dir_all(&dir) {
-        return fallback(format!(
-            "تعذّر إنشاء مجلد قاعدة البيانات {}: {}",
-            dir.display(),
-            e
-        ));
-    }
-
-    // القاعدة في المجلد الجديد موجودة؟ هي اللي بتحكم،
-    // وأي نسخة قديمة في الجذر بتتغيّر تسميتها (مش بتتمسح أبدًا).
-    if new_db.is_file() {
-        let mut warning = String::new();
-        for old in [&legacy_db, &legacy_match] {
-            let mut all: Vec<PathBuf> = vec![old.clone()];
-            for s in ["-wal", "-shm"] {
-                all.push(side(old, s));
-            }
-            for f in all {
-                if !f.is_file() {
-                    continue;
-                }
-                let target = old_name(&f, &stamp);
-                if fs::rename(&f, &target).is_err() {
-                    warning = format!("تعذّر تغيير اسم النسخة القديمة {}", f.display());
-                }
-            }
-        }
+        let db = if root_db.is_file() { root_db } else { root_legacy_db };
+        let matching = if root_match.is_file() { root_match } else { root_legacy_match };
         return DbPaths {
-            dir,
-            db: new_db,
-            matching: new_match,
+            dir: base.to_path_buf(),
+            db,
+            matching,
             moved: false,
-            warning,
+            warning: format!("تعذّر إنشاء مجلد قاعدة البيانات {}: {}", dir.display(), e),
         };
     }
 
-    // مفيش قاعدة جديدة ومفيش قاعدة قديمة: تثبيت جديد
-    if !legacy_db.is_file() {
+    // 1) الأسماء القديمة اللي جوه database بتتحول للأسماء الجديدة
+    for (old, new) in [(&dir_legacy_db, &new_db), (&dir_legacy_match, &new_match)] {
+        if !old.is_file() {
+            continue;
+        }
+        if new.is_file() {
+            // الجديد موجود: هو الأصل، والقديم بيتغيّر اسمه (مش بيتمسح)
+            let _ = fs::rename(old, old_name(old, &stamp));
+            for sfx in ["-wal", "-shm"] {
+                let o = side(old, sfx);
+                if o.is_file() {
+                    let _ = fs::rename(&o, old_name(&o, &stamp));
+                }
+            }
+            continue;
+        }
+        if let Err(e) = safe_move_set(base, old, new, &stamp) {
+            // فشل التغيير: بنكمّل بالأسماء القديمة اللي في المجلد
+            let matching = if dir_legacy_match.is_file() {
+                dir_legacy_match.clone()
+            } else {
+                new_match.clone()
+            };
+            return DbPaths {
+                dir,
+                db: old.clone(),
+                matching,
+                moved: false,
+                warning: e,
+            };
+        }
+    }
+
+    // 2) القاعدة الجديدة موجودة خلاص: أي نسخة سايبة في الجذر بتتغيّر تسميتها (مش بتتمسح)
+    if new_db.is_file() {
+        for old in [&root_db, &root_legacy_db, &root_match, &root_legacy_match] {
+            if old.is_file() {
+                let _ = fs::rename(old, old_name(old, &stamp));
+            }
+            for sfx in ["-wal", "-shm"] {
+                let o = side(old, sfx);
+                if o.is_file() {
+                    let _ = fs::rename(&o, old_name(&o, &stamp));
+                }
+            }
+        }
         return DbPaths {
             dir,
             db: new_db,
@@ -152,69 +173,34 @@ pub fn migrate_db_dir_at(base: &Path) -> DbPaths {
         };
     }
 
-    // ملفات النقل: (الأصل، الجديد) — اللي موجود بس، ومايتكتبش فوق حاجة موجودة
-    let mut pairs: Vec<(PathBuf, PathBuf)> = Vec::new();
-    for (old, new) in [(&legacy_db, &new_db), (&legacy_match, &new_match)] {
-        pairs.push((old.clone(), new.clone()));
-        for s in ["-wal", "-shm"] {
-            pairs.push((side(old, s), side(new, s)));
-        }
+    // 3) مفيش قاعدة في المجلد: ننقلها من الجذر (بالاسم القديم أو الجديد)
+    let src_db = if root_db.is_file() { root_db } else { root_legacy_db };
+    let src_match = if root_match.is_file() { root_match } else { root_legacy_match };
+    if !src_db.is_file() {
+        // تثبيت جديد
+        return DbPaths {
+            dir,
+            db: new_db,
+            matching: new_match,
+            moved: false,
+            warning: String::new(),
+        };
     }
-    pairs.retain(|(s, d)| s.is_file() && !d.exists());
-
-    let undo = |pairs: &Vec<(PathBuf, PathBuf)>| {
-        for (_, d) in pairs {
-            let _ = fs::remove_file(d);
-        }
-    };
-
-    // 1) نسخة أمان الأول
-    let safe = base
-        .join(BACKUP_DIR)
-        .join(format!("before-database-folder-{}", stamp));
-    if fs::create_dir_all(&safe).is_err() {
-        return fallback("تعذّر عمل نسخة أمان قبل نقل قاعدة البيانات، ففضلنا في المكان القديم".into());
+    if let Err(e) = safe_move_set(base, &src_db, &new_db, &stamp) {
+        return DbPaths {
+            dir: base.to_path_buf(),
+            db: src_db,
+            matching: src_match,
+            moved: false,
+            warning: e,
+        };
     }
-    for (src, _) in &pairs {
-        if let Some(n) = src.file_name() {
-            if fs::copy(src, safe.join(n)).is_err() {
-                return fallback(format!(
-                    "تعذّر عمل نسخة أمان من {}، ففضلنا في المكان القديم",
-                    src.display()
-                ));
-            }
-        }
-    }
-
-    // 2) نسخ جوه مجلد database
-    for (src, dst) in &pairs {
-        if fs::copy(src, dst).is_err() {
-            undo(&pairs);
-            return fallback(format!(
-                "تعذّر نسخ {} إلى مجلد قاعدة البيانات، ففضلنا في المكان القديم",
-                src.display()
-            ));
-        }
-    }
-
-    // 3) تحقق إن اللي اتنسخ مطابق للأصل
-    for (src, dst) in &pairs {
-        if !same_bytes(src, dst) {
-            undo(&pairs);
-            return fallback(
-                "النسخة اللي في مجلد قاعدة البيانات مش مطابقة للأصل، ففضلنا في المكان القديم".into(),
-            );
-        }
-    }
-
-    // 4) بعد التحقق بس: مسح الأصل
     let mut warning = String::new();
-    for (src, _) in &pairs {
-        if fs::remove_file(src).is_err() {
-            warning = format!("اتنقلت قاعدة البيانات، بس تعذّر مسح {}", src.display());
+    if src_match.is_file() {
+        if let Err(e) = safe_move_set(base, &src_match, &new_match, &stamp) {
+            warning = e;
         }
     }
-
     DbPaths {
         dir,
         db: new_db,
@@ -222,6 +208,58 @@ pub fn migrate_db_dir_at(base: &Path) -> DbPaths {
         moved: true,
         warning,
     }
+}
+
+// نقل آمن لمجموعة ملفات القاعدة (الملف + -wal + -shm): نسخة أمان ← نسخ ← تحقق ← مسح الأصل.
+// لو أي خطوة فشلت بيمسح النسخ الجزئية وبيرجّع خطأ، والأصل بيفضل زي ما هو.
+fn safe_move_set(base: &Path, src: &Path, dst: &Path, stamp: &str) -> Result<(), String> {
+    let mut pairs: Vec<(PathBuf, PathBuf)> = vec![(src.to_path_buf(), dst.to_path_buf())];
+    for sfx in ["-wal", "-shm"] {
+        pairs.push((side(src, sfx), side(dst, sfx)));
+    }
+    pairs.retain(|(s, d)| s.is_file() && !d.exists());
+    if pairs.is_empty() {
+        return Ok(());
+    }
+    let undo = |pairs: &Vec<(PathBuf, PathBuf)>| {
+        for (_, d) in pairs {
+            let _ = fs::remove_file(d);
+        }
+    };
+
+    let safe = base.join(BACKUP_DIR).join(format!("before-rename-{}", stamp));
+    if fs::create_dir_all(&safe).is_err() {
+        return Err("تعذّر عمل نسخة أمان قبل تغيير أسماء ملفات القاعدة، ففضلنا على الأسماء القديمة".into());
+    }
+    for (s, _) in &pairs {
+        if let Some(n) = s.file_name() {
+            if fs::copy(s, safe.join(n)).is_err() {
+                return Err(format!(
+                    "تعذّر عمل نسخة أمان من {}، ففضلنا على الأسماء القديمة",
+                    s.display()
+                ));
+            }
+        }
+    }
+    for (s, d) in &pairs {
+        if fs::copy(s, d).is_err() {
+            undo(&pairs);
+            return Err(format!(
+                "تعذّر نسخ {}، ففضلنا على الأسماء القديمة",
+                s.display()
+            ));
+        }
+    }
+    for (s, d) in &pairs {
+        if !same_bytes(s, d) {
+            undo(&pairs);
+            return Err("النسخة الجديدة مش مطابقة للأصل، ففضلنا على الأسماء القديمة".into());
+        }
+    }
+    for (s, _) in &pairs {
+        let _ = fs::remove_file(s);
+    }
+    Ok(())
 }
 
 // الاسم المقترح لملف نسخة قاعدة البيانات
@@ -237,5 +275,5 @@ pub fn backup_dir() -> PathBuf {
 
 // نسخة يومية واحدة لكل يوم
 pub fn daily_backup_name(day: &str) -> String {
-    format!("sahl_v2-{}.db", day)
+    format!("sahl-{}.db", day)
 }

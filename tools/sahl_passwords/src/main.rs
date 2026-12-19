@@ -2,7 +2,7 @@
 
 // برنامج صغير جنب سهل: بيعيّن كلمة مرور جديدة لحساب من حسابات سهل.
 //
-// بيشتغل على قاعدة البيانات مباشرة (جدول auth في sahl_v2.db)، وبيستخدم نفس
+// بيشتغل على قاعدة البيانات مباشرة (جدول auth في database/sahl.db)، وبيستخدم نفس
 // دالة البصمة اللي في sahl_core عشان الصيغة تفضل واحدة. الشرح الكامل في
 // docs/password-reset.md.
 //
@@ -17,13 +17,30 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
-// اسم قاعدة بيانات سهل، وملف البرنامج الصغير اللي بيفتكر فيه المجلد
-const DB_FILE: &str = "sahl_v2.db";
+// أسماء قاعدة بيانات سهل (الجديد database/sahl.db، والقديم قبل ما يتغيّر الاسم)،
+// وملف البرنامج الصغير اللي بيفتكر فيه المجلد
+const DB_CANDIDATES: [&str; 4] = [
+    "database/sahl.db",
+    "database/sahl_v2.db",
+    "sahl.db",
+    "sahl_v2.db",
+];
 const SETTINGS_FILE: &str = "sahl_passwords.json";
 
 #[derive(Default)]
 struct AppState {
     folder: Mutex<Option<PathBuf>>,
+}
+
+// مكان قاعدة البيانات جوه مجلد سهل (الجديد الأول، وبعده القديم)
+fn find_db(folder: &std::path::Path) -> Result<PathBuf, String> {
+    for rel in DB_CANDIDATES {
+        let p = folder.join(rel);
+        if p.is_file() {
+            return Ok(p);
+        }
+    }
+    Err("مفيش sahl.db (ولا sahl_v2.db) في المجلد ده".to_string())
 }
 
 // حساب واحد زي ما الواجهة بتعرضه
@@ -293,10 +310,7 @@ fn set_password(state: State<AppState>, role: String, password: String) -> Resul
     let Some(folder) = current_folder(&state) else {
         return Err("اختار مجلد سهل".to_string());
     };
-    let db = folder.join(DB_FILE);
-    if !db.is_file() {
-        return Err("مفيش sahl_v2.db في المجلد ده".to_string());
-    }
+    let db = find_db(&folder)?;
     if sahl_running(&db).is_some() {
         return Err("سهل مفتوح دلوقتي".to_string());
     }

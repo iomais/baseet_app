@@ -40,7 +40,7 @@ fn daily_backup_once_per_day_and_holds_old_data() {
 
     let first = backup::daily(&conn, &backups, "2026-12-15").unwrap();
     assert!(first.is_some(), "أول نسخة في اليوم لازم تتعمل");
-    assert!(backups.join("sahl_v2-2026-12-15.db").exists());
+    assert!(backups.join("sahl-2026-12-15.db").exists());
 
     // نفس اليوم تاني: مفيش نسخة زيادة
     assert!(backup::daily(&conn, &backups, "2026-12-15").unwrap().is_none());
@@ -51,7 +51,7 @@ fn daily_backup_once_per_day_and_holds_old_data() {
 
     // النسخة لسه فيها القيمة القديمة (10) — يعني الاسترجاع هيرجّعها
     let src = rusqlite::Connection::open_with_flags(
-        backups.join("sahl_v2-2026-12-15.db"),
+        backups.join("sahl-2026-12-15.db"),
         rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
     )
     .unwrap();
