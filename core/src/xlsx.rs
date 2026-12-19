@@ -322,8 +322,6 @@ const A_TEXT_FONT: u32 = 0x2D3748;
 const A_NEG_FONT: u32 = 0xB03A2E; // الأرقام السالبة
 const A_BORDER: u32 = 0xCBD5DE;
 
-const TITLE_REDUCTION: f64 = 7.0; // تصغير خط العناوين الرئيسية (بالنقاط)
-const MIN_TITLE_SIZE: f64 = 8.0;
 const NOTES_MAX_PX: f64 = 360.0; // أقصى عرض لعمود الملاحظات
 const EXTRA_PADDING_PX: f64 = 10.0; // 5 بكسل يمين + 5 بكسل يسار
 const INNER_MARGIN_PX: f64 = 4.0; // هامش إكسل الداخلي
@@ -343,9 +341,9 @@ fn a_bordered(f: Format) -> Format {
         .set_border_right_color(Color::RGB(A_BORDER))
 }
 
-// شريط قسم: نفس حجم المصدر ناقص 7 نقاط (14 → 8)، بحد أدنى 8
+// شريط قسم: حجم ثابت 18 عريض
 fn f_bar() -> Format {
-    let size = (14.0 - TITLE_REDUCTION).max(MIN_TITLE_SIZE);
+    let size = 18.0;
     Format::new()
         .set_font_name("justagain DIN")
         .set_font_size(size)
@@ -543,7 +541,7 @@ fn band_fill(data_index: usize) -> u32 {
 }
 
 fn bar(ws: &mut Worksheet, row: u32, last_col: u16, text: &str) -> Result<(), XlsxError> {
-    ws.set_row_height(row, 26.0)?;
+    ws.set_row_height(row, 30.0)?;
     ws.merge_range(row, 0, row, last_col, text, &f_bar())?;
     Ok(())
 }
