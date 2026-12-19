@@ -165,7 +165,49 @@ function renderInvoice(v) {
     body.appendChild(tr);
   });
   el('inv-empty').hidden = v.lines.length > 0;
+  paintFillerRows();
 }
+
+// ====================== سطور فاضية للعرض ======================
+// المساحة الفاضية تحت أصناف الفاتورة بتتملى بسطور وهمية زي الأكسيل، بألوان متبادلة،
+// عشان يبان إن المكان ده محجوز لأسماء الأصناف. السطور دي للعرض بس:
+// مش inputs، مش بتتحفظ، ومش داخلة في أي حساب.
+function paintFillerRows() {
+  const body = el('inv-lines');
+  if (!body) return;
+  const wrap = body.closest ? body.closest('.inv-body') : null;
+  if (!wrap) return;
+  body.querySelectorAll('tr.filler').forEach((tr) => tr.remove());
+  const real = body.querySelectorAll('tr.line');
+  // ارتفاع السطر الحقيقي، ولو الجدول فاضي بناخد ارتفاع افتراضي
+  const rowH = real.length ? Math.round(real[0].getBoundingClientRect().height) : 31;
+  if (!(rowH > 0)) return;
+  const head = wrap.querySelector('thead');
+  const emptyBox = el('inv-empty');
+  const emptyH = emptyBox && !emptyBox.hidden ? emptyBox.offsetHeight : 0;
+  const avail = wrap.clientHeight - (head ? head.offsetHeight : 0) - emptyH;
+  const want = Math.floor(avail / rowH) - real.length;
+  for (let i = 0; i < want; i++) {
+    const tr = document.createElement('tr');
+    const pos = real.length + i;
+    tr.className = 'filler' + (pos % 2 === 1 ? ' alt' : '');
+    tr.style.height = rowH + 'px';
+    const td = document.createElement('td');
+    td.colSpan = 6;
+    tr.appendChild(td);
+    body.appendChild(tr);
+  }
+}
+
+// لو النافذة اتغيّرت، عدد السطور بيتظبط من جديد
+let fillerTimer = null;
+window.addEventListener('resize', () => {
+  if (fillerTimer) clearTimeout(fillerTimer);
+  fillerTimer = setTimeout(() => {
+    const inv = el('view-invoice');
+    if (inv && !inv.hidden) paintFillerRows();
+  }, 150);
+});
 
 // ====================== الترويسة ======================
 

@@ -810,6 +810,11 @@ html, body { font-size: 13.5px; background: var(--bg); }
 .inv-table tbody tr { border-bottom: 1px solid var(--line); }
 .inv-table tbody tr:nth-child(even) { background: #fcfcf8; }
 .inv-table tbody tr:hover { background: var(--green-soft); }
+/* سطور فاضية للعرض بس (زي الأكسيل) — بتتبادل نفس لون السطور الحقيقية */
+.inv-table tbody tr.filler { background: #fffdf9; cursor: default; }
+.inv-table tbody tr.filler.alt { background: #f2f1e7; }
+.inv-table tbody tr.filler:hover { background: #fffdf9; }
+.inv-table tbody tr.filler.alt:hover { background: #f2f1e7; }
 .inv-table td { padding: 7px 10px; font-size: 13px; }
 .inv-table td.c-item { font-weight: 600; }
 
