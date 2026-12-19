@@ -134,36 +134,52 @@ fn num_text(v: f64, decimals: usize) -> String {
     out
 }
 
+// ====================== عروض الأعمدة ======================
+// عرض العمود بيتحسب من عرض النص الحقيقي بخط الخلية (مش من عدد الحروف)، وبعدين
+// بيتحوّل لوحدات عرض إكسل: الوحدة = عرض الرقم «0» في خط الورقة الافتراضي (Calibri 11)
+// = 7 بكسل، وإكسل بيحسب البكسلات = العرض*7 + 5.
+const COL_MARGIN_PX: f64 = 4.0; // مسافة متساوية يمين وشمال النص
+const MIN_COL_PX: f64 = 44.0; // أضيق عمود مسموح
+
 struct ColFit {
-    max: [usize; 8],
+    max_px: [f64; 8],
 }
 
 impl ColFit {
     fn new() -> Self {
-        ColFit { max: [0; 8] }
+        ColFit { max_px: [0.0; 8] }
     }
     fn note(&mut self, c: usize, text: &str) {
-        let n = text.chars().count();
-        if n > self.max[c] {
-            self.max[c] = n;
+        self.note_styled(c, text, false);
+    }
+    fn note_bold(&mut self, c: usize, text: &str) {
+        self.note_styled(c, text, true);
+    }
+    fn note_styled(&mut self, c: usize, text: &str, bold: bool) {
+        let w = crate::fontmetrics::width_px(text, 12.0, bold);
+        if w > self.max_px[c] {
+            self.max_px[c] = w;
         }
     }
     fn note_num(&mut self, c: usize, v: f64, decimals: usize) {
-        let t = num_text(v, decimals);
-        self.note(c, &t);
+        self.note(c, &num_text(v, decimals));
+    }
+    fn note_num_bold(&mut self, c: usize, v: f64, decimals: usize) {
+        self.note_bold(c, &num_text(v, decimals));
     }
     // التاريخ في إكسل بيتعرض 00/00/0000
     fn note_date(&mut self, c: usize) {
         self.note(c, "00/00/0000");
     }
     fn apply(&self, ws: &mut Worksheet) -> Result<(), XlsxError> {
-        for (c, n) in self.max.iter().enumerate() {
-            if *n == 0 {
+        for (c, px) in self.max_px.iter().enumerate() {
+            if *px <= 0.0 {
                 continue;
             }
-            let w = (*n as f64 + 2.0).clamp(6.0, 60.0);
-            // rust_xlsxwriter بيخزّن العرض بزيادة 0.7109375 عن القيمة المطلوبة
-            ws.set_column_width(c as u16, (w - 0.7109375).max(0.1))?;
+            let total_px = (*px + 2.0 * COL_MARGIN_PX).ceil().max(MIN_COL_PX);
+            // إكسل: البكسل = العرض*7 + 5، والمكتبة بتزود 0.7109375 وقت الكتابة
+            let units = (total_px - 5.0) / 7.0 - 0.7109375;
+            ws.set_column_width(c as u16, units.max(0.1))?;
         }
         Ok(())
     }
@@ -233,7 +249,7 @@ fn write_stock_xlsx(
     // عرض كل عمود على قد أطول نص جواه
     let mut fit = ColFit::new();
     for (c, h) in heads.iter().enumerate() {
-        fit.note(c, h);
+        fit.note_bold(c, h);
     }
     for (k, r) in rows.iter().enumerate() {
         fit.note(0, &(k + 1).to_string());
@@ -243,10 +259,10 @@ fn write_stock_xlsx(
             fit.note_num(c, v, 0);
         }
     }
-    fit.note_num(3, s_open, 0);
-    fit.note_num(4, s_sales, 0);
-    fit.note_num(5, s_buy, 0);
-    fit.note_num(6, s_bal, 0);
+    fit.note_num_bold(3, s_open, 0);
+    fit.note_num_bold(4, s_sales, 0);
+    fit.note_num_bold(5, s_buy, 0);
+    fit.note_num_bold(6, s_bal, 0);
     fit.apply(ws)?;
     wb.save(path)
 }
@@ -315,7 +331,7 @@ fn write_xlsx(
     // عرض كل عمود على قد أطول نص جواه
     let mut fit = ColFit::new();
     for (c, h) in heads.iter().enumerate() {
-        fit.note(c, h);
+        fit.note_bold(c, h);
     }
     for r in rows.iter() {
         fit.note(0, &r.serial.to_string());
@@ -333,9 +349,9 @@ fn write_xlsx(
         fit.note(6, &r.account);
         fit.note(7, &r.notes);
     }
-    fit.note_num(3, sum_in, 0);
-    fit.note_num(4, sum_out, 0);
-    fit.note_num(5, sum_bal, 0);
+    fit.note_num_bold(3, sum_in, 0);
+    fit.note_num_bold(4, sum_out, 0);
+    fit.note_num_bold(5, sum_bal, 0);
     fit.apply(ws)?;
     wb.save(path)
 }
@@ -830,10 +846,10 @@ fn write_account_xlsx(
     // عرض كل عمود على قد أطول نص جواه (الاتنين جدولين + عناوينهم)
     let mut fit = ColFit::new();
     for (c, h) in TREASURY_HEADS.iter().enumerate() {
-        fit.note(c, h);
+        fit.note_bold(c, h);
     }
     for (c, h) in STOCK_HEADS.iter().enumerate() {
-        fit.note(c, h);
+        fit.note_bold(c, h);
     }
     for r in drawer_rows.iter().chain(bank_rows.iter()) {
         fit.note(0, &r.serial.to_string());
@@ -854,9 +870,11 @@ fn write_account_xlsx(
     for (k, r) in stock_rows.iter().enumerate() {
         fit.note(0, &(k + 1).to_string());
         fit.note(1, &r.name);
-        for (c, v) in [(2usize, r.opening), (3, r.sales), (4, r.purchases), (5, r.balance)] {
-            fit.note_num(c, v, 0);
-        }
+        fit.note_num(2, r.opening, 0);
+        fit.note_num(3, r.sales, 0);
+        fit.note_num(4, r.purchases, 0);
+        // عمود الرصيد في جدول المخزن عريض في الشيت
+        fit.note_num_bold(5, r.balance, 0);
     }
     // سطر الإجمالي في كل جدول خزينة: مجموعه ممكن يكون أطول من أي صف
     for rows in [&drawer_rows, &bank_rows] {
@@ -872,9 +890,9 @@ fn write_account_xlsx(
                 last = v;
             }
         }
-        fit.note_num(3, s_in, 0);
-        fit.note_num(4, s_out, 0);
-        fit.note_num(5, last, 0);
+        fit.note_num_bold(3, s_in, 0);
+        fit.note_num_bold(4, s_out, 0);
+        fit.note_num_bold(5, last, 0);
     }
     fit.apply(ws)?;
     wb.save(path)
