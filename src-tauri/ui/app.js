@@ -399,24 +399,37 @@ function isoOf(input) {
   return dmyToIso(input.value) || input.dataset.iso || '';
 }
 
-// تأكيد جوه البرنامج بدل نافذة المتصفح (نقطة ٩)
+// تأكيد جوه البرنامج بدل نافذة المتصفح (نقطة ٩).
+// النافذة دي طبقة لوحدها فوق أي نافذة مفتوحة، مش بتاخد مكان نافذة البرنامج:
+// «إلغاء» بيشيل الطبقة وبس، فالنموذج اللي تحتها بيفضل مفتوح بقيمه زي ما هو.
 function confirmDialog(title, text, okLabel) {
   return new Promise((resolve) => {
-    const { box, err, actions } = dialogShell(title);
+    const layer = document.createElement('div');
+    layer.className = 'backdrop confirm-layer';
+    // لو فيه نافذة مفتوحة تحتها التعتيم بيبقى أخف عشان مايبقاش أسود مرتين
+    if (!el('backdrop').hidden) layer.classList.add('over-dialog');
+
+    const box = document.createElement('div');
+    box.className = 'dialog';
+    const h = document.createElement('h2');
+    h.textContent = title;
     const note = document.createElement('div');
     note.className = 'dialog-note';
     note.textContent = text;
-    box.insertBefore(note, err.nextSibling);
+    const actions = document.createElement('div');
+    actions.className = 'dialog-actions';
+
+    const done = (ok) => {
+      layer.remove();
+      resolve(ok);
+    };
     actions.append(
-      button('إلغاء', '', () => {
-        closeDialog();
-        resolve(false);
-      }),
-      button(okLabel || 'تأكيد', 'danger', () => {
-        closeDialog();
-        resolve(true);
-      })
+      button('إلغاء', '', () => done(false)),
+      button(okLabel || 'تأكيد', 'danger', () => done(true))
     );
+    box.append(h, note, actions);
+    layer.appendChild(box);
+    document.body.appendChild(layer);
   });
 }
 

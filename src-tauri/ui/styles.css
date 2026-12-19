@@ -232,6 +232,8 @@ body.ptr-dragging, body.ptr-dragging * { cursor: grabbing !important; user-selec
   z-index: 40;
 }
 .backdrop[hidden] { display: none; }
+/* طبقة التأكيد فوق نافذة مفتوحة: تعتيم أخف عشان مايبقاش أسود مرتين */
+.backdrop.confirm-layer.over-dialog { background: rgba(20, 32, 26, .18); }
 
 .dialog {
   width: 460px;
