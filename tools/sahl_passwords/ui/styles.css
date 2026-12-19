@@ -78,6 +78,8 @@ body{
   position:fixed; inset:0; background:rgba(20,28,42,.38);
   display:flex; align-items:center; justify-content:center;
 }
+/* hidden لازم تغلب display:flex، وإلا الستارة تفضل ظاهرة على طول */
+.scrim[hidden]{display:none}
 .dialog{
   width:430px; background:#fff; border-radius:12px; padding:22px 22px 18px;
   box-shadow:0 20px 50px rgba(15,25,45,.28); border:1px solid #e6e9ef;
