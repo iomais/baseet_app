@@ -97,6 +97,75 @@ fn z(v: f64) -> f64 {
     if v == 0.0 { 0.0 } else { v }
 }
 
+// ====================== عرض الأعمدة على قد المحتوى ======================
+// كل عمود بياخد عرض أطول نص جواه (زي ما إكسل بيعرضه: فاصلة آلاف وكسور حسب
+// تنسيق العمود)، + هامش صغير، وبحد أدنى عشان العناوين القصيرة تفضل مقروءة.
+
+fn num_text(v: f64, decimals: usize) -> String {
+    let neg = v < 0.0;
+    let s = if decimals > 0 {
+        format!("{:.*}", decimals, v.abs())
+    } else {
+        format!("{:.0}", v.abs())
+    };
+    let (int_part, frac) = if let Some((a, b)) = s.split_once('.') {
+        (a.to_string(), Some(b.to_string()))
+    } else {
+        (s.clone(), None)
+    };
+    let mut rev = String::new();
+    for (i, ch) in int_part.chars().rev().enumerate() {
+        if i > 0 && i % 3 == 0 {
+            rev.push(',');
+        }
+        rev.push(ch);
+    }
+    let mut out: String = rev.chars().rev().collect();
+    if let Some(f) = frac {
+        out.push('.');
+        out.push_str(&f);
+    }
+    if neg {
+        out.insert(0, '-');
+    }
+    out
+}
+
+struct ColFit {
+    max: [usize; 8],
+}
+
+impl ColFit {
+    fn new() -> Self {
+        ColFit { max: [0; 8] }
+    }
+    fn note(&mut self, c: usize, text: &str) {
+        let n = text.chars().count();
+        if n > self.max[c] {
+            self.max[c] = n;
+        }
+    }
+    fn note_num(&mut self, c: usize, v: f64, decimals: usize) {
+        let t = num_text(v, decimals);
+        self.note(c, &t);
+    }
+    // التاريخ في إكسل بيتعرض 00/00/0000
+    fn note_date(&mut self, c: usize) {
+        self.note(c, "00/00/0000");
+    }
+    fn apply(&self, ws: &mut Worksheet) -> Result<(), XlsxError> {
+        for (c, n) in self.max.iter().enumerate() {
+            if *n == 0 {
+                continue;
+            }
+            let w = (*n as f64 + 2.0).clamp(6.0, 60.0);
+            // rust_xlsxwriter بيخزّن العرض بزيادة 0.7109375 عن القيمة المطلوبة
+            ws.set_column_width(c as u16, (w - 0.7109375).max(0.1))?;
+        }
+        Ok(())
+    }
+}
+
 fn setup_sheet(ws: &mut rust_xlsxwriter::Worksheet, name: &str) -> Result<(), XlsxError> {
     ws.set_name(name)?;
     ws.set_right_to_left(true);
@@ -158,10 +227,24 @@ fn write_stock_xlsx(
         ws.write_number_with_format(tr, (3 + c) as u16, z(*v), &f_total())?;
     }
 
-    // العرض في rust_xlsxwriter بيزيد 0.71 عن اللي بيتخزن، فبنطرحه عشان يطابق ملف القديم بالظبط
-    for (c, w) in [5.5703125, 13.0, 25.0, 12.5, 10.0, 10.0, 12.5].iter().enumerate() {
-        ws.set_column_width(c as u16, w - 0.7109375)?;
+    // عرض كل عمود على قد أطول نص جواه
+    let mut fit = ColFit::new();
+    for (c, h) in heads.iter().enumerate() {
+        fit.note(c, h);
     }
+    for (k, r) in rows.iter().enumerate() {
+        fit.note(0, &(k + 1).to_string());
+        fit.note(1, &r.code.to_string());
+        fit.note(2, &r.name);
+        for (c, v) in [(3usize, r.opening), (4, r.sales), (5, r.purchases), (6, r.balance)] {
+            fit.note_num(c, v, 2);
+        }
+    }
+    fit.note_num(3, s_open, 2);
+    fit.note_num(4, s_sales, 2);
+    fit.note_num(5, s_buy, 2);
+    fit.note_num(6, s_bal, 2);
+    fit.apply(ws)?;
     wb.save(path)
 }
 
@@ -226,9 +309,31 @@ fn write_xlsx(
     ws.write_string_with_format(tr, 6, "", &f_total())?;
     ws.write_string_with_format(tr, 7, "", &f_total())?;
 
-    for (c, w) in [5.5703125, 15.0, 12.5, 12.5, 12.5, 12.5, 15.875, 33.125].iter().enumerate() {
-        ws.set_column_width(c as u16, w - 0.7109375)?;
+    // عرض كل عمود على قد أطول نص جواه
+    let mut fit = ColFit::new();
+    for (c, h) in heads.iter().enumerate() {
+        fit.note(c, h);
     }
+    for r in rows.iter() {
+        fit.note(0, &r.serial.to_string());
+        fit.note(1, &r.movement);
+        fit.note_date(2);
+        if let Some(v) = r.income {
+            fit.note_num(3, v, 2);
+        }
+        if let Some(v) = r.outgo {
+            fit.note_num(4, v, 2);
+        }
+        if let Some(v) = r.balance {
+            fit.note_num(5, v, 2);
+        }
+        fit.note(6, &r.account);
+        fit.note(7, &r.notes);
+    }
+    fit.note_num(3, sum_in, 2);
+    fit.note_num(4, sum_out, 2);
+    fit.note_num(5, sum_bal, 2);
+    fit.apply(ws)?;
     wb.save(path)
 }
 
@@ -337,11 +442,6 @@ const NUM_INT: u8 = 3; // #,##0
 const NUM_2DP: u8 = 4; // #,##0.00
 const NUM_DATE: u8 = 14; // تاريخ قصير حسب إعدادات الجهاز
 
-// عروض الأعمدة الثابتة زي الملف المرجعي بالحرف
-const A_COL_WIDTHS: [f64; 8] = [
-    3.5703125, 12.0, 11.5703125, 9.0, 9.0, 9.0, 13.85546875, 19.28515625,
-];
-
 fn a_bordered(f: Format) -> Format {
     f.set_border_top(FormatBorder::Thin)
         .set_border_bottom(FormatBorder::Thin)
@@ -442,11 +542,7 @@ fn setup_account_sheet(ws: &mut Worksheet, name: &str) -> Result<(), XlsxError> 
     ws.set_paper_size(9); // A4
     ws.set_margins(0.4, 0.4, 0.5, 0.5, 0.5, 0.5);
     ws.set_portrait();
-    // rust_xlsxwriter بيخزّن العرض بزيادة 0.7109375 عن القيمة المطلوبة، فبنطرحها
-    // عشان القيمة المحفوظة في الملف تبقى نفس عرض العمود في الملف المرجعي.
-    for (c, w) in A_COL_WIDTHS.iter().enumerate() {
-        ws.set_column_width(c as u16, (w - 0.7109375).max(0.1))?;
-    }
+    // عروض الأعمدة بتتحسب من المحتوى في آخر التصدير (ColFit)
     Ok(())
 }
 
@@ -721,5 +817,56 @@ fn write_account_xlsx(
     bar(ws, row, 7, "الخزينة: البنك")?;
     row += 1;
     write_treasury_block(ws, row, &bank_rows)?;
+
+    // عرض كل عمود على قد أطول نص جواه (الاتنين جدولين + عناوينهم)
+    let mut fit = ColFit::new();
+    for (c, h) in TREASURY_HEADS.iter().enumerate() {
+        fit.note(c, h);
+    }
+    for (c, h) in STOCK_HEADS.iter().enumerate() {
+        fit.note(c, h);
+    }
+    for r in drawer_rows.iter().chain(bank_rows.iter()) {
+        fit.note(0, &r.serial.to_string());
+        fit.note(1, &r.movement);
+        fit.note_date(2);
+        if let Some(v) = r.income {
+            fit.note_num(3, v, 0);
+        }
+        if let Some(v) = r.outgo {
+            fit.note_num(4, v, 0);
+        }
+        if let Some(v) = r.balance {
+            fit.note_num(5, v, 2);
+        }
+        fit.note(6, &r.account);
+        fit.note(7, &r.notes);
+    }
+    for (k, r) in stock_rows.iter().enumerate() {
+        fit.note(0, &(k + 1).to_string());
+        fit.note(1, &r.name);
+        for (c, v) in [(2usize, r.opening), (3, r.sales), (4, r.purchases), (5, r.balance)] {
+            fit.note_num(c, v, 0);
+        }
+    }
+    // سطر الإجمالي في كل جدول خزينة: مجموعه ممكن يكون أطول من أي صف
+    for rows in [&drawer_rows, &bank_rows] {
+        let (mut s_in, mut s_out, mut last) = (0.0, 0.0, 0.0);
+        for r in rows.iter() {
+            if let Some(v) = r.income {
+                s_in += v;
+            }
+            if let Some(v) = r.outgo {
+                s_out += v;
+            }
+            if let Some(v) = r.balance {
+                last = v;
+            }
+        }
+        fit.note_num(3, s_in, 0);
+        fit.note_num(4, s_out, 0);
+        fit.note_num(5, last, 0);
+    }
+    fit.apply(ws)?;
     wb.save(path)
 }
