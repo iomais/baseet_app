@@ -810,8 +810,6 @@ html, body { font-size: 13.5px; background: var(--bg); }
   border-bottom: 1px solid #cfdcd3;
 }
 .inv-table tbody tr { border-bottom: 1px solid var(--line); }
-/* ارتفاع سطر شبكة الفاتورة: بيتحسب في JS عشان المساحة تخلص عند حد سطر (مش نص سطر) */
-#view-invoice .inv-table tbody tr { height: var(--inv-row-h, auto); }
 /* وقت التمرير السطور بتقف على بدايتها بدل ما تتقصّ */
 #view-invoice .inv-body { scroll-snap-type: y proximity; }
 #view-invoice .inv-table tbody tr.line { scroll-snap-align: start; }
@@ -1075,6 +1073,12 @@ html, body { font-size: 13.5px; background: var(--bg); }
 #view-treasury .inv-fields #tx-transfer,
 #view-treasury .inv-fields #tx-add { height: 30px; }
 
+
+/* المساحة الزيادة بعد آخر سطر كامل في جدول الأصناف بتروح لخانة الملاحظات */
+#view-invoice .inv-body { flex: 0 0 auto; height: auto; min-height: 0; }
+#view-invoice .inv-notes { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+#view-invoice .inv-notes .fld { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+#view-invoice .inv-notes input { height: 100%; min-height: 34px; }
 
 /* التحديد زي النسخة القديمة: السطر أزرق فاتح، والخانة اللي اتحددت مربع أزرق أغمق أصغر من السطر بحوال ٣ بكسل من كل ناحية */
 .inv-table tbody tr.sel-row td { background: #dce6f0; }
