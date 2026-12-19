@@ -191,9 +191,6 @@ async function openSettings(message) {
   };
   const toggleExport = () => (exportBox ? closeExport() : openExport());
 
-  // كلمة مرور الحسابين (المدير والعرض)
-  box.append(settingsRow([settingsButton('كلمة المرور', '', () => openPasswordDialog())], 'half'));
-
   const ready = !!st[0] && !!st[1];
   box.append(
     settingsRow(
@@ -204,6 +201,10 @@ async function openSettings(message) {
       'eq'
     )
   );
+
+  // كلمة المرور في آخر سطر لوحده
+  box.append(settingsRow([settingsButton('كلمة المرور', '', () => openPasswordDialog())], 'half'));
+
 
   if (message) box.appendChild(settingsNote(message));
   // إغلاق تحت في سطر لوحده على الشمال
