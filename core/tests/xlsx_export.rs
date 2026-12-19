@@ -69,7 +69,7 @@ fn export_account_has_three_sections() {
     println!("OUT {}", p.display());
 }
 
-// خطوط التصدير: عنوان الخزينة «justagain DIN» 19 عريض، وعناوين أقسام الحصحصة «justagain DIN» 8 عريض
+// خطوط التصدير: عنوان الخزينة «justagain DIN» 26 عريض، وعناوين أقسام الحصحصة «justagain DIN» 8 عريض (تنسيق السكربت)
 #[test]
 fn every_export_title_uses_din() {
     use std::io::Read;
@@ -108,8 +108,8 @@ fn every_export_title_uses_din() {
 
     let t_fonts = fonts(&p1);
     assert!(
-        t_fonts.iter().any(|(n, sz, b)| n == "justagain DIN" && sz.starts_with("19") && *b),
-        "عنوان تصدير الخزينة لازم «justagain DIN» 19 عريض (26 ناقص 7): {:?}",
+        t_fonts.iter().any(|(n, sz, b)| n == "justagain DIN" && sz.starts_with("26") && *b),
+        "عنوان تصدير الخزينة لازم «justagain DIN» 26 عريض: {:?}",
         t_fonts
     );
     let a_fonts = fonts(&p2);
