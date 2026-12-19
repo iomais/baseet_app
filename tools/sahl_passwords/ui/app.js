@@ -48,31 +48,44 @@ function drawAccounts() {
   });
 }
 
-// النافذة على قد المحتوى: بنقيس آخر عنصر ظاهر ونضبط الطول عليه،
-// والتغيير بيتم بحركة قصيرة بدل ما ينط. ولو الـAPI مش موجود (أو فشل)
-// بنسيب الطول اللي في الإعدادات زي ما هو.
-let fitAnim = null;
-function setWinHeight(h) {
-  const T = window.__TAURI__ || {};
-  const app = T.window || {};
-  if (typeof app.getCurrentWindow !== "function") return;
-  const width = Math.round(window.innerWidth) || 560;
-  const size = T.dpi && T.dpi.LogicalSize ? new T.dpi.LogicalSize(width, h) : { width, height: h };
-  Promise.resolve(app.getCurrentWindow().setSize(size)).catch(() => {});
+// طول النافذة على قد المحتوى.
+// القياس بيتم والمحتوى طوله طبيعي (auto) مش 100%، عشان مايرجعش طول النافذة نفسها.
+function contentHeight() {
+  const win = document.querySelector(".win");
+  if (!win) return 0;
+  const prev = win.style.height;
+  win.style.height = "auto";
+  const h = Math.ceil(win.getBoundingClientRect().height);
+  win.style.height = prev;
+  return h;
 }
 
+// التغيير من ناحية Rust (أمر fit_height) عشان مايتعلّقش بإن النافذة قابلة للسحب
+function setWinHeight(h) {
+  const T = window.__TAURI__ || {};
+  const core = T.core || {};
+  if (typeof core.invoke === "function") {
+    Promise.resolve(core.invoke("fit_height", { height: h })).catch(() => {});
+    return;
+  }
+  const api = (T.window && T.window.getCurrentWindow && T.window.getCurrentWindow()) || null;
+  if (!api || typeof api.setSize !== "function") return;
+  const width = Math.round(window.innerWidth) || 560;
+  const size = T.dpi && T.dpi.LogicalSize ? new T.dpi.LogicalSize(width, h) : { width, height: h };
+  Promise.resolve(api.setSize(size)).catch(() => {});
+}
+
+let fitAnim = null;
 function fitWindow() {
   try {
-    const win = document.querySelector(".win");
-    if (!win) return;
-    const kids = Array.from(win.children).filter((e) => e.offsetHeight > 0);
-    if (!kids.length) return;
-    const pad = parseFloat(getComputedStyle(win).paddingBottom) || 0;
-    const content = Math.ceil(kids[kids.length - 1].getBoundingClientRect().bottom + pad);
+    const content = contentHeight();
     if (!content) return;
-    const chrome = Math.max(0, Math.round(window.outerHeight - window.innerHeight));
+    // أمر Rust بيحدد مساحة المحتوى نفسها، فبنبعت الطول من غير زيادة.
+    // مسار الـJS الاحتياطي بيحدد حجم النافذة كله، فبنزود فرق الشريط.
+    const rust = !!(window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === "function");
+    const chrome = rust ? 0 : Math.max(0, Math.round(window.outerHeight - window.innerHeight));
     const to = content + chrome;
-    const from = Math.round(window.innerHeight);
+    const from = Math.round(window.innerHeight) + chrome;
     if (Math.abs(from - to) < 2) return;
 
     // حركة قصيرة: 180 مللي، بتخفيف في الآخر

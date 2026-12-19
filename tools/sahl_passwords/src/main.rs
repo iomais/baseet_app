@@ -388,6 +388,24 @@ fn set_password(state: State<AppState>, role: String, password: String) -> Resul
     Ok(view(&state))
 }
 
+// طول النافذة على قد المحتوى: بنغيّر الطول من هنا (Rust) عشان مايتعلّقش
+// بإن النافذة قابلة للسحب أو لأ.
+#[tauri::command]
+fn fit_height(window: tauri::Window, height: f64) -> Result<(), String> {
+    let h = height.clamp(240.0, 2000.0);
+    let was = window.is_resizable().unwrap_or(false);
+    if !was {
+        let _ = window.set_resizable(true);
+    }
+    let r = window
+        .set_size(tauri::LogicalSize::new(560.0, h))
+        .map_err(|e| e.to_string());
+    if !was {
+        let _ = window.set_resizable(false);
+    }
+    r
+}
+
 #[tauri::command]
 fn app_close(app: tauri::AppHandle) {
     app.exit(0);
@@ -400,6 +418,7 @@ fn main() {
             state,
             pick_folder,
             set_password,
+            fit_height,
             app_close
         ])
         .run(tauri::generate_context!())
