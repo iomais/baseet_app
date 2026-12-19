@@ -521,7 +521,12 @@ fn backup_status(state: State<AppState>) -> Result<sahl_core::store::BackupStatu
 }
 
 #[tauri::command]
-fn export_account_xlsx(state: State<AppState>, from: String, to: String) -> Result<String, String> {
+fn export_account_xlsx(
+    state: State<AppState>,
+    from: String,
+    to: String,
+    hide_buy: Option<bool>,
+) -> Result<String, String> {
     let name = sahl_core::xlsx::account_file_name(&from, &to)?;
     let Some(path) = rfd::FileDialog::new()
         .set_title("تصدير الحصحصة")
@@ -532,7 +537,7 @@ fn export_account_xlsx(state: State<AppState>, from: String, to: String) -> Resu
         return Ok(String::new()); // المستخدم ألغى
     };
     let s = lock(&state)?;
-    sahl_core::xlsx::export_account(&s.db, &from, &to, &path)?;
+    sahl_core::xlsx::export_account_opts(&s.db, &from, &to, &path, hide_buy.unwrap_or(false))?;
     Ok(format!("تم تصدير الملف: {}", path.display()))
 }
 

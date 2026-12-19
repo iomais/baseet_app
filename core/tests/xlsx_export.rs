@@ -164,3 +164,27 @@ fn report_theme_colors_are_applied() {
         assert!(st.contains(hex), "ناقص {} ({})", label, hex);
     }
 }
+
+// خيار «إظهار صفوف بيع»: لما يتشال، صفوف البيع بتختفي من قسم حركة الخزينة بس.
+#[test]
+fn hide_buy_rows_in_account_export() {
+    use std::io::Read;
+    let dir = std::env::temp_dir().join("sahl_xlsx_out");
+    let _ = std::fs::create_dir_all(&dir);
+    let p1 = dir.join("a_buy_on.xlsx");
+    let p2 = dir.join("a_buy_off.xlsx");
+    let mut d = db();
+    d.treasuries.push(named(2, "خزينة البنك"));
+    xlsx::export_account_opts(&d, "2026-12-01", "2026-12-31", &p1, false).expect("on");
+    xlsx::export_account_opts(&d, "2026-12-01", "2026-12-31", &p2, true).expect("off");
+
+    let text = |path: &std::path::Path| -> String {
+        let f = std::fs::File::open(path).unwrap();
+        let mut zip = zip::ZipArchive::new(f).unwrap();
+        let mut s = String::new();
+        zip.by_name("xl/sharedStrings.xml").unwrap().read_to_string(&mut s).unwrap();
+        s
+    };
+    assert!(text(&p1).contains("بيع"), "من غير الخيار صف البيع لازم يظهر");
+    assert!(!text(&p2).contains("بيع"), "مع إخفاء البيع مفيش صف بيع في الملف");
+}

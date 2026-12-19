@@ -131,9 +131,23 @@ async function openSettings(message) {
     const accFields = document.createElement('div');
     accFields.className = 'inv-fields bk-dates';
     accFields.append(accFrom.fld, accTo.fld);
+    // خيار إظهار صفوف «بيع» في قسم حركة الخزينة (متعلّم افتراضيًا = الشكل المعتاد)
+    const buyLabel = document.createElement('label');
+    buyLabel.className = 'bk-check';
+    const buyBox = document.createElement('input');
+    buyBox.type = 'checkbox';
+    buyBox.id = 'acc-show-buy';
+    buyBox.checked = true;
+    const buyTxt = document.createElement('span');
+    buyTxt.textContent = 'إظهار صفوف «بيع» في حركة الخزينة داخل الملف';
+    buyLabel.append(buyBox, buyTxt);
     const goBtn = settingsButton('تصدير', 'primary', async () => {
       try {
-        const msg = await invoke('export_account_xlsx', { from: readDay(accFrom), to: readDay(accTo) });
+        const msg = await invoke('export_account_xlsx', {
+          from: readDay(accFrom),
+          to: readDay(accTo),
+          hideBuy: !buyBox.checked,
+        });
         if (!msg) return; // المستخدم ألغى
         setStatus(msg);
         await openSettings(msg);
@@ -143,7 +157,7 @@ async function openSettings(message) {
     });
     exportBox = document.createElement('div');
     exportBox.className = 'bk-export';
-    exportBox.append(accFields, settingsRow([goBtn], 'half'));
+    exportBox.append(accFields, buyLabel, settingsRow([goBtn], 'half'));
     exportBox.style.height = '0px';
     exportBox.style.opacity = '0';
     importRow.after(exportBox);

@@ -531,8 +531,12 @@ el('inv-notes').addEventListener('change', updateSaveState);
 el('add-pick').addEventListener('change', () => pickItem(Number(el('add-pick').value)));
 el('add-code').addEventListener('input', codeTyped);
 
-// Shift+Enter مش بينط للملاحظات: بيفتح خانة الحساب، وأول ما يختار الحساب
-// التركيز بيروح للملاحظات لوحده (وEnter في الملاحظات بيحفظ الفاتورة).
+// Shift+Enter مش بينط للملاحظات: بيفتح خانة الحساب، وأول ما الحساب يتغيّر فعليًا
+// (بالكيبورد أو بالماوس) التركيز بيروح للملاحظات لوحده، وEnter هناك بيحفظ الفاتورة.
+//
+// الخيار ما بيتلغيش على blur: قائمة الاختيار نفسها بتاخد التركيز، فـblur بييجي قبل
+// change ويلغي الخيار قبل ما ننقل التركيز — وده اللي كان بيخلي الماوس ما ينقلش.
+// بنلغي الخيار بس لما التركيز يروح لحقل تاني غير الحساب والملاحظات.
 let accountThenNotes = false;
 function toAccount(e) {
   if (e.key !== 'Enter' || !e.shiftKey) return false;
@@ -548,12 +552,27 @@ function toAccount(e) {
   }
   return true;
 }
-el('inv-account').addEventListener('change', () => {
+// النقل بيتأجل لحظة عشان المتصفح يخلّص قفل قائمة الاختيار الأول
+function accountToNotes() {
   if (!accountThenNotes) return;
   accountThenNotes = false;
-  el('inv-notes').focus();
+  const notes = el('inv-notes');
+  setTimeout(() => notes.focus(), 0);
+}
+el('inv-account').addEventListener('change', accountToNotes);
+// Enter على الحساب نفسه (قفل القائمة) بينقل للملاحظات برضه لو إحنا في التدفق ده
+el('inv-account').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && accountThenNotes) {
+    e.preventDefault();
+    accountToNotes();
+  }
 });
-el('inv-account').addEventListener('blur', () => {
+// الخيار بيتلغي بس لو التركيز راح لحقل إدخال تاني (مش لـbody ولا لقائمة الاختيار)
+document.addEventListener('focusin', (e) => {
+  const t = e.target;
+  if (!t || t === el('inv-account') || t === el('inv-notes')) return;
+  const tag = (t.tagName || '').toLowerCase();
+  if (tag !== 'input' && tag !== 'select' && tag !== 'textarea' && tag !== 'button') return;
   accountThenNotes = false;
 });
 

@@ -652,8 +652,19 @@ pub fn account_file_name(from: &str, to: &str) -> Result<String, String> {
 
 // الملف الشامل: حركة الخزينة، تقرير حركة مخزن، والخزينة: البنك — تحت بعض في ورقة واحدة
 pub fn export_account(db: &Db, from: &str, to: &str, path: &std::path::Path) -> Result<(), String> {
+    export_account_opts(db, from, to, path, false)
+}
+
+// نفس التصدير، مع خيار إخفاء صفوف «بيع» من قسم حركة الخزينة بس.
+pub fn export_account_opts(
+    db: &Db,
+    from: &str,
+    to: &str,
+    path: &std::path::Path,
+    hide_buy: bool,
+) -> Result<(), String> {
     let (f, t) = (parse_day(from)?, parse_day(to)?);
-    write_account_xlsx(db, f, t, path).map_err(|e| format!("تعذّر حفظ الملف: {}", e))
+    write_account_xlsx(db, f, t, path, hide_buy).map_err(|e| format!("تعذّر حفظ الملف: {}", e))
 }
 
 fn write_account_xlsx(
@@ -661,6 +672,7 @@ fn write_account_xlsx(
     f: NaiveDate,
     t: NaiveDate,
     path: &std::path::Path,
+    hide_buy: bool,
 ) -> Result<(), XlsxError> {
     let mut wb = Workbook::new();
     let ws = wb.add_worksheet();
@@ -678,10 +690,14 @@ fn write_account_xlsx(
     row += 1;
 
     // ١) حركة الخزينة (درج النقدية)
-    let drawer_rows = match drawer_treasury(db) {
+    let mut drawer_rows = match drawer_treasury(db) {
         Some(tid) => statement_data(db, tid, f, t),
         None => Vec::new(),
     };
+    if hide_buy {
+        // صفوف البيع بس هي اللي بتتشال من قسم حركة الخزينة
+        drawer_rows.retain(|r| r.movement.trim() != "بيع");
+    }
     bar(ws, row, 7, "حركة الخزينة")?;
     row += 1;
     row = write_treasury_block(ws, row, &drawer_rows)?;
