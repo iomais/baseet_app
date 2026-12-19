@@ -386,6 +386,11 @@ impl Store {
 
     // الدخول: "admin" أو "viewer"
     pub fn auth_login(&self, account: &str, password: &str) -> Result<(), String> {
+        // حساب العرض من غير كلمة مرور: بيدخل على طول، للقراءة بس. أول ما تتعيّن
+        // له كلمة مرور من الإعدادات، بيرجع يطلبها زي المدير.
+        if account == "viewer" && !self.settings.auth.viewer_set {
+            return Ok(());
+        }
         let (set, hash) = if account == "viewer" {
             (self.settings.auth.viewer_set, &self.settings.auth.viewer_hash)
         } else {

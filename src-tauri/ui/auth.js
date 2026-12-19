@@ -104,7 +104,9 @@ function loginError(text) {
 
 // ====================== الشاشات الثلاث ======================
 
-function renderLogin() {
+function renderLogin(st) {
+  // حساب العرض: طالما مفيش عليه كلمة مرور، بيخش على طول (قراءة بس).
+  const viewerNeedsPw = !!(st && st.viewer_set);
   loginBody(`
     <div class="login-title">تسجيل الدخول</div>
     <label class="login-fld"><span>الحساب</span>
@@ -113,6 +115,7 @@ function renderLogin() {
         <option value="viewer">عرض</option>
       </select>
     </label>
+    <div class="login-hint" id="login-viewer-note" hidden>حساب العرض مفيش عليه كلمة مرور — بيدخل على طول للقراءة بس</div>
     <label class="login-fld" id="login-pw-fld"><span>كلمة المرور</span>
       <div class="login-pw">
         <input type="password" id="login-pw" autocomplete="off" />
@@ -151,7 +154,27 @@ function renderLogin() {
     el('login-pw-fld').classList.remove('bad');
     loginError('');
   });
-  pw.focus();
+
+  // تبديل الحساب: لو عرض ومفيش عليه كلمة مرور، الخانة والكيبورد بيختفوا
+  const acc = el('login-account');
+  const pwFld = el('login-pw-fld');
+  const note = el('login-viewer-note');
+  const syncAccount = () => {
+    const free = acc.value === 'viewer' && !viewerNeedsPw;
+    pwFld.hidden = free;
+    el('login-back').hidden = free;
+    el('login-kb').hidden = free;
+    note.hidden = !free;
+    if (free) {
+      pw.value = '';
+      loginError('');
+      el('login-go').focus();
+    } else {
+      pw.focus();
+    }
+  };
+  acc.addEventListener('change', syncAccount);
+  syncAccount();
 }
 
 function renderSetup(withData) {
@@ -257,7 +280,12 @@ async function doLogin() {
     const role = await tauriInvoke('auth_login', { account, password });
     await enterApp(role);
   } catch (e) {
-    el('login-pw-fld').classList.add('bad');
+    // لو الخانة كانت مخفية (حساب عرض من غير كلمة مرور) نرجّعها عشان يكتب
+    const fld = el('login-pw-fld');
+    const note = el('login-viewer-note');
+    if (fld) fld.hidden = false;
+    if (note) note.hidden = true;
+    if (fld) fld.classList.add('bad');
     loginError(typeof e === 'string' ? e : (e && e.message) || 'كلمة المرور غير صحيحة');
     el('login-pw').focus();
     el('login-pw').select();
@@ -293,7 +321,7 @@ makeWindowDraggable(document.querySelector('.login-card'), document.querySelecto
   }
   // فيه بيانات ومفيش كلمة مرور (أو بصمتها ضايعة): البرنامج مقفول
   if (st.admin_set && st.admin_ready) {
-    renderLogin();
+    renderLogin(st);
     return;
   }
   // أول تشغيل: لسه مفيش كلمة مرور للمدير → نعملها
