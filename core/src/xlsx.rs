@@ -162,7 +162,8 @@ impl ColFit {
         self.note_styled(c, text, true);
     }
     fn note_styled(&mut self, c: usize, text: &str, bold: bool) {
-        let w = crate::fontmetrics::text_px(text, 9.0, bold);
+        // عرض النص الحقيقي بخط الخلية (12 بكسل = 9pt)، مش تقدير بعدد الحروف
+        let w = crate::fontmetrics::width_px(text, 12.0, bold);
         if w > self.max_px[c] {
             self.max_px[c] = w;
         }
@@ -327,10 +328,10 @@ fn write_xlsx(
         }
         ws.write_string_with_format(row, 6, &r.account, &f_cell_right())?;
         // عمود الملاحظات بيلتف لو النص أطول من الحد الأقصى للعرض
-        let notes_f = if crate::fontmetrics::text_px(&r.notes, 9.0, false) + 14.0
+        let notes_f = if crate::fontmetrics::width_px(&r.notes, 12.0, false) + 14.0
             > crate::fontmetrics::NOTES_MAX_WIDTH_PX
         {
-            let lines = ((crate::fontmetrics::text_px(&r.notes, 9.0, false) + 14.0)
+            let lines = ((crate::fontmetrics::width_px(&r.notes, 12.0, false) + 14.0)
                 / crate::fontmetrics::NOTES_MAX_WIDTH_PX)
                 .ceil();
             ws.set_row_height(row, A_DEFAULT_ROW_HEIGHT * lines)?;
