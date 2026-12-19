@@ -127,7 +127,7 @@ function renderSetup(withData) {
     </label>
     <div class="login-err" id="login-err" hidden>${LOGIN_ALERT}<span id="login-err-text"></span></div>
     <div class="login-actions">
-      <button class="login-btn" id="setup-go" type="button">حفظ وبدء</button>
+      <button class="login-btn" id="setup-go" type="button">بدء</button>
       <button class="login-iconbtn" id="setup-back" type="button" title="مسح آخر حرف" aria-label="مسح آخر حرف">${LOGIN_BACKSPACE}</button>
       <button class="login-iconbtn" id="setup-kb" type="button" title="إظهار الكيبورد" aria-label="إظهار الكيبورد">${LOGIN_KEYBOARD}</button>
     </div>
