@@ -442,7 +442,9 @@ const A_DEFAULT_ROW_HEIGHT: f64 = 15.0;
 
 // تنسيقات الأرقام المدمجة في إكسل (نفس أرقامها في الملف المرجعي)
 const NUM_INT: u8 = 3; // #,##0
-const NUM_DATE: u8 = 14; // تاريخ قصير حسب إعدادات الجهاز
+// تاريخ مكتوب بالكود بدل التنسيق المدمج (اللي بيتبع إعدادات الويندوز)،
+// وباتجاه قراءة من الشمال لليمين عشان مايتقلبش جوه ورقة عربية
+const NUM_DATE_LTR: &str = "dd/mm/yyyy";
 
 fn a_bordered(f: Format) -> Format {
     f.set_border_top(FormatBorder::Thin)
@@ -520,6 +522,16 @@ fn f_a_data(a: Al, fill: u32, neg: bool, num: Option<u8>, wrap: bool, font: &str
         f = f.set_text_wrap();
     }
     f
+}
+
+// خلية تاريخ: dd/mm/yyyy من الشمال لليمين على أي جهاز
+fn f_a_date(fill: u32) -> Format {
+    a_bordered(a_font(A_FONT, 9.0, false, A_TEXT_FONT))
+        .set_background_color(Color::RGB(fill))
+        .set_align(FormatAlign::Right)
+        .set_align(FormatAlign::VerticalCenter)
+        .set_num_format(NUM_DATE_LTR)
+        .set_reading_direction(1) // 1 = من الشمال لليمين
 }
 
 fn f_a_total(a: Al, num: Option<u8>) -> Format {
@@ -620,12 +632,7 @@ fn write_treasury_block(ws: &mut Worksheet, mut row: u32, rows: &[Stmt]) -> Resu
 
         match excel_serial(&r.date) {
             Some(serial) => {
-                ws.write_number_with_format(
-                    row,
-                    2,
-                    serial,
-                    &f_a_data(Al::Right, fill, false, Some(NUM_DATE), false, A_FONT, false),
-                )?;
+                ws.write_number_with_format(row, 2, serial, &f_a_date(fill))?;
             }
             None => {
                 ws.write_string_with_format(row, 2, &date_ltr(&r.date), &d)?;
