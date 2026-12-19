@@ -17,6 +17,21 @@ const K: [u32; 64] = [
 // عدد اللفّات: بيبطّأ تخمين كلمة المرور بالكلمات الشائعة
 const ROUNDS: usize = 1500;
 
+// قواعد كلمة المرور: ٦ خانات بالكتير، وحروف وأرقام إنجليزي بس.
+pub const PW_MAX: usize = 6;
+
+// بترجع رسالة الخطأ لو كلمة المرور مش مطابقة للقواعد. بتتفحص زي ما اتكتبت
+// بالظبط (مفيش trim): المسافة والرمز بيخلّوها مرفوضة، مش بيتشالوا في الخفا.
+pub fn check_password(password: &str) -> Result<(), String> {
+    if password.chars().count() > PW_MAX {
+        return Err("كلمة المرور ٦ خانات بالكتير".to_string());
+    }
+    if !password.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return Err("كلمة المرور حروف وأرقام إنجليزي بس".to_string());
+    }
+    Ok(())
+}
+
 fn hex(bytes: &[u8]) -> String {
     const DIGITS: &[u8; 16] = b"0123456789abcdef";
     let mut s = String::with_capacity(bytes.len() * 2);

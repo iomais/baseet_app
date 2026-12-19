@@ -378,6 +378,7 @@ impl Store {
         if password.trim().is_empty() {
             return Err("اكتب كلمة المرور".to_string());
         }
+        crate::auth::check_password(password)?;
         self.settings.auth.admin_hash = crate::auth::hash_password(password);
         self.settings.auth.admin_set = true;
         self.save_settings()
@@ -415,6 +416,7 @@ impl Store {
         if password.trim().is_empty() {
             return Err("اكتب كلمة المرور الجديدة".to_string());
         }
+        crate::auth::check_password(password)?;
         let h = crate::auth::hash_password(password);
         if account == "viewer" {
             self.settings.auth.viewer_hash = h;

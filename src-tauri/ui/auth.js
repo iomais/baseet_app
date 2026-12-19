@@ -46,6 +46,51 @@ const LOGIN_LOCK =
 const LOGIN_ALERT =
   '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.2"/><path d="M12 7.6v5.2"/><path d="M12 16.4h.01"/></svg>';
 
+// قواعد كلمة المرور: ٦ خانات بالكتير، وحروف وأرقام إنجليزي بس.
+// اللي بره القواعد بيتشال أول ما يتكتب، والملاحظة اللي تحت الخانة بتلفت النظر
+// بدل ما الحرف يتشال في الخفا. الأرقام العربي (٥) بتتحول لإنجليزي (5) عشان
+// الكيبورد العربي يبقى مقبول من غير ما المستخدم يغيّر لغة الكيبورد.
+const PW_MAX = 6;
+const PW_HINT = '٦ خانات بالكتير — حروف وأرقام إنجليزي بس';
+const PW_HINT_HIT = 'حروف وأرقام إنجليزي بس، والحد ٦ خانات';
+const PW_AR_DIGITS = {
+  '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9',
+  '۰': '0', '۱': '1', '۲': '2', '۳': '3', '۴': '4', '۵': '5', '۶': '6', '۷': '7', '۸': '8', '۹': '9',
+};
+
+function pwClean(value) {
+  let out = '';
+  for (const ch of value) {
+    const c = PW_AR_DIGITS[ch] || ch;
+    if (!/[A-Za-z0-9]/.test(c) || out.length >= PW_MAX) continue;
+    out += c;
+  }
+  return out;
+}
+
+// بتمنع الكتابة بره القواعد وبتوري الملاحظة بدل ما تتجاهل الحرف في الخفا.
+function pwLimit(input, hint) {
+  let timer = 0;
+  input.addEventListener('input', () => {
+    const v = input.value;
+    const ok = pwClean(v);
+    if (ok === v) return;
+    const start = input.selectionStart == null ? v.length : input.selectionStart;
+    const keep = pwClean(v.slice(0, start)).length;
+    input.value = ok;
+    try { input.setSelectionRange(keep, keep); } catch (e) {}
+    if (!hint) return;
+    hint.textContent = PW_HINT_HIT;
+    hint.classList.add('hit');
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      hint.textContent = PW_HINT;
+      hint.classList.remove('hit');
+    }, 1600);
+  });
+  return input;
+}
+
 function loginBody(html) {
   el('login-body').innerHTML = html;
 }
@@ -115,16 +160,17 @@ function renderSetup(withData) {
     <p class="login-note">${withData ? 'البرنامج فيه بيانات بالفعل — اعمل كلمة مرور المدير عشان تحميها' : 'أول تشغيل — اعمل كلمة مرور للمدير'}</p>
     <label class="login-fld"><span>كلمة المرور</span>
       <div class="login-pw">
-        <input type="password" id="setup-pw" autocomplete="off" />
+        <input type="password" id="setup-pw" autocomplete="off" spellcheck="false" autocapitalize="off" />
         <button class="login-eye" id="setup-eye" type="button" title="إظهار كلمة المرور" aria-label="إظهار كلمة المرور">${LOGIN_EYE}</button>
       </div>
     </label>
     <label class="login-fld"><span>تأكيد كلمة المرور</span>
       <div class="login-pw">
-        <input type="password" id="setup-pw2" autocomplete="off" />
+        <input type="password" id="setup-pw2" autocomplete="off" spellcheck="false" autocapitalize="off" />
         <button class="login-eye" id="setup-eye2" type="button" title="إظهار كلمة المرور" aria-label="إظهار كلمة المرور">${LOGIN_EYE}</button>
       </div>
     </label>
+    <div class="login-hint" id="setup-hint">${PW_HINT}</div>
     <div class="login-err" id="login-err" hidden>${LOGIN_ALERT}<span id="login-err-text"></span></div>
     <div class="login-actions">
       <button class="login-btn" id="setup-go" type="button">بدء</button>
@@ -135,6 +181,8 @@ function renderSetup(withData) {
 
   const a = el('setup-pw');
   const b = el('setup-pw2');
+  pwLimit(a, el('setup-hint'));
+  pwLimit(b, el('setup-hint'));
   const eye = (btn, input) => {
     el(btn).addEventListener('click', () => {
       input.type = input.type === 'password' ? 'text' : 'password';

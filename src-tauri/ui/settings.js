@@ -275,7 +275,14 @@ function openPasswordDialog() {
   const cur = pwField('كلمة المرور الحالية');
   const nw = pwField('كلمة المرور الجديدة');
   const cf = pwField('تأكيد كلمة المرور الجديدة');
-  box.append(cur.fld, nw.fld, cf.fld);
+  // القواعد على كلمة المرور الجديدة بس: الحالية بتتقبل زي ما هي عشان كلمة
+  // المرور القديمة (أي طول) تقدر تتغيّر من غير ما تتقفل بره البرنامج.
+  const hint = document.createElement('div');
+  hint.className = 'login-hint';
+  hint.textContent = PW_HINT;
+  box.append(cur.fld, nw.fld, cf.fld, hint);
+  pwLimit(nw.input, hint);
+  pwLimit(cf.input, hint);
 
   const err = document.createElement('div');
   err.className = 'login-err';
