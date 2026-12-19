@@ -92,6 +92,120 @@ function pwLimit(input, hint) {
   return input;
 }
 
+// ====================== كيبورد البرنامج ======================
+// بديل كيبورد ويندوز: أرقام، حروف إنجليزي، شيفت لحرف واحد، مسح، وقفل.
+// بيقعد جوه البطاقة تحت الخانات، وبيتحرك بحركة قصيرة من غير ارتداد.
+
+const OSK_ROWS = [
+  ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
+  ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
+  ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l'],
+  ['shift', 'z', 'x', 'c', 'v', 'b', 'n', 'm', 'back', 'close'],
+];
+const OSK_SHIFT =
+  '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.4 5.2 11.8h3.5v7.8h6.6v-7.8h3.5z"/></svg>';
+const OSK_CLOSE =
+  '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+
+function oskKey(k) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'osk-k';
+  b.dataset.k = k;
+  if (k === 'shift') {
+    b.className = 'osk-k wide special shift';
+    b.innerHTML = OSK_SHIFT;
+    b.title = 'حرف كبير';
+    b.setAttribute('aria-label', 'حرف كبير');
+  } else if (k === 'back') {
+    b.className = 'osk-k wide special';
+    b.innerHTML = LOGIN_BACKSPACE;
+    b.title = 'مسح آخر حرف';
+    b.setAttribute('aria-label', 'مسح آخر حرف');
+  } else if (k === 'close') {
+    b.className = 'osk-k special';
+    b.innerHTML = OSK_CLOSE;
+    b.title = 'قفل الكيبورد';
+    b.setAttribute('aria-label', 'قفل الكيبورد');
+  } else {
+    b.textContent = k;
+  }
+  return b;
+}
+
+function oskBuild() {
+  const box = document.createElement('div');
+  box.className = 'osk';
+  OSK_ROWS.forEach((row) => {
+    const r = document.createElement('div');
+    r.className = 'osk-row';
+    row.forEach((k) => r.appendChild(oskKey(k)));
+    box.appendChild(r);
+  });
+  return box;
+}
+
+// target(): الخانة اللي بيتكتب فيها. الحروف بتتحط في مكان المؤشر، والمسح بيشيل
+// الحرف اللي قبله. بنستخدم أمر الإدخال بتاع المتصفح عشان أي فلتر على الخانة يشتغل.
+function oskWire(box, target) {
+  let shift = false;
+  const shiftKey = box.querySelector('.osk-k[data-k="shift"]');
+  const setShift = (on) => {
+    shift = on;
+    shiftKey.classList.toggle('on', on);
+    box.querySelectorAll('.osk-k[data-k]').forEach((b) => {
+      const k = b.dataset.k;
+      if (k.length === 1 && k >= 'a' && k <= 'z') b.textContent = on ? k.toUpperCase() : k;
+    });
+  };
+  const put = (text) => {
+    const f = target();
+    if (!f) return;
+    f.focus();
+    if (!document.execCommand('insertText', false, text)) {
+      f.value += text;
+      f.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  };
+  const back = () => {
+    const f = target();
+    if (!f) return;
+    f.focus();
+    const at = f.selectionStart == null ? f.value.length : f.selectionStart;
+    if (at === 0) return;
+    f.setSelectionRange(at - 1, at);
+    if (!document.execCommand('delete')) {
+      f.value = f.value.slice(0, at - 1) + f.value.slice(at);
+      f.dispatchEvent(new Event('input', { bubbles: true }));
+      f.setSelectionRange(at - 1, at - 1);
+    }
+  };
+  // من غير preventDefault على mousedown التركيز كان هيسيب الخانة
+  box.addEventListener('mousedown', (e) => {
+    if (e.target.closest('.osk-k')) e.preventDefault();
+  });
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('.osk-k');
+    if (!b) return;
+    const k = b.dataset.k;
+    if (k === 'shift') { setShift(!shift); return; }
+    if (k === 'back') { back(); return; }
+    if (k === 'close') { box.classList.remove('open'); return; }
+    put(shift ? k.toUpperCase() : k);
+    if (shift) setShift(false);
+  });
+  return box;
+}
+
+// فتح/قفل الكيبورد. البطاقة في وسط الشاشة، فبما إن الكيبورد جواها البطاقة
+// بتطلع لفوق لوحدها والاتنين بيفضلوا في النص.
+function oskToggle(box, btn) {
+  const open = !box.classList.contains('open');
+  box.classList.toggle('open', open);
+  if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  return open;
+}
+
 function loginBody(html) {
   el('login-body').innerHTML = html;
 }
@@ -141,11 +255,13 @@ function renderLogin(st) {
     pw.value = pw.value.slice(0, -1);
     pw.focus();
   });
-  // كيبورد ويندوز اللي على الشاشة
-  el('login-kb').addEventListener('click', () => {
-    invoke('open_keyboard').catch((e) => {
-      loginError(typeof e === 'string' ? e : (e && e.message) || 'تعذّر فتح الكيبورد');
-    });
+  // كيبورد البرنامج: نفس الزرار بيفتحه ويقفله
+  const osk = oskWire(oskBuild(), () => pw);
+  el('login-body').querySelector('.login-actions').before(osk);
+  const kbBtn = el('login-kb');
+  kbBtn.setAttribute('aria-expanded', 'false');
+  kbBtn.addEventListener('click', () => {
+    if (oskToggle(osk, kbBtn)) pw.focus();
   });
   el('login-go').addEventListener('click', doLogin);
   pw.addEventListener('keydown', (e) => {
@@ -166,6 +282,8 @@ function renderLogin(st) {
     el('login-back').hidden = free;
     el('login-kb').hidden = free;
     if (free) {
+      osk.classList.remove('open');
+      kbBtn.setAttribute('aria-expanded', 'false');
       pw.value = '';
       loginError('');
       el('login-go').focus();
@@ -222,11 +340,20 @@ function renderSetup(withData) {
     t.value = t.value.slice(0, -1);
     t.focus();
   });
-  // كيبورد ويندوز اللي على الشاشة
-  el('setup-kb').addEventListener('click', () => {
-    invoke('open_keyboard').catch((e) => {
-      loginError(typeof e === 'string' ? e : (e && e.message) || 'تعذّر فتح الكيبورد');
-    });
+  // كيبورد البرنامج: بيتكتب في الخانة اللي المؤشر واقف فيها
+  const osk = oskWire(oskBuild(), () => {
+    const act = document.activeElement;
+    return act === a || act === b ? act : b.value ? b : a;
+  });
+  el('login-body').querySelector('.login-actions').before(osk);
+  const kbBtn = el('setup-kb');
+  kbBtn.setAttribute('aria-expanded', 'false');
+  kbBtn.addEventListener('click', () => {
+    const open = oskToggle(osk, kbBtn);
+    if (open) {
+      const act = document.activeElement;
+      (act === a || act === b ? act : a).focus();
+    }
   });
 
   const save = async () => {

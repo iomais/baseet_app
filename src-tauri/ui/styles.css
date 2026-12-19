@@ -1716,6 +1716,46 @@ select,
 }
 .login-iconbtn:hover { background: var(--bg); color: var(--ink); border-color: #cfd9d2; }
 .login-iconbtn:active { background: #eef3ef; }
+
+/* كيبورد البرنامج اللي على الشاشة: بيظهر جوه البطاقة تحت الخانات.
+   الفتح والقفل بحركة قصيرة (ease) من غير أي ارتداد. */
+.osk {
+  height: 0;
+  padding: 0;
+  margin-top: 0;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--bg);
+  box-sizing: border-box;
+  overflow: hidden;
+  opacity: 0;
+  direction: ltr;
+  transition: height .18s ease, opacity .16s ease, margin-top .18s ease, padding .18s ease;
+}
+.osk.open { height: 150px; padding: 8px; margin-top: 10px; border-color: var(--border); opacity: 1; }
+.osk-row { display: flex; gap: 4px; justify-content: center; }
+.osk-row + .osk-row { margin-top: 4px; }
+.osk-k {
+  flex: 0 0 30px;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 0 rgba(34, 49, 43, .04);
+}
+.osk-k.wide { flex-basis: 44px; }
+.osk-k.special { background: var(--surface-alt); color: var(--muted); }
+.osk-k.special:active, .osk-k:active { background: var(--bg); }
+.osk-k.shift.on { background: var(--green); border-color: var(--green); color: #fff; }
 /* البرنامج نفسه مخفي ورا شاشة الدخول */
 body.locked .topbar,
 body.locked .page,
