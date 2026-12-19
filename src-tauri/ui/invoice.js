@@ -164,7 +164,9 @@ function renderInvoice(v) {
     });
     body.appendChild(tr);
   });
-  el('inv-empty').hidden = v.lines.length > 0;
+  // رسالة «لا توجد أصناف» مش بتاخد مكان السطور: الفاتورة الفاضية بتفضل فيها نفس
+  // السطور الفاضية زي أي فاتورة، والتلميح مكانه شريط الحالة تحت.
+  el('inv-empty').hidden = true;
   paintFillerRows();
 }
 
@@ -172,9 +174,10 @@ function renderInvoice(v) {
 // المساحة الفاضية تحت أصناف الفاتورة بتتملى بسطور وهمية زي الأكسيل، بألوان متبادلة،
 // عشان يبان إن المكان ده محجوز لأسماء الأصناف. السطور دي للعرض بس:
 // مش inputs، مش بتتحفظ، ومش داخلة في أي حساب.
-// المساحة المتاحة بتتقسم على عدد صحيح من السطور: بنحسب كام سطر كامل يدخل،
-// وبعدين بنوزّع الباقي على السطور بالتساوي — فالجدول بيخلص عند حد سطر بالظبط
-// (مش في نص سطر)، في أي مقاس نافذة ومع أي عدد سطور.
+// ارتفاع السطر ثابت زي التصميم (٣٧)، والجدول بيقف عند آخر سطر كامل (مش في نص سطر)،
+// والمساحة الباقية بترفع خانة الملاحظات شوية بس — بحد أقصى نص ارتفاعها الطبيعي.
+// أي زيادة عن كده بتفضل فراغ عادي تحت، مش بتتمدّد على الصفحة.
+const NOTES_GROW_MAX = 0.5;
 function paintFillerRows() {
   const body = el('inv-lines');
   if (!body) return;
@@ -182,22 +185,39 @@ function paintFillerRows() {
   if (!wrap) return;
   body.querySelectorAll('tr.filler').forEach((tr) => tr.remove());
   const real = body.querySelectorAll('tr.line');
-  // بنشيل ارتفاع السطر المحسوب الأول عشان نقيس الارتفاع الطبيعي (مش المحسوب)
-  wrap.style.removeProperty('--inv-row-h');
-  const base = real.length ? real[0].getBoundingClientRect().height : 31;
-  if (!(base > 0) || wrap.clientHeight <= 0) return;
+  const notes = wrap.parentElement ? wrap.parentElement.querySelector('.inv-notes') : null;
+  const notesInput = el('inv-notes');
+
+  // بنقيس على الوضع الطبيعي: الجدول متمدد والملاحظات بارتفاعها الأصلي
+  if (notesInput) notesInput.style.height = '';
+  if (notes) notes.style.flex = '0 0 auto';
+  wrap.style.flex = '1 1 auto';
+  wrap.style.height = 'auto';
+  const avail = wrap.clientHeight;
+  const notesNatural = notes ? notes.getBoundingClientRect().height : 0;
+  const inputNatural = notesInput ? notesInput.getBoundingClientRect().height : 0;
+  // ارتفاع السطر الطبيعي، ولو الجدول فاضي بناخد ارتفاع افتراضي
+  const rowH = real.length ? real[0].getBoundingClientRect().height : 37;
+  if (!(rowH > 0) || avail <= 0) return;
+
   const head = wrap.querySelector('thead');
   const headH = head ? head.getBoundingClientRect().height : 0;
-  const emptyBox = el('inv-empty');
-  const emptyH = emptyBox && !emptyBox.hidden ? emptyBox.getBoundingClientRect().height : 0;
-  const inner = wrap.clientHeight - headH - emptyH;
-  const fit = Math.max(1, Math.floor(inner / base));
-  // ارتفاع السطر النهائي = المساحة كلها على عدد صحيح من السطور.
-  // بنقرّب لتحت عشان (عدد السطور × الارتفاع) ما يزيدش عن المساحة ويفضل الحساب ثابت.
-  const rowH = Math.floor((inner / fit) * 100) / 100;
-  wrap.style.setProperty('--inv-row-h', rowH + 'px');
+  const border = Math.max(0, wrap.getBoundingClientRect().height - wrap.clientHeight);
+  const room = avail - border - headH;
+  // نفس عدد السطور في أي فاتورة، حتى لو فاضية
+  const fit = Math.max(1, Math.floor(room / rowH));
+
+  // الجدول بيقف عند آخر سطر كامل
+  wrap.style.flex = '0 0 auto';
+  wrap.style.height = headH + fit * rowH + border + 'px';
   // الترويسة ثابتة فوق، فالسطور بتتسنّب على بدايتها وقت التمرير بدل ما تتقصّ في نصها
   wrap.style.scrollPaddingTop = headH + 'px';
+
+  // والباقي بيرفع الملاحظات شوية (بحد أقصى نص ارتفاعها)، وأي زيادة بتفضل فراغ تحت
+  const spare = Math.max(0, room - fit * rowH);
+  const extra = Math.min(spare, Math.round(notesNatural * NOTES_GROW_MAX));
+  if (notesInput && extra > 0) notesInput.style.height = Math.round(inputNatural + extra) + 'px';
+
   const want = Math.max(0, fit - real.length);
   for (let i = 0; i < want; i++) {
     const tr = document.createElement('tr');

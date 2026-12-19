@@ -811,7 +811,6 @@ html, body { font-size: 13.5px; background: var(--bg); }
 }
 .inv-table tbody tr { border-bottom: 1px solid var(--line); }
 /* ارتفاع سطر شبكة الفاتورة: بيتحسب في JS عشان المساحة تخلص عند حد سطر (مش نص سطر) */
-#view-invoice .inv-table tbody tr { height: var(--inv-row-h, auto); }
 /* وقت التمرير السطور بتقف على بدايتها بدل ما تتقصّ */
 #view-invoice .inv-body { scroll-snap-type: y proximity; }
 #view-invoice .inv-table tbody tr.line { scroll-snap-align: start; }
@@ -1823,3 +1822,6 @@ body.viewer #columns .row::after { content: none; }
    المؤشر grab على شريط العنوان بس. أثناء السحب بنستخدم نفس كلاس السحب اللي موجود
    (ptr-dragging) فالمؤشر يفضل مقفول على البرنامج كله لحد ما المستخدم يسيب. */
 .drag-handle { cursor: grab; user-select: none; touch-action: none; }
+
+/* جدول أصناف الفاتورة: ارتفاعه بيتحسب في JS (سطور كاملة بس) */
+#view-invoice .inv-body { min-height: 0; }
