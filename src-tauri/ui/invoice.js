@@ -442,7 +442,15 @@ async function showTab(n) {
             ? 'اختر الحساب الرئيسي من القائمة • اضغط على وسم الحساب الفرعي لفتح كشفه • «سداد» و«تحصيل» يسجلان الحركة من وإلى الخزينة'
             : 'اسحب العنصر لتغيير ترتيبه أو إلى السلة لحذفه • اضغط على صنف أو حساب أو شخص لتعديله';
   setStatus('');
-  if (isInvoice) await openInvoice(n === 4 ? 1 : 0);
+  if (isInvoice) {
+    await openInvoice(n === 4 ? 1 : 0);
+    // أول ما تفتح شاشة الفاتورة: التركيز على خانة الكود
+    const code = el('add-code');
+    if (code) {
+      code.focus();
+      if (code.select) code.select();
+    }
+  }
   if (n === 2) await openTreasury();
   if (n === 3) await openStock();
   if (n === 5) await openRecon();
@@ -480,22 +488,48 @@ el('inv-notes').addEventListener('change', updateSaveState);
 
 el('add-pick').addEventListener('change', () => pickItem(Number(el('add-pick').value)));
 el('add-code').addEventListener('input', codeTyped);
-function toNotes(e) {
+
+// Shift+Enter مش بينط للملاحظات: بيفتح خانة الحساب، وأول ما يختار الحساب
+// التركيز بيروح للملاحظات لوحده (وEnter في الملاحظات بيحفظ الفاتورة).
+let accountThenNotes = false;
+function toAccount(e) {
   if (e.key !== 'Enter' || !e.shiftKey) return false;
   e.preventDefault();
-  el('inv-notes').focus();
+  const acc = el('inv-account');
+  accountThenNotes = true;
+  acc.focus();
+  // فتح القائمة نفسها لو المتصفح بيدعمها (WebView2 بيدعمها)
+  try {
+    if (typeof acc.showPicker === 'function') acc.showPicker();
+  } catch (err) {
+    // مفيش مشكلة: التركيز لوحده كفاية، والقائمة بتتفتح بالمسافة أو بالضغط
+  }
   return true;
 }
+el('inv-account').addEventListener('change', () => {
+  if (!accountThenNotes) return;
+  accountThenNotes = false;
+  el('inv-notes').focus();
+});
+el('inv-account').addEventListener('blur', () => {
+  accountThenNotes = false;
+});
 
 el('add-code').addEventListener('keydown', (e) => {
-  if (toNotes(e)) return;
+  if (toAccount(e)) return;
+  // Tab من الكود بيروح للكمية على طول (خانة الصنف بتتظبط من الكود نفسه)
+  if (e.key === 'Tab' && !e.shiftKey) {
+    e.preventDefault();
+    el('add-qty').focus();
+    return;
+  }
   if (e.key === 'Enter') {
     e.preventDefault();
     el('add-qty').focus();
   }
 });
 el('add-qty').addEventListener('keydown', (e) => {
-  if (toNotes(e)) return;
+  if (toAccount(e)) return;
   if (e.key === 'Enter') {
     // Enter على الكمية بينقل للسعر بس، من غير محاولة إضافة ولا رسالة خطأ
     e.preventDefault();
@@ -505,7 +539,7 @@ el('add-qty').addEventListener('keydown', (e) => {
   }
 });
 el('add-price').addEventListener('keydown', (e) => {
-  if (toNotes(e)) return;
+  if (toAccount(e)) return;
   // Tab والسعر فاضي: التلميح (آخر سعر شراء) بيتحول قيمة مكتوبة، وبعدها نكمّل للخانة اللي بعدها
   if (e.key === 'Tab' && !e.shiftKey) {
     const priceField = el('add-price');
