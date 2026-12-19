@@ -1,0 +1,92 @@
+/* كلمات مرور سهل — نفس شكل الموك-أب اللي اتوافق عليه: بسيط، من غير زحمة */
+
+:root{
+  --bg:#ffffff; --line:#dfe3ea; --line2:#eceff4;
+  --ink:#1e2430; --muted:#6b7484; --accent:#0f766e; --accent-soft:#e6f2f0;
+  --ok:#0f766e; --ok-soft:#e6f2f0; --bad:#b3261e; --warn:#b45309; --warn-soft:#fdf1e0;
+}
+
+*{box-sizing:border-box; margin:0; padding:0}
+
+html,body{height:100%}
+
+body{
+  font-family:"Noto Sans Arabic","Segoe UI",sans-serif;
+  background:var(--bg); color:var(--ink);
+  font-size:14px; -webkit-font-smoothing:antialiased;
+  overflow:hidden; user-select:none; cursor:default;
+}
+
+.win{padding:24px 26px 18px; height:100%; display:flex; flex-direction:column}
+
+.lead{font-size:15px; font-weight:600; margin-bottom:18px}
+
+.label{font-size:12.5px; font-weight:600; color:#414b5c; margin-bottom:7px}
+
+/* ---------- مجلد سهل ---------- */
+.folder{display:flex; gap:9px; align-items:center; margin-bottom:20px}
+.path{
+  flex:1; display:flex; align-items:center; gap:10px;
+  border:1px solid var(--line); border-radius:8px; padding:10px 12px;
+  background:#fafbfc; font-size:13.5px; color:#2b3240; min-height:42px;
+}
+.path svg{flex:none; color:#8a93a2}
+.path .txt{direction:ltr; text-align:right; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+
+.btn{
+  border:1px solid var(--line); background:#fff; color:#2b3240;
+  border-radius:8px; padding:10px 15px; font-size:13px; font-weight:600;
+  font-family:inherit; cursor:pointer; white-space:nowrap;
+}
+.btn:hover{background:#f7f8fa}
+.btn:active{background:#eef0f4}
+.btn.primary{background:var(--accent); border-color:var(--accent); color:#fff}
+.btn.primary:hover{background:#0d6a63}
+.btn:disabled{opacity:.5; cursor:default}
+
+/* ---------- الحسابات ---------- */
+.accounts{border:1px solid var(--line); border-radius:10px; overflow:hidden; margin-bottom:20px}
+.acc{display:flex; align-items:center; gap:12px; padding:14px 15px; background:#fff; cursor:pointer}
+.acc + .acc{border-top:1px solid var(--line2)}
+.acc.sel{background:var(--accent-soft)}
+.radio{width:17px; height:17px; border-radius:50%; border:2px solid #c3cad6; flex:none; background:#fff}
+.acc.sel .radio{border-color:var(--accent); box-shadow:inset 0 0 0 3.5px var(--accent)}
+.acc .who{font-size:13.5px; font-weight:600}
+.chip{margin-inline-start:14px; font-size:11.5px; font-weight:600; padding:4px 10px; border-radius:999px}
+.chip.on{background:var(--ok-soft); color:var(--ok)}
+.chip.off{background:#f1f3f6; color:#7b8494}
+.empty{padding:14px 15px; font-size:12.5px; color:var(--muted)}
+
+/* ---------- كلمة المرور ---------- */
+.pw{margin-bottom:6px}
+.pw input{
+  width:100%; border:1px solid var(--line); border-radius:8px; padding:11px 13px;
+  font-size:16px; letter-spacing:6px; color:#2b3240; background:#fff;
+  font-family:inherit; direction:ltr; text-align:right; outline:none;
+}
+.pw input:focus{border-color:var(--accent)}
+.rule{font-size:11.5px; color:var(--muted); margin-bottom:18px}
+.rule b{color:#414b5c; font-weight:600}
+
+.actions{display:flex; gap:10px; margin-top:auto}
+.msg{font-size:12.5px; min-height:20px; padding-top:10px; color:var(--muted)}
+.msg.ok{color:var(--ok); font-weight:600}
+.msg.bad{color:var(--bad); font-weight:600}
+
+/* ---------- رسالة «سهل مفتوح» ---------- */
+.scrim{
+  position:fixed; inset:0; background:rgba(20,28,42,.38);
+  display:flex; align-items:center; justify-content:center;
+}
+.dialog{
+  width:430px; background:#fff; border-radius:12px; padding:22px 22px 18px;
+  box-shadow:0 20px 50px rgba(15,25,45,.28); border:1px solid #e6e9ef;
+}
+.dialog .top{display:flex; gap:12px; align-items:flex-start; margin-bottom:6px}
+.warnico{
+  width:34px; height:34px; border-radius:50%; background:var(--warn-soft); color:var(--warn);
+  display:flex; align-items:center; justify-content:center; font-size:18px; font-weight:700; flex:none;
+}
+.dialog h3{font-size:15px; font-weight:700; margin-top:5px}
+.dialog p{font-size:12.5px; color:#4c5566; line-height:1.85; margin:0 0 16px 46px}
+.dialog .row{display:flex; gap:9px; justify-content:flex-end}
