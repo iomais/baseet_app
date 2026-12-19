@@ -335,6 +335,9 @@ function dialogShell(title) {
   const box = el('dialog');
   box.textContent = '';
   box.className = 'dialog';
+  // كل نافذة بتفتح في مكانها الطبيعي، مش في مكان نافذة اتسحبت قبلها،
+  // وبتتسحب من عنوانها زي نافذة الإعدادات وكلمة المرور بالظبط
+  box.style.transform = '';
   const h = document.createElement('h2');
   h.textContent = title;
   const err = document.createElement('div');
@@ -342,6 +345,7 @@ function dialogShell(title) {
   const actions = document.createElement('div');
   actions.className = 'dialog-actions';
   box.append(h, err, actions);
+  makeWindowDraggable(box, h);
   el('backdrop').hidden = false;
   return { box, err, actions };
 }
@@ -428,6 +432,8 @@ function confirmDialog(title, text, okLabel) {
       button(okLabel || 'تأكيد', 'danger', () => done(true))
     );
     box.append(h, note, actions);
+    // نافذة التأكيد بتتسحب من عنوانها كمان (زي باقي نوافذ البرنامج)
+    makeWindowDraggable(box, h);
     layer.appendChild(box);
     document.body.appendChild(layer);
   });
