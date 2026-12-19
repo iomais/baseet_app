@@ -457,7 +457,8 @@ function openTreasuryDialog(item, index) {
 
   actions.append(
     button('حذف الخزينة', 'danger', async () => {
-      if (!confirm('حذف «' + item.name + '»؟')) return;
+      const ok = await confirmDialog('حذف الخزينة', 'حذف «' + item.name + '»؟', 'حذف الخزينة');
+      if (!ok) return;
       await remove('treasuries', index);
       closeDialog();
     }),
@@ -527,7 +528,8 @@ function openPersonDialog(item, index) {
 
   actions.append(
     button('حذف الشخص', 'danger', async () => {
-      if (!confirm('حذف «' + item.name + '»؟')) return;
+      const ok = await confirmDialog('حذف الشخص', 'حذف «' + item.name + '»؟', 'حذف الشخص');
+      if (!ok) return;
       await remove('persons', index);
       closeDialog();
     }),
@@ -580,7 +582,8 @@ function openItemDialog(item, index) {
     }),
     button('إلغاء', '', closeDialog),
     button('حذف الصنف', 'danger', async () => {
-      if (!confirm('حذف «' + item.name + '»؟')) return;
+      const ok = await confirmDialog('حذف الصنف', 'حذف «' + item.name + '»؟', 'حذف الصنف');
+      if (!ok) return;
       await remove('items', index);
       closeDialog();
     })
@@ -711,7 +714,8 @@ function openAccountDialog(item, index) {
         nm2.input.select();
       });
       const del = button('حذف', 'danger', async () => {
-        if (!confirm('حذف «' + sub.name + '»؟')) return;
+        const ok = await confirmDialog('حذف الحساب الفرعي', 'حذف «' + sub.name + '»؟', 'حذف');
+        if (!ok) return;
         await subOp('delete_sub', { account: index, sub: i });
         renderSubs();
       });
@@ -762,8 +766,8 @@ function openAccountDialog(item, index) {
     }),
     button('إلغاء', '', closeDialog),
     button('حذف الحساب', 'danger', async () => {
-      // تأكيد حذف الحساب زي الأصل: نافذة النظام (النقطة ٩ كانت عن تأكيد حذف الفاتورة بس)
-      if (!confirm('حذف «' + item.name + '»؟')) return;
+      const ok = await confirmDialog('حذف الحساب', 'حذف «' + item.name + '»؟', 'حذف الحساب');
+      if (!ok) return;
       await remove('accounts', index);
       closeDialog();
     })

@@ -183,7 +183,8 @@ async function txAddDialog(existing) {
 
   const doDelete = async () => {
     if (!existing) return;
-    if (!confirm('حذف الحركة؟')) return;
+    const ok = await confirmDialog('حذف الحركة', 'ستُحذف الحركة من الخزينة. هل أنت متأكد؟', 'حذف');
+    if (!ok) return;
     try {
       await invoke('tx_delete', { no: existing.no });
       closeDialog();
@@ -252,7 +253,8 @@ async function txTransferDialog(existing, preset) {
   if (existing) {
     actions.append(
       button('حذف الحركة', 'danger', async () => {
-        if (!confirm('حذف الحركة؟')) return;
+        const ok = await confirmDialog('حذف الحركة', 'ستُحذف الحركة من الخزينة. هل أنت متأكد؟', 'حذف');
+        if (!ok) return;
         try {
           await invoke('tx_delete', { no: existing.no });
           closeDialog();
