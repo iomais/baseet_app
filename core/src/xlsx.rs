@@ -303,9 +303,10 @@ pub fn export_statement(
 }
 
 // ====================== تصدير الحصحصة (ملف واحد: خزينة + مخزن + بنك) ======================
-// تنسيق «نظام الأتمتة والمعالجة المجمعة»: ألوان هادئة، حدود رفيعة على كل خلية،
-// تظليل صفوف متبادل، عمود رصيد كريمي، إجمالي أخضر مريمي، أرقام بفاصلة آلاف بدون كسور،
-// وعرض أعمدة محسوب من المحتوى مع إعداد طباعة يلائم العرض في صفحة واحدة.
+// التنسيق مأخوذ حرفيًا من الملف المرجعي (تقرير مجمّع بتاريخ 19/12/2026):
+// شرائط أقسام «justagain DIN» 19 أبيض عريض، والباقي «justagain Segoe UI» 9،
+// تظليل صفوف متبادل، عمود رصيد كريمي، إجمالي أخضر، حدود رفيعة CBD5DE،
+// أرقام #,##0 (والرصيد في جدول الخزينة #,##0.00)، والتواريخ تواريخ إكسل حقيقية بتنسيق قصير.
 
 const A_DATE_FILL: u32 = 0xE8EEF4; // شريط التاريخ
 const A_DATE_FONT: u32 = 0x1F3547;
@@ -322,13 +323,24 @@ const A_TEXT_FONT: u32 = 0x2D3748;
 const A_NEG_FONT: u32 = 0xB03A2E; // الأرقام السالبة
 const A_BORDER: u32 = 0xCBD5DE;
 
-const NOTES_MAX_PX: f64 = 360.0; // أقصى عرض لعمود الملاحظات
-const EXTRA_PADDING_PX: f64 = 10.0; // 5 بكسل يمين + 5 بكسل يسار
-const INNER_MARGIN_PX: f64 = 4.0; // هامش إكسل الداخلي
-const A_NUM_FMT: &str = "#,##0";
-// تقدير عرض الحروف في السكربت تقريبي لأنه بيعتمد على AutoFit بتاع إكسل بعد كده؛
-// إحنا بنكتب العرض النهائي في الملف، فبنزوّد هامش أمان بسيط عشان النص ما يتقصّش.
-const WIDTH_SAFETY: f64 = 1.12;
+// أسماء الخطوط زي ما هي مكتوبة في الملف المرجعي
+const A_FONT: &str = "justagain Segoe UI";
+const A_FONT_BAR: &str = "justagain DIN";
+// عمود الرصيد في جدول المخزن في الملف المرجعي بخط «Segoe UI» عريض (أثر من خطوة قديمة في السكربت)
+const A_FONT_STOCK_BAL: &str = "Segoe UI";
+const A_BAR_SIZE: f64 = 19.0;
+const A_BAR_ROW_HEIGHT: f64 = 29.25;
+const A_DEFAULT_ROW_HEIGHT: f64 = 15.0;
+
+// تنسيقات الأرقام المدمجة في إكسل (نفس أرقامها في الملف المرجعي)
+const NUM_INT: u8 = 3; // #,##0
+const NUM_2DP: u8 = 4; // #,##0.00
+const NUM_DATE: u8 = 14; // تاريخ قصير حسب إعدادات الجهاز
+
+// عروض الأعمدة الثابتة زي الملف المرجعي بالحرف
+const A_COL_WIDTHS: [f64; 8] = [
+    3.5703125, 12.0, 11.5703125, 9.0, 9.0, 9.0, 13.85546875, 19.28515625,
+];
 
 fn a_bordered(f: Format) -> Format {
     f.set_border_top(FormatBorder::Thin)
@@ -341,32 +353,35 @@ fn a_bordered(f: Format) -> Format {
         .set_border_right_color(Color::RGB(A_BORDER))
 }
 
-// شريط قسم: حجم ثابت 18 عريض
-fn f_bar() -> Format {
-    let size = 18.0;
-    Format::new()
-        .set_font_name("justagain DIN")
+fn a_font(name: &str, size: f64, bold: bool, color: u32) -> Format {
+    let mut f = Format::new()
+        .set_font_name(name)
         .set_font_size(size)
-        .set_bold()
-        .set_font_color(Color::RGB(A_TITLE_FONT))
+        .set_font_color(Color::RGB(color));
+    if bold {
+        f = f.set_bold();
+    }
+    f
+}
+
+// شريط قسم: «justagain DIN» 19 عريض أبيض على أزرق فولاذي
+fn f_bar() -> Format {
+    a_bordered(a_font(A_FONT_BAR, A_BAR_SIZE, true, A_TITLE_FONT))
         .set_background_color(Color::RGB(A_TITLE_FILL))
         .set_align(FormatAlign::Center)
         .set_align(FormatAlign::VerticalCenter)
 }
 
-// سطر التاريخ: نفس حجم المصدر، عريض، في النص، على شريط أزرق فاتح
+// سطر التاريخ: «justagain Segoe UI» 9 عريض على شريط أزرق فاتح
 fn f_report_date() -> Format {
-    seg(11.0)
-        .set_bold()
-        .set_font_color(Color::RGB(A_DATE_FONT))
+    a_bordered(a_font(A_FONT, 9.0, true, A_DATE_FONT))
         .set_background_color(Color::RGB(A_DATE_FILL))
         .set_align(FormatAlign::Center)
         .set_align(FormatAlign::VerticalCenter)
 }
 
 fn f_a_head() -> Format {
-    a_bordered(seg(9.0).set_bold())
-        .set_font_color(Color::RGB(A_HEAD_FONT))
+    a_bordered(a_font(A_FONT, 9.0, true, A_HEAD_FONT))
         .set_background_color(Color::RGB(A_HEAD_FILL))
         .set_align(FormatAlign::Center)
         .set_align(FormatAlign::VerticalCenter)
@@ -386,14 +401,18 @@ fn align(a: Al) -> FormatAlign {
 }
 
 // خلية بيانات: تعبئة الصف (أو كريمي لعمود الرصيد)، نص عادي أو أحمر للسالبة، حد رفيع
-fn f_a_data(a: Al, fill: u32, neg: bool, num: bool, wrap: bool) -> Format {
-    let mut f = a_bordered(seg(9.0))
-        .set_font_color(Color::RGB(if neg { A_NEG_FONT } else { A_TEXT_FONT }))
-        .set_background_color(Color::RGB(fill))
-        .set_align(align(a))
-        .set_align(FormatAlign::VerticalCenter);
-    if num {
-        f = f.set_num_format(A_NUM_FMT);
+fn f_a_data(a: Al, fill: u32, neg: bool, num: Option<u8>, wrap: bool, font: &str, bold: bool) -> Format {
+    let mut f = a_bordered(a_font(
+        font,
+        9.0,
+        bold,
+        if neg { A_NEG_FONT } else { A_TEXT_FONT },
+    ))
+    .set_background_color(Color::RGB(fill))
+    .set_align(align(a))
+    .set_align(FormatAlign::VerticalCenter);
+    if let Some(idx) = num {
+        f = f.set_num_format_index(idx);
     }
     if wrap {
         f = f.set_text_wrap();
@@ -401,133 +420,32 @@ fn f_a_data(a: Al, fill: u32, neg: bool, num: bool, wrap: bool) -> Format {
     f
 }
 
-fn f_a_total(a: Al, num: bool) -> Format {
-    let mut f = a_bordered(seg(9.0).set_bold())
-        .set_font_color(Color::RGB(A_TOTAL_FONT))
+fn f_a_total(a: Al, num: Option<u8>) -> Format {
+    let mut f = a_bordered(a_font(A_FONT, 9.0, true, A_TOTAL_FONT))
         .set_background_color(Color::RGB(A_TOTAL_FILL))
         .set_align(align(a))
         .set_align(FormatAlign::VerticalCenter);
-    if num {
-        f = f.set_num_format(A_NUM_FMT);
+    if let Some(idx) = num {
+        f = f.set_num_format_index(idx);
     }
     f
-}
-
-// ====================== حساب عرض الأعمدة من المحتوى ======================
-// تقدير عرض الحرف بوحدة em (نفس تقدير سكربت الأتمتة)
-fn char_em(ch: char) -> f64 {
-    let o = ch as u32;
-    if (0x064B..=0x065F).contains(&o) || o == 0x0670 {
-        0.0
-    } else if ch == ' ' || ch == '\u{00a0}' {
-        0.28
-    } else if ch.is_ascii_digit() {
-        0.56
-    } else if (0x0600..=0x06FF).contains(&o) || (0x0750..=0x077F).contains(&o) || (0xFB50..=0xFEFF).contains(&o) {
-        0.52
-    } else if ".,:;|!'\"".contains(ch) {
-        0.30
-    } else if "-–/()".contains(ch) {
-        0.36
-    } else if ch.is_uppercase() {
-        0.66
-    } else {
-        0.55
-    }
-}
-
-fn thousands(n: i64) -> String {
-    let neg = n < 0;
-    let digits = n.unsigned_abs().to_string();
-    let mut out = String::new();
-    for (i, ch) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i) % 3 == 0 {
-            out.push(',');
-        }
-        out.push(ch);
-    }
-    if neg {
-        format!("-{}", out)
-    } else {
-        out
-    }
-}
-
-fn num_text(v: f64) -> String {
-    thousands(v.round() as i64)
-}
-
-struct Widths {
-    px: Vec<f64>,
-}
-
-impl Widths {
-    fn new(cols: usize) -> Self {
-        Self { px: vec![0.0; cols] }
-    }
-
-    fn add(&mut self, col: usize, text: &str, size: f64, bold: bool) {
-        if col >= self.px.len() || text.is_empty() {
-            return;
-        }
-        let factor = size * 96.0 / 72.0 * if bold { 1.07 } else { 1.0 };
-        let w: f64 = text.chars().map(char_em).sum::<f64>() * factor;
-        if w > self.px[col] {
-            self.px[col] = w;
-        }
-    }
-
-    fn add_num(&mut self, col: usize, v: f64, size: f64, bold: bool) {
-        self.add(col, &num_text(v), size, bold);
-    }
-
-    // بيرجّع مجموع العرض بالبكسل (لاختيار اتجاه الصفحة)
-    fn finish(&self, ws: &mut Worksheet, notes_cols: &[usize]) -> Result<f64, XlsxError> {
-        let mut total = 0.0;
-        for (c, max_px) in self.px.iter().enumerate() {
-            if *max_px == 0.0 {
-                total += 64.0;
-                continue;
-            }
-            let mut px = max_px + INNER_MARGIN_PX + EXTRA_PADDING_PX;
-            if notes_cols.contains(&c) {
-                px = px.min(NOTES_MAX_PX);
-            }
-            let width = (2.0f64).max((px * WIDTH_SAFETY - 5.0) / 7.0);
-            // rust_xlsxwriter بيخزّن العرض بزيادة 0.7109375 عن القيمة المطلوبة، فبنطرحها
-            // عشان القيمة المحفوظة في الملف تبقى هي نفسها عرض العمود المحسوب.
-            let stored = ((width * 100.0).round() / 100.0 - 0.7109375).max(0.1);
-            ws.set_column_width(c as u16, stored)?;
-            total += px;
-        }
-        Ok(total)
-    }
 }
 
 fn setup_account_sheet(ws: &mut Worksheet, name: &str) -> Result<(), XlsxError> {
     ws.set_name(name)?;
     ws.set_right_to_left(true);
-    ws.set_default_row_height(14.25);
+    ws.set_default_row_height(A_DEFAULT_ROW_HEIGHT);
     ws.set_screen_gridlines(false);
     ws.set_print_gridlines(false);
     ws.set_print_fit_to_pages(1, 0);
     ws.set_print_center_horizontally(true);
     ws.set_paper_size(9); // A4
-    ws.set_margins(0.4, 0.4, 0.5, 0.5, 0.3, 0.3);
-    Ok(())
-}
-
-// بعد حساب الأعمدة: اتجاه الصفحة عمودي لو التصغير المطلوب 75% أو أكتر، وإلا أفقي
-fn finish_account_sheet(
-    ws: &mut Worksheet,
-    widths: &Widths,
-    notes_cols: &[usize],
-) -> Result<(), XlsxError> {
-    let total_px = widths.finish(ws, notes_cols)?;
-    if 717.0 / total_px.max(1.0) >= 0.75 {
-        ws.set_portrait();
-    } else {
-        ws.set_landscape();
+    ws.set_margins(0.4, 0.4, 0.5, 0.5, 0.5, 0.5);
+    ws.set_portrait();
+    // rust_xlsxwriter بيخزّن العرض بزيادة 0.7109375 عن القيمة المطلوبة، فبنطرحها
+    // عشان القيمة المحفوظة في الملف تبقى نفس عرض العمود في الملف المرجعي.
+    for (c, w) in A_COL_WIDTHS.iter().enumerate() {
+        ws.set_column_width(c as u16, (w - 0.7109375).max(0.1))?;
     }
     Ok(())
 }
@@ -540,8 +458,20 @@ fn band_fill(data_index: usize) -> u32 {
     }
 }
 
+// تاريخ «2026-12-19» أو «19/12/2026» → رقم تاريخ إكسل (زي الملف المرجعي)
+fn excel_serial(text: &str) -> Option<f64> {
+    let s = text.trim().trim_start_matches(LRM);
+    for f in ["%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y"] {
+        if let Ok(d) = NaiveDate::parse_from_str(s, f) {
+            let base = NaiveDate::from_ymd_opt(1899, 12, 30)?;
+            return Some((d - base).num_days() as f64);
+        }
+    }
+    None
+}
+
 fn bar(ws: &mut Worksheet, row: u32, last_col: u16, text: &str) -> Result<(), XlsxError> {
-    ws.set_row_height(row, 30.0)?;
+    ws.set_row_height(row, A_BAR_ROW_HEIGHT)?;
     ws.merge_range(row, 0, row, last_col, text, &f_bar())?;
     Ok(())
 }
@@ -567,126 +497,137 @@ const TREASURY_HEADS: [&str; 8] = ["م", "الحركة", "التاريخ", "وا
 const STOCK_HEADS: [&str; 6] = ["م", "اسم الصنف", "رصيد سابق", "توزيع", "شراء", "الرصيد"];
 
 // جدول حركة خزينة: بيرجع رقم الصف اللي بعده
-fn write_treasury_block(
-    ws: &mut Worksheet,
-    mut row: u32,
-    rows: &[Stmt],
-    w: &mut Widths,
-) -> Result<u32, XlsxError> {
-    ws.set_row_height(row, 18.0)?;
+fn write_treasury_block(ws: &mut Worksheet, mut row: u32, rows: &[Stmt]) -> Result<u32, XlsxError> {
     for (c, h) in TREASURY_HEADS.iter().enumerate() {
         ws.write_string_with_format(row, c as u16, *h, &f_a_head())?;
-        w.add(c, h, 9.0, true);
     }
     row += 1;
 
     let (mut sum_in, mut sum_out) = (0.0, 0.0);
     let mut last_bal = 0.0;
     for (k, r) in rows.iter().enumerate() {
-        ws.set_row_height(row, 16.5)?;
         let fill = band_fill(k + 1);
+        let d = f_a_data(Al::Right, fill, false, None, false, A_FONT, false);
+        let n = |neg: bool| f_a_data(Al::Right, fill, neg, Some(NUM_INT), false, A_FONT, false);
+        let bal_f = |neg: bool| f_a_data(Al::Right, A_BAL_FILL, neg, Some(NUM_2DP), false, A_FONT, false);
 
-        ws.write_number_with_format(row, 0, r.serial as f64, &f_a_data(Al::Center, fill, false, false, false))?;
-        w.add_num(0, r.serial as f64, 9.0, false);
+        ws.write_number_with_format(
+            row,
+            0,
+            r.serial as f64,
+            &f_a_data(Al::Center, fill, false, None, false, A_FONT, false),
+        )?;
 
-        ws.write_string_with_format(row, 1, &r.movement, &f_a_data(Al::Right, fill, false, false, false))?;
-        w.add(1, &r.movement, 9.0, false);
+        ws.write_string_with_format(row, 1, &r.movement, &d)?;
 
-        let d = date_ltr(&r.date);
-        ws.write_string_with_format(row, 2, &d, &f_a_data(Al::Right, fill, false, false, false))?;
-        w.add(2, &d, 9.0, false);
+        match excel_serial(&r.date) {
+            Some(serial) => {
+                ws.write_number_with_format(
+                    row,
+                    2,
+                    serial,
+                    &f_a_data(Al::Right, fill, false, Some(NUM_DATE), false, A_FONT, false),
+                )?;
+            }
+            None => {
+                ws.write_string_with_format(row, 2, &date_ltr(&r.date), &d)?;
+            }
+        }
 
         match r.income {
             Some(v) => {
                 let v = z(v);
                 sum_in += v;
-                ws.write_number_with_format(row, 3, v, &f_a_data(Al::Right, fill, v < 0.0, true, false))?;
-                w.add_num(3, v, 9.0, false);
+                ws.write_number_with_format(row, 3, v, &n(v < 0.0))?;
             }
             None => {
-                ws.write_string_with_format(row, 3, "", &f_a_data(Al::Right, fill, false, true, false))?;
+                ws.write_string_with_format(row, 3, "", &n(false))?;
             }
         }
         match r.outgo {
             Some(v) => {
                 let v = z(v);
                 sum_out += v;
-                ws.write_number_with_format(row, 4, v, &f_a_data(Al::Right, fill, v < 0.0, true, false))?;
-                w.add_num(4, v, 9.0, false);
+                ws.write_number_with_format(row, 4, v, &n(v < 0.0))?;
             }
             None => {
-                ws.write_string_with_format(row, 4, "", &f_a_data(Al::Right, fill, false, true, false))?;
+                ws.write_string_with_format(row, 4, "", &n(false))?;
             }
         }
         match r.balance {
             Some(v) => {
                 let v = z(v);
                 last_bal = v;
-                ws.write_number_with_format(row, 5, v, &f_a_data(Al::Right, A_BAL_FILL, v < 0.0, true, false))?;
-                w.add_num(5, v, 9.0, false);
+                ws.write_number_with_format(row, 5, v, &bal_f(v < 0.0))?;
             }
             None => {
-                ws.write_string_with_format(row, 5, "", &f_a_data(Al::Right, A_BAL_FILL, false, true, false))?;
+                ws.write_string_with_format(row, 5, "", &bal_f(false))?;
             }
         }
 
-        ws.write_string_with_format(row, 6, &r.account, &f_a_data(Al::Right, fill, false, false, false))?;
-        w.add(6, &r.account, 9.0, false);
-
-        ws.write_string_with_format(row, 7, &r.notes, &f_a_data(Al::Right, fill, false, false, true))?;
-        w.add(7, &r.notes, 9.0, false);
+        ws.write_string_with_format(row, 6, &r.account, &d)?;
+        ws.write_string_with_format(
+            row,
+            7,
+            &r.notes,
+            &f_a_data(Al::Right, fill, false, None, true, A_FONT, false),
+        )?;
         row += 1;
     }
 
     // سطر الإجمالي: وارد، منصرف، والرصيد الختامي
-    ws.set_row_height(row, 17.0)?;
     for c in 0..3u16 {
-        ws.write_string_with_format(row, c, "", &f_a_total(if c == 0 { Al::Center } else { Al::Right }, false))?;
+        ws.write_string_with_format(row, c, "", &f_a_total(Al::Right, None))?;
     }
     for (c, v) in [sum_in, sum_out, last_bal].iter().enumerate() {
         let v = z(*v);
-        ws.write_number_with_format(row, (3 + c) as u16, v, &f_a_total(Al::Right, true))?;
-        w.add_num(3 + c, v, 9.0, true);
+        ws.write_number_with_format(row, (3 + c) as u16, v, &f_a_total(Al::Right, Some(NUM_INT)))?;
     }
     for c in 6..8u16 {
-        ws.write_string_with_format(row, c, "", &f_a_total(Al::Right, false))?;
+        ws.write_string_with_format(row, c, "", &f_a_total(Al::Right, None))?;
     }
     Ok(row + 1)
 }
 
 // جدول حركة المخزن: بيرجع رقم الصف اللي بعده
-fn write_stock_block(
-    ws: &mut Worksheet,
-    mut row: u32,
-    rows: &[StockRow],
-    w: &mut Widths,
-) -> Result<u32, XlsxError> {
-    ws.set_row_height(row, 18.0)?;
+fn write_stock_block(ws: &mut Worksheet, mut row: u32, rows: &[StockRow]) -> Result<u32, XlsxError> {
     for (c, h) in STOCK_HEADS.iter().enumerate() {
         ws.write_string_with_format(row, c as u16, *h, &f_a_head())?;
-        w.add(c, h, 9.0, true);
     }
     row += 1;
     for (k, r) in rows.iter().enumerate() {
-        ws.set_row_height(row, 16.5)?;
         let fill = band_fill(k + 1);
+        let d = f_a_data(Al::Right, fill, false, None, false, A_FONT, false);
+        let n = |neg: bool| f_a_data(Al::Right, fill, neg, Some(NUM_INT), false, A_FONT, false);
 
-        let serial = (k + 1) as f64;
-        ws.write_number_with_format(row, 0, serial, &f_a_data(Al::Center, fill, false, false, false))?;
-        w.add_num(0, serial, 9.0, false);
-
-        ws.write_string_with_format(row, 1, &r.name, &f_a_data(Al::Right, fill, false, false, false))?;
-        w.add(1, &r.name, 9.0, false);
+        ws.write_number_with_format(
+            row,
+            0,
+            (k + 1) as f64,
+            &f_a_data(Al::Center, fill, false, None, false, A_FONT, false),
+        )?;
+        ws.write_string_with_format(row, 1, &r.name, &d)?;
 
         for (c, v) in [(2usize, r.opening), (3, r.sales), (4, r.purchases)] {
             let v = z(v);
-            ws.write_number_with_format(row, c as u16, v, &f_a_data(Al::Right, fill, v < 0.0, true, false))?;
-            w.add_num(c, v, 9.0, false);
+            ws.write_number_with_format(row, c as u16, v, &n(v < 0.0))?;
         }
 
         let bal = z(r.balance);
-        ws.write_number_with_format(row, 5, bal, &f_a_data(Al::Right, A_BAL_FILL, bal < 0.0, true, false))?;
-        w.add_num(5, bal, 9.0, false);
+        ws.write_number_with_format(
+            row,
+            5,
+            bal,
+            &f_a_data(
+                Al::Right,
+                A_BAL_FILL,
+                bal < 0.0,
+                Some(NUM_INT),
+                false,
+                A_FONT_STOCK_BAL,
+                true,
+            ),
+        )?;
         row += 1;
     }
     Ok(row)
@@ -717,13 +658,11 @@ fn write_account_xlsx(
     let ws = wb.add_worksheet();
     setup_account_sheet(ws, "تصدير الحساب")?;
     let ncols: u16 = 8;
-    let mut w = Widths::new(ncols as usize);
-    let notes_cols = [7usize];
 
     let mut row = 0u32;
-    ws.set_row_height(row, 20.0)?;
+    // علامة LTR قبل كل تاريخ عشان مايتقلبش ترتيبه في ورقة عربية
     let head = format!(
-        "التاريخ :  {} - {}",
+        "التاريخ :   {} - {}",
         date_ltr(&f.format("%Y-%m-%d").to_string()),
         date_ltr(&t.format("%Y-%m-%d").to_string())
     );
@@ -737,24 +676,22 @@ fn write_account_xlsx(
     };
     bar(ws, row, 7, "حركة الخزينة")?;
     row += 1;
-    row = write_treasury_block(ws, row, &drawer_rows, &mut w)?;
+    row = write_treasury_block(ws, row, &drawer_rows)?;
 
     // ٢) تقرير حركة مخزن
     let stock_rows = crate::stock::rows(db, f, t);
-    bar(ws, row, 5, "تقرير حركة مخزن")?;
+    bar(ws, row, 7, "تقرير حركة مخزن")?;
     row += 1;
-    row = write_stock_block(ws, row, &stock_rows, &mut w)?;
+    row = write_stock_block(ws, row, &stock_rows)?;
 
     // ٣) الخزينة: البنك
-    row += 1; // سطر فاضي زي الصورة
+    row += 1; // سطر فاضي زي المرجع
     let bank_rows = match bank_treasury(db) {
         Some(tid) => statement_data(db, tid, f, t),
         None => Vec::new(),
     };
     bar(ws, row, 7, "الخزينة: البنك")?;
     row += 1;
-    write_treasury_block(ws, row, &bank_rows, &mut w)?;
-
-    finish_account_sheet(ws, &w, &notes_cols)?;
+    write_treasury_block(ws, row, &bank_rows)?;
     wb.save(path)
 }

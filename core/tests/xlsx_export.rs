@@ -65,11 +65,14 @@ fn export_account_has_three_sections() {
     for want in ["حركة الخزينة", "تقرير حركة مخزن", "الخزينة: البنك"] {
         assert!(xml.contains(want), "ناقص: {} — {}", want, &xml.chars().take(300).collect::<String>());
     }
-    assert!(xml.contains("\u{200E}01/12/2026"), "التاريخ لازم يوم/شهر/سنة بعلامة LTR");
+    assert!(xml.contains("\u{200E}01/12/2026"), "سطر التاريخ لازم يوم/شهر/سنة بعلامة LTR");
+    let mut st = String::new();
+    zip.by_name("xl/styles.xml").unwrap().read_to_string(&mut st).unwrap();
+    assert!(st.contains("numFmtId=\"14\""), "تواريخ الجداول لازم تنسيق تاريخ إكسل 14");
     println!("OUT {}", p.display());
 }
 
-// خطوط التصدير: عنوان الخزينة «justagain DIN» 26 عريض، وعناوين أقسام الحصحصة «justagain DIN» 18 عريض
+// خطوط التصدير: عنوان الخزينة «justagain DIN» 26 عريض، وعناوين أقسام الحصحصة «justagain DIN» 19 عريض
 #[test]
 fn every_export_title_uses_din() {
     use std::io::Read;
@@ -114,8 +117,8 @@ fn every_export_title_uses_din() {
     );
     let a_fonts = fonts(&p2);
     assert!(
-        a_fonts.iter().any(|(n, sz, b)| n == "justagain DIN" && sz.starts_with("18") && *b),
-        "عناوين أقسام الحصحصة لازم «justagain DIN» 18 عريض: {:?}",
+        a_fonts.iter().any(|(n, sz, b)| n == "justagain DIN" && sz.starts_with("19") && *b),
+        "عناوين أقسام الحصحصة لازم «justagain DIN» 19 عريض زي الملف المرجعي: {:?}",
         a_fonts
     );
     assert!(
@@ -124,8 +127,8 @@ fn every_export_title_uses_din() {
         a_fonts
     );
     assert!(
-        a_fonts.iter().any(|(n, sz, _)| n == "Segoe UI" && sz.starts_with("9")),
-        "بيانات الحصحصة لازم Segoe UI 9 زي تصدير الخزينة: {:?}",
+        a_fonts.iter().any(|(n, sz, _)| n == "justagain Segoe UI" && sz.starts_with("9")),
+        "بيانات الحصحصة لازم «justagain Segoe UI» 9 زي الملف المرجعي: {:?}",
         a_fonts
     );
 }
