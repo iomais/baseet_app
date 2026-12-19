@@ -82,7 +82,7 @@ fn every_export_title_uses_din() {
     xlsx::export_statement(&d, 1, "2026-12-01", "2026-12-31", &p1).expect("treasury");
     xlsx::export_account(&d, "2026-12-01", "2026-12-31", &p2).expect("account");
 
-    let fonts = |path: &std::path::Path| -> Vec<(String, String)> {
+    let fonts = |path: &std::path::Path| -> Vec<(String, String, bool)> {
         let f = std::fs::File::open(path).unwrap();
         let mut zip = zip::ZipArchive::new(f).unwrap();
         let mut xml = String::new();
@@ -101,25 +101,25 @@ fn every_export_title_uses_din() {
                 .and_then(|s| s.split('"').next())
                 .unwrap_or("")
                 .to_string();
-            out.push((name, size));
+            out.push((name, size, chunk.contains("<b/>")));
         }
         out
     };
 
     let t_fonts = fonts(&p1);
     assert!(
-        t_fonts.iter().any(|(n, sz)| n == "DIN" && sz.starts_with("26")),
-        "عنوان تصدير الخزينة لازم DIN 26: {:?}",
+        t_fonts.iter().any(|(n, sz, b)| n == "justagain DIN" && sz.starts_with("26") && *b),
+        "عنوان تصدير الخزينة لازم «justagain DIN» 26 عريض: {:?}",
         t_fonts
     );
     let a_fonts = fonts(&p2);
     assert!(
-        a_fonts.iter().any(|(n, sz)| n == "DIN" && sz.starts_with("14")),
+        a_fonts.iter().any(|(n, sz, _)| n == "DIN" && sz.starts_with("14")),
         "عناوين أقسام الحصحصة لازم DIN 14: {:?}",
         a_fonts
     );
     assert!(
-        !a_fonts.iter().any(|(n, sz)| n == "Arial" && sz.starts_with("14")),
+        !a_fonts.iter().any(|(n, sz, _)| n == "Arial" && sz.starts_with("14")),
         "مفيش عنوان قسم بخط Arial 14 بعد التعديل: {:?}",
         a_fonts
     );

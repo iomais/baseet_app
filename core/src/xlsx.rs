@@ -20,7 +20,12 @@ fn seg(size: f64) -> Format {
 }
 
 fn f_title() -> Format {
-    Format::new().set_font_name("DIN").set_font_size(26.0).set_align(FormatAlign::Right)
+    // عنوان التصدير: خط «justagain DIN» بحجم 26 (اسم الخط مكتوب بالحرف زي ما المستخدم عايزه)
+    Format::new()
+        .set_font_name("justagain DIN")
+        .set_font_size(26.0)
+        .set_bold()
+        .set_align(FormatAlign::Right)
 }
 
 fn f_sub() -> Format {
