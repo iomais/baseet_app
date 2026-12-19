@@ -160,20 +160,32 @@ fn sahl_process() -> Option<String> {
         .output()
         .ok()?;
     let text = String::from_utf8_lossy(&out.stdout);
+    // البرنامج نفسه بيتعرف بالـPID مش بالاسم: لو الملف اتسمّى أي اسم تاني
+    // (نسخة تانية من التحميل، أو اسم عربي) مايتحسبش «سهل شغال».
+    let me = std::process::id();
     for line in text.lines() {
-        let first = line.trim_start_matches('"').split('"').next().unwrap_or("").trim();
-        if first.is_empty() {
+        let cols: Vec<&str> = line.split("\",\"").collect();
+        if cols.len() < 2 {
             continue;
         }
-        let name = first.to_ascii_lowercase();
-        if name == "sahl_passwords.exe" || name == "tasklist.exe" {
+        let name = cols[0].trim_start_matches('"').trim();
+        let pid: u32 = cols[1].trim_matches('"').trim().parse().unwrap_or(0);
+        if name.is_empty() || pid == me {
             continue;
         }
-        if name.contains("sahl") || name.contains("سهل") {
-            return Some(first.to_string());
+        if is_sahl_exe(&name.to_ascii_lowercase()) {
+            return Some(name.to_string());
         }
     }
     None
+}
+
+// أسماء برنامج سهل المعروفة بس — مش أي حاجة فيها كلمة sahl
+fn is_sahl_exe(name: &str) -> bool {
+    matches!(
+        name,
+        "sahl_desktop.exe" | "sahl.exe" | "sahl_app.exe" | "سهل.exe"
+    )
 }
 
 #[cfg(not(windows))]
@@ -181,22 +193,25 @@ fn sahl_process() -> Option<String> {
     None
 }
 
-// القاعدة مقفولة بكتابة؟ بنشوف النتيجة اللي بيرجعها الـcheckpoint نفسه (busy)،
-// مش مجرد إن النداء رجع خطأ. ومفيش ملف WAL متبقي = مفيش قفل يستاهل المنع.
+// حد تاني ماسك الكتابة على القاعدة؟ بنحاول ناخد القفل بنفسنا (BEGIN IMMEDIATE)
+// ونسيبه على طول: لو خدناه يبقى محدش بيكتب دلوقتي، ولو رجع «مشغول» يبقى فيه
+// كاتب حقيقي. ده دليل من القاعدة نفسها، مش تخمين من اسم عملية أو من خطأ عام.
 fn db_write_locked(db: &Path) -> bool {
-    let mut wal = db.as_os_str().to_os_string();
-    wal.push("-wal");
-    if !PathBuf::from(wal).is_file() {
-        return false;
-    }
     let Ok(conn) = rusqlite::Connection::open(db) else {
         return false; // مقدرناش نفتح خالص: مش سبب كافي نمنع بيه البرنامج
     };
     let _ = conn.busy_timeout(std::time::Duration::from_millis(0));
-    let busy = conn
-        .query_row("PRAGMA wal_checkpoint(TRUNCATE);", [], |r| r.get::<_, i64>(0))
-        .map(|b| b != 0)
-        .unwrap_or(false);
+    let busy = match conn.execute_batch("BEGIN IMMEDIATE;") {
+        Ok(()) => {
+            let _ = conn.execute_batch("ROLLBACK;");
+            false
+        }
+        Err(rusqlite::Error::SqliteFailure(e, _)) => matches!(
+            e.code,
+            rusqlite::ErrorCode::DatabaseBusy | rusqlite::ErrorCode::DatabaseLocked
+        ),
+        Err(_) => false,
+    };
     let _ = conn.close();
     busy
 }
@@ -351,6 +366,9 @@ fn set_password(state: State<AppState>, role: String, password: String) -> Resul
     }
 
     let hash = auth::hash_password(&password);
+    // الكتابة جوه قفل كتابة: لو حد تاني بيكتب، السطر ده بيفشل بدل ما نكتب فوقه
+    conn.execute_batch("BEGIN IMMEDIATE;")
+        .map_err(|_| "سهل مفتوح دلوقتي".to_string())?;
     let changed = conn
         .execute(
             "UPDATE auth SET hash = ?1, is_set = 1, is_off = 0 WHERE role = ?2",
@@ -358,8 +376,11 @@ fn set_password(state: State<AppState>, role: String, password: String) -> Resul
         )
         .map_err(|e| format!("تعذّر حفظ كلمة المرور: {}", e))?;
     if changed == 0 {
+        let _ = conn.execute_batch("ROLLBACK;");
         return Err("الحساب ده مش موجود في قاعدة البيانات".to_string());
     }
+    conn.execute_batch("COMMIT;")
+        .map_err(|e| format!("تعذّر حفظ كلمة المرور: {}", e))?;
     // نخلي التغيير في ملف القاعدة نفسه مش في الـWAL بس
     let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
     drop(conn);
