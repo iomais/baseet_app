@@ -1752,3 +1752,8 @@ body.viewer #view-invoice .inv-fields input,
 body.viewer #view-invoice .radios { pointer-events: none; }
 body.viewer #columns .row { cursor: default; }
 body.viewer #columns .row::after { content: none; }
+
+/* ===== سحب النوافذ =====
+   المؤشر grab على شريط العنوان بس. أثناء السحب بنستخدم نفس كلاس السحب اللي موجود
+   (ptr-dragging) فالمؤشر يفضل مقفول على البرنامج كله لحد ما المستخدم يسيب. */
+.drag-handle { cursor: grab; user-select: none; touch-action: none; }

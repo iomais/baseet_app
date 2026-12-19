@@ -212,6 +212,8 @@ async function enterApp(role) {
 // ====================== البداية ======================
 
 el('login-x').addEventListener('click', () => invoke('app_close'));
+// بطاقة الدخول تتسحب من هيدر «سهل / برنامج المحاسبة»
+makeWindowDraggable(document.querySelector('.login-card'), document.querySelector('.login-brand'));
 
 (async function loginStart() {
   document.body.classList.add('locked');

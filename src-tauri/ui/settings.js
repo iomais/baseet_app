@@ -55,6 +55,8 @@ async function openSettings(message) {
   const h = document.createElement('h2');
   h.textContent = 'الإعدادات';
   box.appendChild(h);
+  box.style.transform = '';
+  makeWindowDraggable(box, h);
 
   box.append(
     settingsRow(
@@ -250,6 +252,8 @@ function openPasswordDialog() {
   const h = document.createElement('h2');
   h.textContent = 'كلمة المرور';
   box.appendChild(h);
+  box.style.transform = '';
+  makeWindowDraggable(box, h);
 
   const accFld = document.createElement('label');
   accFld.className = 'fld';
