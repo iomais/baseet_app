@@ -24,10 +24,10 @@ pub const PW_MAX: usize = 6;
 // بالظبط (مفيش trim): المسافة والرمز بيخلّوها مرفوضة، مش بيتشالوا في الخفا.
 pub fn check_password(password: &str) -> Result<(), String> {
     if password.chars().count() > PW_MAX {
-        return Err("كلمة المرور ٦ خانات بالكتير".to_string());
+        return Err("كلمة المرور ٦ خانات كحد أقصى".to_string());
     }
     if !password.chars().all(|c| c.is_ascii_alphanumeric()) {
-        return Err("كلمة المرور حروف وأرقام إنجليزي بس".to_string());
+        return Err("كلمة المرور حروف وأرقام إنجليزية فقط".to_string());
     }
     Ok(())
 }
