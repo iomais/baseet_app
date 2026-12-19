@@ -287,6 +287,7 @@ fn write_xlsx(
     from: NaiveDate,
     to: NaiveDate,
     rows: &[Stmt],
+    main_account: Option<&str>,
 ) -> Result<(), XlsxError> {
     let mut wb = Workbook::new();
     let ws = wb.add_worksheet();
@@ -326,7 +327,7 @@ fn write_xlsx(
             Some(v) => { ws.write_number_with_format(row, 5, z(v), &f_int())?; }
             None => { ws.write_number_with_format(row, 5, 0.0, &f_int())?; }
         }
-        ws.write_string_with_format(row, 6, &r.account, &f_cell_right())?;
+        ws.write_string_with_format(row, 6, shown_account(&r.account, main_account), &f_cell_right())?;
         // عمود الملاحظات بيلتف لو النص أطول من الحد الأقصى للعرض
         let notes_f = if crate::fontmetrics::width_px(&r.notes, 12.0, false) + 14.0
             > crate::fontmetrics::NOTES_MAX_WIDTH_PX
@@ -372,7 +373,7 @@ fn write_xlsx(
         if let Some(v) = r.balance {
             fit.note_num(5, v, 0);
         }
-        fit.note(6, &r.account);
+        fit.note(6, shown_account(&r.account, main_account));
         fit.note(7, &r.notes);
     }
     fit.note_num_bold(3, sum_in, 0);
@@ -449,7 +450,9 @@ pub fn export_statement(
     let (f, t) = (parse_day(from)?, parse_day(to)?);
     let rows = statement_data(db, tid, f, t);
     let subtitle = format!("الخزينة: {}", treasury_name(db, tid));
-    write_xlsx(path, &subtitle, f, t, &rows).map_err(|e| format!("تعذّر حفظ الملف: {}", e))
+    let main_name = main_account_name(db);
+    write_xlsx(path, &subtitle, f, t, &rows, main_name.as_deref())
+        .map_err(|e| format!("تعذّر حفظ الملف: {}", e))
 }
 
 // ====================== تصدير الحصحصة (ملف واحد: خزينة + مخزن + بنك) ======================
@@ -649,12 +652,27 @@ const TREASURY_HEADS: [&str; 8] = ["م", "الحركة", "التاريخ", "وا
 const STOCK_HEADS: [&str; 6] = ["م", "اسم الصنف", "رصيد سابق", "توزيع", "شراء", "الرصيد"];
 
 // جدول حركة خزينة: بيرجع رقم الصف اللي بعده
+// اسم الحساب الرئيسي (اللي بيتكتب فاضي في عمود الحساب)
+fn main_account_name(db: &Db) -> Option<String> {
+    db.main_account
+        .and_then(|id| db.accounts.iter().find(|a| a.id == id).map(|a| a.name.clone()))
+}
+
+// النص اللي بيتكتب فعلًا في عمود الحساب: صفوف الحساب الرئيسي بتفضل فاضية
+fn shown_account<'a>(name: &'a str, main: Option<&str>) -> &'a str {
+    match main {
+        Some(m) if name == m || name.starts_with(&format!("{} / ", m)) => "",
+        _ => name,
+    }
+}
+
 // hide_balance: عمود الرصيد يبقى فاضي في كل صفوف الحركة، ويفضل بس في «رصيد سابق» والإجمالي
 fn write_treasury_block(
     ws: &mut Worksheet,
     mut row: u32,
     rows: &[Stmt],
     hide_balance: bool,
+    main_account: Option<&str>,
 ) -> Result<u32, XlsxError> {
     for (c, h) in TREASURY_HEADS.iter().enumerate() {
         ws.write_string_with_format(row, c as u16, *h, &f_a_head())?;
@@ -723,7 +741,8 @@ fn write_treasury_block(
             }
         }
 
-        ws.write_string_with_format(row, 6, &r.account, &d)?;
+        // الحساب الرئيسي مايتكتبش في عمود الحساب
+        ws.write_string_with_format(row, 6, shown_account(&r.account, main_account), &d)?;
         ws.write_string_with_format(
             row,
             7,
@@ -835,6 +854,7 @@ fn write_account_xlsx(
     let mut wb = Workbook::new();
     let ws = wb.add_worksheet();
     setup_account_sheet(ws, "تصدير الحساب")?;
+    let main_name = main_account_name(db);
     let ncols: u16 = 8;
 
     let mut row = 0u32;
@@ -863,7 +883,7 @@ fn write_account_xlsx(
     bar(ws, row, 7, "حركة الخزينة")?;
     row += 1;
     // قسم «حركة الخزينة» بس: عمود الرصيد فاضي في صفوف الحركة، ويفضل في «رصيد سابق» والإجمالي
-    row = write_treasury_block(ws, row, &drawer_rows, true)?;
+    row = write_treasury_block(ws, row, &drawer_rows, true, main_name.as_deref())?;
 
     // ٢) تقرير حركة مخزن
     let stock_rows = crate::stock::rows(db, f, t);
@@ -880,7 +900,7 @@ fn write_account_xlsx(
     bar(ws, row, 7, "الخزينة: البنك")?;
     row += 1;
     // ونفس الحاجة في «الخزينة: البنك»
-    write_treasury_block(ws, row, &bank_rows, true)?;
+    write_treasury_block(ws, row, &bank_rows, true, main_name.as_deref())?;
 
     // عرض كل عمود على قد أطول نص جواه (الاتنين جدولين + عناوينهم)
     let mut fit = ColFit::new();
@@ -903,7 +923,7 @@ fn write_account_xlsx(
         if let Some(v) = r.balance {
             fit.note_num(5, v, 0);
         }
-        fit.note(6, &r.account);
+        fit.note(6, shown_account(&r.account, main_name.as_deref()));
         fit.note(7, &r.notes);
     }
     for (k, r) in stock_rows.iter().enumerate() {
