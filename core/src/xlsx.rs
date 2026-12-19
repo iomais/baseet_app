@@ -699,10 +699,8 @@ fn write_stock_block(ws: &mut Worksheet, mut row: u32, rows: &[StockRow]) -> Res
     for (c, h) in STOCK_HEADS.iter().enumerate() {
         ws.write_string_with_format(row, c as u16, *h, &f_a_head())?;
     }
-    // زي الملف المرجعي: رؤوس الأعمدة الزيادة بعد «الرصيد» بتفضل فاضية لكن بلون الهيدر والحدود
-    for c in STOCK_HEADS.len()..8usize {
-        ws.write_string_with_format(row, c as u16, "", &f_a_head())?;
-    }
+    // الجدول ده 6 أعمدة بس: مايتكتبش فيه أي خلية في الأعمدة اللي بعده، عشان مايتمدّش
+    // على عرض ورقة الخزينة بخلايا فاضية (دي كانت بتطلع عمودين فاضيين بعرض 23 و42)
     row += 1;
     for (k, r) in rows.iter().enumerate() {
         let fill = band_fill(k + 1);
@@ -737,10 +735,6 @@ fn write_stock_block(ws: &mut Worksheet, mut row: u32, rows: &[StockRow]) -> Res
                 true,
             ),
         )?;
-        // الأعمدة الزيادة بعد «الرصيد»: خلايا فاضية بنفس تعبئة الصف وحدوده (زي المرجع)
-        for c in 6..8u16 {
-            ws.write_string_with_format(row, c, "", &f_a_data(Al::Right, fill, false, None, false, A_FONT, false))?;
-        }
         row += 1;
     }
     Ok(row)
@@ -780,12 +774,10 @@ fn write_account_xlsx(
     hide_buy: bool,
 ) -> Result<(), XlsxError> {
     let mut wb = Workbook::new();
-    let ncols: u16 = 8;
-
-    // ===== الورقة الأولى: حركة الخزينة (الدرج + البنك) =====
-    // الاتنين جدول واحد بنفس الأعمدة، فعروض الأعمدة بتتحسب منهم هما الاتنين.
     let ws = wb.add_worksheet();
-    setup_account_sheet(ws, "حركة الخزينة")?;
+    setup_account_sheet(ws, "تصدير الحساب")?;
+    let ncols: u16 = TREASURY_HEADS.len() as u16;
+    let stock_cols: u16 = STOCK_HEADS.len() as u16;
 
     let mut row = 0u32;
     // علامة LTR قبل كل تاريخ عشان مايتقلبش ترتيبه في ورقة عربية
@@ -814,7 +806,13 @@ fn write_account_xlsx(
     row += 1;
     row = write_treasury_block(ws, row, &drawer_rows)?;
 
-    // ٢) الخزينة: البنك
+    // ٢) تقرير حركة مخزن: 6 أعمدة بس، وشريط عنوانه بعرض الجدول ده مش بعرض ورقة الخزينة
+    let stock_rows = crate::stock::rows(db, f, t);
+    bar(ws, row, stock_cols - 1, "تقرير حركة مخزن")?;
+    row += 1;
+    row = write_stock_block(ws, row, &stock_rows)?;
+
+    // ٣) الخزينة: البنك
     row += 1; // سطر فاضي زي المرجع
     let bank_rows = match bank_treasury(db) {
         Some(tid) => statement_data(db, tid, f, t),
@@ -824,9 +822,12 @@ fn write_account_xlsx(
     row += 1;
     write_treasury_block(ws, row, &bank_rows)?;
 
-    // عرض كل عمود على قد أطول نص جواه (الجدولين + عناوينهم + سطر الإجمالي)
+    // عرض كل عمود = أوسع قيمة بيحملها العمود ده في أي قسم على الورقة + مسافتين
     let mut fit = ColFit::new();
     for (c, h) in TREASURY_HEADS.iter().enumerate() {
+        fit.note(c, h);
+    }
+    for (c, h) in STOCK_HEADS.iter().enumerate() {
         fit.note(c, h);
     }
     for r in drawer_rows.iter().chain(bank_rows.iter()) {
@@ -844,6 +845,13 @@ fn write_account_xlsx(
         }
         fit.note(6, &r.account);
         fit.note(7, &r.notes);
+    }
+    for (k, r) in stock_rows.iter().enumerate() {
+        fit.note(0, &(k + 1).to_string());
+        fit.note(1, &r.name);
+        for (c, v) in [(2usize, r.opening), (3, r.sales), (4, r.purchases), (5, r.balance)] {
+            fit.note_num(c, v, 0);
+        }
     }
     // سطر الإجمالي في كل جدول خزينة: مجموعه ممكن يكون أطول من أي صف
     for rows in [&drawer_rows, &bank_rows] {
@@ -864,31 +872,5 @@ fn write_account_xlsx(
         fit.note_num(5, last, 0);
     }
     fit.apply(ws)?;
-
-    // ===== الورقة التانية: تقرير حركة المخزن =====
-    // جدول بأعمدة تانية خالص (أرقام صغيرة: كميات ورصيد)، فبقى في ورقة لوحده وبعروض
-    // على قد محتواه هو، بدل ما يورث عروض أعمدة الخزينة (مبالغ وتواريخ) وتطلع
-    // أعمدة واسعة جدًا بالنسبة لأرقامه، وكمان عمودين فاضيين خالص (الحساب والملاحظات).
-    let stock_rows = crate::stock::rows(db, f, t);
-    let ncols2: u16 = STOCK_HEADS.len() as u16;
-    let ws2 = wb.add_worksheet();
-    setup_account_sheet(ws2, "حركة المخزن")?;
-    ws2.merge_range(0, 0, 0, ncols2 - 1, head.as_str(), &f_report_date())?;
-    bar(ws2, 1, ncols2 - 1, "تقرير حركة مخزن")?;
-    write_stock_block(ws2, 2, &stock_rows)?;
-
-    let mut fit2 = ColFit::new();
-    for (c, h) in STOCK_HEADS.iter().enumerate() {
-        fit2.note(c, h);
-    }
-    for (k, r) in stock_rows.iter().enumerate() {
-        fit2.note(0, &(k + 1).to_string());
-        fit2.note(1, &r.name);
-        for (c, v) in [(2usize, r.opening), (3, r.sales), (4, r.purchases), (5, r.balance)] {
-            fit2.note_num(c, v, 0);
-        }
-    }
-    fit2.apply(ws2)?;
-
     wb.save(path)
 }

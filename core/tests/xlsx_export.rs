@@ -192,44 +192,103 @@ fn hide_buy_rows_in_account_export() {
     assert!(!text(&p2).contains("بيع"), "مع إخفاء البيع مفيش صف بيع في الملف");
 }
 
-// عروض الأعمدة: كل عمود على قد أطول نص جواه في الورقة اللي هو فيها.
-// تقرير المخزن أرقامه صغيرة (كميات ورصيد)، فبقى في ورقة لوحده بعروض على قد محتواه،
-// مش وارث عروض أعمدة الخزينة (مبالغ وتواريخ وملاحظات طويلة).
+// تصدير الحصحصة: ورقة واحدة فيها التلات أقسام، وعرض كل عمود = أوسع قيمة بيحملها
+// العمود ده في أي قسم على الورقة + مسافتين، ومفيش قسم بيحتل أعمدة ملهوش فيها بيانات.
 #[test]
-fn stock_section_has_its_own_fitted_widths() {
+fn account_sheet_fits_each_column_to_its_widest_value() {
     use std::io::Read;
     let dir = std::env::temp_dir().join("sahl_xlsx_out");
     let _ = std::fs::create_dir_all(&dir);
-    let p = dir.join("account_widths.xlsx");
+    let p = dir.join("account_one_sheet.xlsx");
     let mut d = db();
     d.treasuries.push(named(2, "خزينة البنك"));
+    // صنف اسمه طويل (30 حرف) عشان نتأكد إن عمود «اسم الصنف» بيتوسّع على قد أطول قيمة
+    // في الورقة كلها، مش على قد أطول قيمة في قسم الخزينة بس
+    let long_name = "خ".repeat(30);
+    d.items.push(named(3, &long_name));
+    d.invoices.push(Invoice {
+        kind: 0, no: 3, date: "2026-12-16".into(), account: None, sub: None, treasury: Some(1),
+        notes: "شراء".into(), credit: false,
+        lines: vec![Line { item: 3, qty: 4.0, price: 100.0 }], saved: true, draft: false,
+    });
     xlsx::export_account(&d, "2026-12-01", "2026-12-31", &p).expect("account");
 
     let f = std::fs::File::open(&p).unwrap();
     let mut zip = zip::ZipArchive::new(f).unwrap();
+
+    // ورقة واحدة بس
     let mut wb = String::new();
     zip.by_name("xl/workbook.xml").unwrap().read_to_string(&mut wb).unwrap();
-    assert!(wb.contains("حركة الخزينة"), "ورقة حركة الخزينة");
-    assert!(wb.contains("حركة المخزن"), "ورقة حركة المخزن لوحدها");
+    assert_eq!(wb.matches("<sheet ").count(), 1, "الملف ورقة واحدة");
+    assert!(wb.contains("تصدير الحساب"));
 
-    // عروض الأعمدة من ورقة المخزن
-    let mut s2 = String::new();
-    zip.by_name("xl/worksheets/sheet2.xml").unwrap().read_to_string(&mut s2).unwrap();
+    // نلاقي صف عنوان جدول المخزن من نص «اسم الصنف» جوه sharedStrings
+    let mut ss = String::new();
+    zip.by_name("xl/sharedStrings.xml").unwrap().read_to_string(&mut ss).unwrap();
+    let strings: Vec<&str> = ss.split("<si>").skip(1).collect();
+    let head_idx = strings
+        .iter()
+        .position(|s| s.contains("اسم الصنف"))
+        .expect("عنوان جدول المخزن");
+    let needle = format!("<v>{}</v>", head_idx);
+
+    let mut sheet = String::new();
+    zip.by_name("xl/worksheets/sheet1.xml").unwrap().read_to_string(&mut sheet).unwrap();
+    let rows: Vec<&str> = sheet.split("<row ").skip(1).collect();
+    let hdr = rows
+        .iter()
+        .position(|r| r.contains("t=\"s\"") && r.contains(&needle))
+        .expect("صف عنوان المخزن");
+
+    // صفوف المخزن (العنوان + البيانات): كلها في الأعمدة A..F بس، مفيش خلايا في G/H
+    let mut seen = 0;
+    let mut prev: Option<u32> = None;
+    for r in rows.iter().skip(hdr) {
+        let n: u32 = r
+            .split("r=\"")
+            .nth(1)
+            .and_then(|s| s.split('"').next())
+            .and_then(|s| s.parse().ok())
+            .expect("رقم الصف");
+        if let Some(pv) = prev {
+            if n != pv + 1 {
+                break; // خلص جدول المخزن (بعد سطر فاضي بيبدأ قسم الخزينة البنك)
+            }
+        }
+        prev = Some(n);
+        let cells: Vec<&str> = r.split("<c ").skip(1).collect();
+        if cells.is_empty() {
+            break;
+        }
+        for c in &cells {
+            let col = c.split("r=\"").nth(1).and_then(|s| s.chars().next()).unwrap_or('?');
+            assert!(
+                "ABCDEF".contains(col),
+                "جدول المخزن مايمدّش على عمود فاضي (لقيته في العمود {})",
+                col
+            );
+        }
+        seen += 1;
+    }
+    assert!(seen >= 4, "صف العنوان + صفوف المخزن: {}", seen);
+
+    // عروض الأعمدة: 8 أعمدة (الخزينة والبنك بيحتاجوهم)، وكل عرض = أوسع قيمة + 2
+    // rust_xlsxwriter بيلم الأعمدة اللي بنفس العرض في <col min max>، فنفردها عمود عمود
     let mut widths: Vec<f64> = Vec::new();
-    for part in s2.split("<col ").skip(1) {
+    let mut by_col: std::collections::BTreeMap<u32, f64> = std::collections::BTreeMap::new();
+    for part in sheet.split("<col ").skip(1) {
         let tag = part.split('>').next().unwrap_or("");
-        if let Some(w) = tag.split("width=\"").nth(1) {
-            if let Ok(v) = w.split('"').next().unwrap_or("").parse::<f64>() {
-                widths.push(v);
+        let attr = |k: &str| -> Option<f64> {
+            tag.split(&format!("{}=\"", k)).nth(1)?.split('"').next()?.parse::<f64>().ok()
+        };
+        if let (Some(min), Some(max), Some(w)) = (attr("min"), attr("max"), attr("width")) {
+            for c in (min as u32)..=(max as u32) {
+                by_col.insert(c, w);
             }
         }
     }
-    assert!(!widths.is_empty(), "لازم يكون فيه عروض أعمدة محددة");
-    let widest = widths.iter().cloned().fold(0.0f64, f64::max);
-    assert!(widest <= 13.0, "أعرض عمود في ورقة المخزن لازم يكون صغير: {:?}", widths);
-
-    // وورقة الخزينة فيها عمود الملاحظات الطويل (محتواه أطول من أي حاجة في المخزن)
-    let mut s1 = String::new();
-    zip.by_name("xl/worksheets/sheet1.xml").unwrap().read_to_string(&mut s1).unwrap();
-    assert!(s1.contains("<col "), "عروض أعمدة الخزينة موجودة");
+    widths.extend(by_col.values().cloned());
+    assert_eq!(widths.len(), 8, "عروض الأعمدة: {:?}", widths);
+    assert!(widths[1] >= 32.0, "عمود اسم الصنف لازم يوسّع على قد الاسم الطويل: {:?}", widths);
+    assert!(widths.iter().all(|w| *w <= 60.0), "مفيش عمود أوسع من الحد: {:?}", widths);
 }
