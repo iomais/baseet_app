@@ -916,6 +916,12 @@ html, body { font-size: 13.5px; background: var(--bg); }
 .inv-fields .f-treasury { order: 4; }
 .inv-fields .f-acc { order: 5; }
 .inv-fields .f-sub { order: 5; }
+/* شريط «وضع الإدخال / وضع التعديل» جوه صف الترويسة، في الفراغ بين طريقة الدفع والتاريخ.
+   بياخد المساحة الفاضية اللي كان بياخدها الـ auto margin، فباقي الخانات ما بتتحركش. */
+#view-invoice .inv-fields .mode-banner { order: 3; flex: 1 1 auto; min-width: 0; align-self: flex-end; }
+#view-invoice .inv-fields .f-date { order: 4; margin-inline-start: 0; }
+#view-invoice .inv-fields .f-treasury { order: 5; }
+#view-invoice .inv-fields .f-acc { order: 6; }
 
 /* الرصيد الختامي وملخص المخزن: آخر الشريط من الشمال، مش بين أزرار المرجع */
 #st-summary, #sk-summary { order: 9; }
@@ -1037,6 +1043,11 @@ html, body { font-size: 13.5px; background: var(--bg); }
 #view-invoice .inv-notes { flex: 1 1 auto; display: flex; flex-direction: column; }
 #view-invoice .inv-notes .fld { flex: 1 1 auto; }
 #view-invoice .inv-notes input { height: 100%; min-height: 58px; }
+/* المساحة اللي فضلت من نقل شريط الوضع، وتقصير سطر الملاحظات، بتروح لجدول أصناف الفاتورة */
+#view-invoice .inv-body { flex: 1 1 auto; height: auto; min-height: 200px; }
+#view-invoice .inv-notes { flex: 0 0 auto; }
+#view-invoice .inv-notes .fld { flex: 0 0 auto; }
+#view-invoice .inv-notes input { height: 34px; min-height: 0; }
 .inv-actions { display: flex; gap: 8px; justify-content: flex-end; padding: 0 2px; }
 
 /* أزرار الخزينة بقت جوه صف الحقول، فمفيش داعي لترتيبها في شريط الأزرار */
