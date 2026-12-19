@@ -1841,3 +1841,28 @@ body.viewer #columns .row::after { content: none; }
 /* الفاتورة زي باقي الجداول: نفس توزيع الحشو الرأسي (٧ فوق و٧ تحت) عشان النص
    يتوسّط في السطر بنفس الشكل، والارتفاع الصريح فوق بيثبّت السطر على ٣٧ */
 .inv-table tbody td { padding-top: 7px; padding-bottom: 7px; }
+
+/* إصدار البرنامج في الشريط اللي تحت: على اليمين، بلون هادي زي التلميحات،
+   والرقم نفسه من الشمال لليمين عشان يبان صح */
+.statusbar .ver {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: 12px;
+  direction: ltr;
+  unicode-bidi: plaintext;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* سطر الإصدار في نافذة الإعدادات: تحت خالص قبل «إغلاق»، بلون هادي */
+.dlg-ver {
+  margin: 6px 0 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+  direction: ltr;
+  unicode-bidi: plaintext;
+}

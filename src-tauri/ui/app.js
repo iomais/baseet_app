@@ -1208,3 +1208,19 @@ function attachDatePicker(input) {
 
 // كل خانات التاريخ في الشاشات الثابتة
 document.querySelectorAll('input[placeholder="يوم/شهر/سنة"]').forEach(attachDatePicker);
+
+// ====================== إصدار البرنامج ======================
+// الرقم بييجي من البناء نفسه (tauri.conf.json) عن طريق أمر app_version،
+// مش رقم مكتوب في الواجهة، عشان يفضل مطابق للإصدار اللي اتنشر.
+let APP_VERSION = '';
+async function loadAppVersion() {
+  try {
+    APP_VERSION = String(await invoke('app_version'));
+  } catch (e) {
+    APP_VERSION = '';
+  }
+  const tag = el('app-version');
+  if (tag) tag.textContent = APP_VERSION ? 'الإصدار ' + APP_VERSION : '';
+  return APP_VERSION;
+}
+loadAppVersion();

@@ -217,6 +217,14 @@ async function openSettings(message) {
 
 
   if (message) box.appendChild(settingsNote(message));
+  // إصدار البرنامج اللي شغّال دلوقتي: من البناء نفسه (أمر app_version)، مش رقم مكتوب هنا
+  const verLine = document.createElement('p');
+  verLine.className = 'dlg-ver';
+  verLine.textContent = 'إصدار البرنامج: ' + (APP_VERSION || '—');
+  box.appendChild(verLine);
+  loadAppVersion().then((v) => {
+    if (v) verLine.textContent = 'إصدار البرنامج: ' + v;
+  });
   // إغلاق تحت في سطر لوحده على الشمال
   box.append(settingsRow([settingsButton('إغلاق', 'primary', () => closeDialog())], 'left'));
 

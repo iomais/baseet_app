@@ -537,6 +537,13 @@ fn backup_status(state: State<AppState>) -> Result<sahl_core::store::BackupStatu
     Ok(lock(&state)?.backup_status())
 }
 
+// إصدار البرنامج اللي اتبنى بيه فعلًا (من tauri.conf.json وقت البناء) —
+// بيتعرض في الشريط اللي تحت وفي نافذة الإعدادات، فما يحتاجش حد يكتبه بإيده
+#[tauri::command]
+fn app_version(app: tauri::AppHandle) -> String {
+    app.package_info().version.to_string()
+}
+
 #[tauri::command]
 fn export_account_xlsx(
     state: State<AppState>,
@@ -919,7 +926,7 @@ fn main() {
             export_stock_xlsx, export_statement_xlsx, db_export, db_import,
             matching_open, matching_commit, matching_commit_opening, matching_service_item,
             names_export, names_import, reset_state, db_reset, update_run,
-            backup_status, export_account_xlsx,
+            backup_status, export_account_xlsx, app_version,
             auth_state, auth_setup, auth_login, auth_set_password, open_keyboard, app_close,
             settings_view, settings_set_hide_buy
         ])
