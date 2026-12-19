@@ -881,11 +881,19 @@ impl Store {
 pub struct TxDefaults {
     pub date: String,
     pub bank: String,
+    // افتراضيات نافذة التحويل: «من» خزينة البنك و«إلى» درج النقدية
+    pub from_key: String,
+    pub to_key: String,
 }
 
 impl Store {
     pub fn tx_options(&self) -> Vec<EpOption> {
+        // نافذة التحويل بتنقل فلوس بين خزائن البرنامج بس؛ الحركة بين خزينة وحساب
+        // مكانها السندات (سند قبض / سند صرف)
         ep_options(&self.db)
+            .into_iter()
+            .filter(|o| o.key.starts_with("tr:"))
+            .collect()
     }
 
     pub fn tx_detail(&self, no: u32) -> Option<TxDto> {
@@ -893,11 +901,15 @@ impl Store {
     }
 
     pub fn tx_defaults(&self) -> TxDefaults {
+        let bank = crate::treasury::bank_like(&self.db);
+        let drawer = crate::treasury::drawer_like(&self.db);
         TxDefaults {
             date: self.sess.session_date.clone(),
             bank: crate::invoice::default_treasury(&self.db)
                 .map(|id| crate::lists::name_of(&self.db.treasuries, Some(id)))
                 .unwrap_or_default(),
+            from_key: bank.map(|id| format!("tr:{}", id)).unwrap_or_default(),
+            to_key: drawer.map(|id| format!("tr:{}", id)).unwrap_or_default(),
         }
     }
 

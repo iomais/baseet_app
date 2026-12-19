@@ -47,12 +47,35 @@ pub fn bank_treasury(db: &Db) -> Option<u32> {
         .map(|t| t.id)
 }
 
+// خزينة البنك بأي اسم معروف: «خزينة البنك» أو «البنك»، وإلا أي خزينة اسمها فيه «بنك».
+// بنستخدمها في اتجاه التحويل الافتراضي وفي اسم الحركة (سحب / إيداع) بنفس القاعدة.
+pub fn bank_like(db: &Db) -> Option<u32> {
+    if let Some(id) = bank_treasury(db) {
+        return Some(id);
+    }
+    db.treasuries
+        .iter()
+        .find(|t| t.name.contains("بنك"))
+        .map(|t| t.id)
+}
+
+// درج النقدية: «درج النقدية» بالظبط، وإلا أي خزينة اسمها فيه «درج» أو «نقدية»
+pub fn drawer_like(db: &Db) -> Option<u32> {
+    if let Some(id) = crate::invoice::default_treasury(db) {
+        return Some(id);
+    }
+    db.treasuries
+        .iter()
+        .find(|t| t.name.contains("درج") || t.name.contains("نقدية"))
+        .map(|t| t.id)
+}
+
 // اسم الحركة للتحويل بين خزينتين حسب الاتجاه:
 // بنك → درج النقدية = «سحب»، درج النقدية → بنك = «إيداع»،
 // وأي اتجاه تاني (درج↔درج، بنك↔بنك، أو خزينة مش معروفة) = «تحويل»
 pub fn transfer_label(db: &Db, from: u32, to: u32) -> &'static str {
-    let bank = bank_treasury(db);
-    let drawer = crate::invoice::default_treasury(db);
+    let bank = bank_like(db);
+    let drawer = drawer_like(db);
     if bank == Some(from) && drawer == Some(to) {
         "سحب"
     } else if drawer == Some(from) && bank == Some(to) {

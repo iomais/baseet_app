@@ -216,16 +216,28 @@ async function txAddDialog(existing) {
 async function txTransferDialog(existing, preset) {
   const [options, def] = await Promise.all([invoke('tx_options'), invoke('tx_defaults')]);
   const { box, err, actions } = dialogShell(existing ? 'تعديل تحويل' : 'تحويل');
-  const from = txFieldSelect(
-    'من',
-    options,
-    existing ? existing.from_key : (preset && preset.fromKey) || (options[0] && options[0].key)
-  );
-  const to = txFieldSelect(
-    'إلى',
-    options,
-    existing ? existing.to_key : (preset && preset.toKey) || (options[1] && options[1].key)
-  );
+  // التحويل بين خزائن البرنامج بس. لو بنعدّل حركة قديمة طرفها حساب، بنضيف طرفها
+  // للقائمة عشان تفضل ظاهرة وما تتغيّرش من غير ما المستخدم يشوفها.
+  const list = options.slice();
+  const keep = (key, text) => {
+    if (!key || list.some((o) => o.key === key)) return;
+    list.unshift({ key, text: text || key });
+  };
+  if (existing) {
+    keep(existing.from_key, existing.from_text);
+    keep(existing.to_key, existing.to_text);
+  }
+  // الافتراضي: من خزينة البنك إلى درج النقدية
+  const fromValue =
+    (existing && existing.from_key) || (preset && preset.fromKey) || def.from_key || (list[0] && list[0].key);
+  let toValue =
+    (existing && existing.to_key) || (preset && preset.toKey) || def.to_key || (list[1] && list[1].key);
+  if (toValue === fromValue) {
+    const other = list.find((o) => o.key !== fromValue);
+    if (other) toValue = other.key;
+  }
+  const from = txFieldSelect('من', list, fromValue);
+  const to = txFieldSelect('إلى', list, toValue);
   const date = dateField('التاريخ', existing ? existing.date : def.date);
   const amount = field('المبلغ', existing ? existing.amount_text : '');
   const notes = field('ملاحظات', existing ? existing.notes : '');
