@@ -17,25 +17,25 @@ body{
   overflow:hidden; user-select:none; cursor:default;
 }
 
-.win{padding:24px 26px 18px; height:100%; display:flex; flex-direction:column}
+.win{padding:16px 22px 10px; height:100%; display:flex; flex-direction:column}
 
-.lead{font-size:15px; font-weight:600; margin-bottom:18px}
+.lead{font-size:15px; font-weight:600; margin-bottom:12px}
 
-.label{font-size:12.5px; font-weight:600; color:#414b5c; margin-bottom:7px}
+.label{font-size:12.5px; font-weight:600; color:#414b5c; margin-bottom:5px}
 
 /* ---------- مجلد سهل ---------- */
-.folder{display:flex; gap:9px; align-items:center; margin-bottom:20px}
+.folder{display:flex; gap:9px; align-items:center; margin-bottom:13px}
 .path{
   flex:1; display:flex; align-items:center; gap:10px;
-  border:1px solid var(--line); border-radius:8px; padding:10px 12px;
-  background:#fafbfc; font-size:13.5px; color:#2b3240; min-height:42px;
+  border:1px solid var(--line); border-radius:8px; padding:8px 12px;
+  background:#fafbfc; font-size:13.5px; color:#2b3240; min-height:38px;
 }
 .path svg{flex:none; color:#8a93a2}
 .path .txt{direction:ltr; text-align:right; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 
 .btn{
   border:1px solid var(--line); background:#fff; color:#2b3240;
-  border-radius:8px; padding:10px 15px; font-size:13px; font-weight:600;
+  border-radius:8px; padding:9px 15px; font-size:13px; font-weight:600;
   font-family:inherit; cursor:pointer; white-space:nowrap;
 }
 .btn:hover{background:#f7f8fa}
@@ -45,8 +45,8 @@ body{
 .btn:disabled{opacity:.5; cursor:default}
 
 /* ---------- الحسابات ---------- */
-.accounts{border:1px solid var(--line); border-radius:10px; overflow:hidden; margin-bottom:20px}
-.acc{display:flex; align-items:center; gap:12px; padding:14px 15px; background:#fff; cursor:pointer}
+.accounts{border:1px solid var(--line); border-radius:10px; overflow:hidden; margin-bottom:13px}
+.acc{display:flex; align-items:center; gap:12px; padding:10px 15px; background:#fff; cursor:pointer}
 .acc + .acc{border-top:1px solid var(--line2)}
 .acc.sel{background:var(--accent-soft)}
 .radio{width:17px; height:17px; border-radius:50%; border:2px solid #c3cad6; flex:none; background:#fff}
@@ -60,16 +60,16 @@ body{
 /* ---------- كلمة المرور ---------- */
 .pw{margin-bottom:6px}
 .pw input{
-  width:100%; border:1px solid var(--line); border-radius:8px; padding:11px 13px;
+  width:100%; border:1px solid var(--line); border-radius:8px; padding:9px 13px;
   font-size:16px; letter-spacing:6px; color:#2b3240; background:#fff;
   font-family:inherit; direction:ltr; text-align:right; outline:none;
 }
 .pw input:focus{border-color:var(--accent)}
-.rule{font-size:11.5px; color:var(--muted); margin-bottom:18px}
+.rule{font-size:11.5px; color:var(--muted); margin-bottom:12px}
 .rule b{color:#414b5c; font-weight:600}
 
-.actions{display:flex; gap:10px; margin-top:auto}
-.msg{font-size:12.5px; min-height:20px; padding-top:10px; color:var(--muted)}
+.actions{display:flex; gap:10px; margin-top:0}
+.msg{font-size:12.5px; min-height:0; padding-top:6px; color:var(--muted)}
 .msg.ok{color:var(--ok); font-weight:600}
 .msg.bad{color:var(--bad); font-weight:600}
 

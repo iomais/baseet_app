@@ -48,6 +48,49 @@ function drawAccounts() {
   });
 }
 
+// النافذة على قد المحتوى: بنقيس آخر عنصر ظاهر ونضبط الطول عليه،
+// والتغيير بيتم بحركة قصيرة بدل ما ينط. ولو الـAPI مش موجود (أو فشل)
+// بنسيب الطول اللي في الإعدادات زي ما هو.
+let fitAnim = null;
+function setWinHeight(h) {
+  const T = window.__TAURI__ || {};
+  const app = T.window || {};
+  if (typeof app.getCurrentWindow !== "function") return;
+  const width = Math.round(window.innerWidth) || 560;
+  const size = T.dpi && T.dpi.LogicalSize ? new T.dpi.LogicalSize(width, h) : { width, height: h };
+  Promise.resolve(app.getCurrentWindow().setSize(size)).catch(() => {});
+}
+
+function fitWindow() {
+  try {
+    const win = document.querySelector(".win");
+    if (!win) return;
+    const kids = Array.from(win.children).filter((e) => e.offsetHeight > 0);
+    if (!kids.length) return;
+    const pad = parseFloat(getComputedStyle(win).paddingBottom) || 0;
+    const content = Math.ceil(kids[kids.length - 1].getBoundingClientRect().bottom + pad);
+    if (!content) return;
+    const chrome = Math.max(0, Math.round(window.outerHeight - window.innerHeight));
+    const to = content + chrome;
+    const from = Math.round(window.innerHeight);
+    if (Math.abs(from - to) < 2) return;
+
+    // حركة قصيرة: 180 مللي، بتخفيف في الآخر
+    if (fitAnim) cancelAnimationFrame(fitAnim);
+    const dur = 180;
+    const t0 = performance.now();
+    const step = (now) => {
+      const p = Math.min(1, (now - t0) / dur);
+      const e = 1 - Math.pow(1 - p, 3);
+      setWinHeight(Math.round(from + (to - from) * e));
+      fitAnim = p < 1 ? requestAnimationFrame(step) : null;
+    };
+    fitAnim = requestAnimationFrame(step);
+  } catch (e) {
+    // ضبط الطول رفاهية: لو فشل مايوقفش البرنامج
+  }
+}
+
 function draw() {
   el("path").textContent = view.folder || "";
   if (!selected || !view.accounts.some((a) => a.role === selected)) {
@@ -63,6 +106,7 @@ function draw() {
     why.hidden = !reason;
   }
   if (view.problem && view.ready) say(view.problem, "bad");
+  fitWindow();
 }
 
 function apply(v) {
