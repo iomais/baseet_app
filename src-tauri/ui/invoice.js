@@ -172,8 +172,9 @@ function renderInvoice(v) {
 // المساحة الفاضية تحت أصناف الفاتورة بتتملى بسطور وهمية زي الأكسيل، بألوان متبادلة،
 // عشان يبان إن المكان ده محجوز لأسماء الأصناف. السطور دي للعرض بس:
 // مش inputs، مش بتتحفظ، ومش داخلة في أي حساب.
-// ارتفاع السطر ثابت زي التصميم، والجدول بيقف عند آخر سطر كامل (مش في نص سطر)،
-// وأي مساحة زيادة بتروح لخانة الملاحظات.
+// المساحة المتاحة بتتقسم على عدد صحيح من السطور: بنحسب كام سطر كامل يدخل،
+// وبعدين بنوزّع الباقي على السطور بالتساوي — فالجدول بيخلص عند حد سطر بالظبط
+// (مش في نص سطر)، في أي مقاس نافذة ومع أي عدد سطور.
 function paintFillerRows() {
   const body = el('inv-lines');
   if (!body) return;
@@ -181,36 +182,23 @@ function paintFillerRows() {
   if (!wrap) return;
   body.querySelectorAll('tr.filler').forEach((tr) => tr.remove());
   const real = body.querySelectorAll('tr.line');
-  // ارتفاع السطر الطبيعي، ولو الجدول فاضي بناخد ارتفاع افتراضي
-  const rowH = real.length ? real[0].getBoundingClientRect().height : 37;
-  if (!(rowH > 0)) return;
+  // بنشيل ارتفاع السطر المحسوب الأول عشان نقيس الارتفاع الطبيعي (مش المحسوب)
+  wrap.style.removeProperty('--inv-row-h');
+  const base = real.length ? real[0].getBoundingClientRect().height : 31;
+  if (!(base > 0) || wrap.clientHeight <= 0) return;
   const head = wrap.querySelector('thead');
   const headH = head ? head.getBoundingClientRect().height : 0;
   const emptyBox = el('inv-empty');
   const emptyH = emptyBox && !emptyBox.hidden ? emptyBox.getBoundingClientRect().height : 0;
-  const border = Math.max(0, wrap.getBoundingClientRect().height - wrap.clientHeight);
-
-  // أقصى مساحة ممكنة للجدول: بنخلي الجدول يتمدد والملاحظات على أقل ارتفاع ليها
-  const panel = wrap.parentElement;
-  const notes = panel ? panel.querySelector('.inv-notes') : null;
-  const notesFlex = notes ? notes.style.flex : '';
-  if (notes) notes.style.flex = '0 0 auto';
-  wrap.style.flex = '1 1 auto';
-  wrap.style.height = 'auto';
-  const avail = wrap.clientHeight;
-  if (notes) notes.style.flex = notesFlex;
-
-  // الجدول بياخد أصنافه + سطور فاضية لحد مساحته الطبيعية (٤ سطور كاملة)،
-  // وباقي المساحة كلها بتروح لخانة الملاحظات — ولو الأصناف أكتر من المساحة بيتحرّك.
-  const room = avail - border - headH - emptyH;
-  const fit = Math.max(1, Math.floor(room / rowH));
-  // فاتورة فاضية: مفيش سطور فاضية، رسالة «لا توجد أصناف» بس
-  const natural = real.length === 0 ? 0 : Math.max(4, real.length);
-  const rows = Math.min(natural, fit);
-  wrap.style.flex = '0 0 auto';
-  wrap.style.height = headH + emptyH + rows * rowH + border + 'px';
-
-  const want = Math.max(0, rows - real.length);
+  const inner = wrap.clientHeight - headH - emptyH;
+  const fit = Math.max(1, Math.floor(inner / base));
+  // ارتفاع السطر النهائي = المساحة كلها على عدد صحيح من السطور.
+  // بنقرّب لتحت عشان (عدد السطور × الارتفاع) ما يزيدش عن المساحة ويفضل الحساب ثابت.
+  const rowH = Math.floor((inner / fit) * 100) / 100;
+  wrap.style.setProperty('--inv-row-h', rowH + 'px');
+  // الترويسة ثابتة فوق، فالسطور بتتسنّب على بدايتها وقت التمرير بدل ما تتقصّ في نصها
+  wrap.style.scrollPaddingTop = headH + 'px';
+  const want = Math.max(0, fit - real.length);
   for (let i = 0; i < want; i++) {
     const tr = document.createElement('tr');
     // نفس تبادل ألوان السطور الحقيقية (بيجي من nth-child في نفس الـ tbody)
