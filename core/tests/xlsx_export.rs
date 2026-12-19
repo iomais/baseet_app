@@ -69,7 +69,7 @@ fn export_account_has_three_sections() {
     println!("OUT {}", p.display());
 }
 
-// كل عناوين التصدير بخط DIN: عنوان حركة الخزينة (26) وعناوين أقسام الحصحصة (14)
+// خطوط التصدير: عنوان الخزينة «justagain DIN» 26 عريض، وعناوين أقسام الحصحصة «justagain DIN» 14 عريض
 #[test]
 fn every_export_title_uses_din() {
     use std::io::Read;
@@ -114,13 +114,18 @@ fn every_export_title_uses_din() {
     );
     let a_fonts = fonts(&p2);
     assert!(
-        a_fonts.iter().any(|(n, sz, _)| n == "DIN" && sz.starts_with("14")),
-        "عناوين أقسام الحصحصة لازم DIN 14: {:?}",
+        a_fonts.iter().any(|(n, sz, b)| n == "justagain DIN" && sz.starts_with("14") && *b),
+        "عناوين أقسام الحصحصة لازم «justagain DIN» 14 عريض: {:?}",
         a_fonts
     );
     assert!(
-        !a_fonts.iter().any(|(n, sz, _)| n == "Arial" && sz.starts_with("14")),
-        "مفيش عنوان قسم بخط Arial 14 بعد التعديل: {:?}",
+        !a_fonts.iter().any(|(n, _, _)| n == "Arial"),
+        "مفيش أي خلية في الحصحصة بخط Arial بعد التعديل: {:?}",
+        a_fonts
+    );
+    assert!(
+        a_fonts.iter().any(|(n, sz, _)| n == "Segoe UI" && sz.starts_with("9")),
+        "بيانات الحصحصة لازم Segoe UI 9 زي تصدير الخزينة: {:?}",
         a_fonts
     );
 }

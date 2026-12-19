@@ -8,7 +8,7 @@ use crate::stock::StockRow;
 use crate::treasury::{statement_data, Stmt};
 
 // ====================== شكل التقرير (مطابق لملفات التصدير القديمة) ======================
-// العنوان: خط DIN 26 (مش عريض)، وكل الباقي Segoe UI 9.
+// العنوان: خط «justagain DIN» 26 عريض، وكل الباقي Segoe UI 9.
 // صف العناوين وسطر الإجمالي: عريض + تعبئة رمادية + خط رفيع فوق وتحت.
 // خلايا الأرقام: من غير حدود، بعشرين عشري وفاصلة آلاف، ومحاذاة يمين.
 // الفرق الوحيد عن القديم: التواريخ يوم/شهر/سنة، وعنوان لعمود الترقيم.
@@ -314,7 +314,7 @@ const CELL_LINE: u32 = 0xB7C4CC;
 
 fn f_report_title() -> Format {
     Format::new()
-        .set_font_name("Arial")
+        .set_font_name("Segoe UI")
         .set_font_size(11.0)
         .set_bold()
         .set_align(FormatAlign::Center)
@@ -322,9 +322,9 @@ fn f_report_title() -> Format {
 }
 
 fn f_bar() -> Format {
-    // عناوين الأقسام في تصدير الحصحصة بنفس خط عناوين التصدير في الملفات التانية (DIN)
+    // عناوين الأقسام في تصدير الحصحصة بنفس خط عناوين التصدير في الملفات التانية
     Format::new()
-        .set_font_name("DIN")
+        .set_font_name("justagain DIN")
         .set_font_size(14.0)
         .set_bold()
         .set_font_color(Color::White)
@@ -347,7 +347,7 @@ fn boxed(f: Format) -> Format {
 fn f_r_head() -> Format {
     boxed(
         Format::new()
-            .set_font_name("Arial")
+            .set_font_name("Segoe UI")
             .set_font_size(9.0)
             .set_bold()
             .set_font_color(Color::RGB(0x1F3A4D))
@@ -358,13 +358,13 @@ fn f_r_head() -> Format {
 }
 
 fn f_r_txt() -> Format {
-    boxed(Format::new().set_font_name("Arial").set_font_size(9.0))
+    boxed(Format::new().set_font_name("Segoe UI").set_font_size(9.0))
         .set_align(FormatAlign::Right)
         .set_align(FormatAlign::VerticalCenter)
 }
 
 fn f_r_center() -> Format {
-    boxed(Format::new().set_font_name("Arial").set_font_size(9.0))
+    boxed(Format::new().set_font_name("Segoe UI").set_font_size(9.0))
         .set_align(FormatAlign::Center)
         .set_align(FormatAlign::VerticalCenter)
 }
@@ -372,7 +372,7 @@ fn f_r_center() -> Format {
 fn f_r_num() -> Format {
     boxed(
         Format::new()
-            .set_font_name("Arial")
+            .set_font_name("Segoe UI")
             .set_font_size(9.0)
             .set_num_format("#,##0.##"),
     )
@@ -388,7 +388,7 @@ fn f_r_bal() -> Format {
 fn f_r_total_num() -> Format {
     boxed(
         Format::new()
-            .set_font_name("Arial")
+            .set_font_name("Segoe UI")
             .set_font_size(9.0)
             .set_bold()
             .set_num_format("#,##0.##")
@@ -401,7 +401,7 @@ fn f_r_total_num() -> Format {
 fn f_r_total_txt() -> Format {
     boxed(
         Format::new()
-            .set_font_name("Arial")
+            .set_font_name("Segoe UI")
             .set_font_size(9.0)
             .set_bold()
             .set_background_color(Color::RGB(TOTAL_GREEN)),
