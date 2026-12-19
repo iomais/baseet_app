@@ -952,7 +952,7 @@ html, body { font-size: 13.5px; background: var(--bg); }
 .topbar > .gear-wrap > .gear {
   background: transparent;
   border-color: transparent;
-  color: var(--green);
+  color: var(--ink);
   font-size: 17px;
   line-height: 1;
   padding: 0;
@@ -965,7 +965,7 @@ html, body { font-size: 13.5px; background: var(--bg); }
   justify-content: center;
 }
 .topbar > .gear-wrap > .gear svg { display: block; }
-.topbar > .gear-wrap > .gear:hover { background: #efeee5; }
+.topbar > .gear-wrap > .gear:hover, .topbar > .gear-wrap > .gear:active { background: #efeee5; color: var(--green); }
 
 /* أزرار النسخ الاحتياطي: في شريط الحالة على الشمال */
 .statusbar { position: relative; }
