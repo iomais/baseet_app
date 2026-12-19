@@ -329,6 +329,11 @@ makeWindowDraggable(document.querySelector('.login-card'), document.querySelecto
     renderSetup(!!st.has_data);
     return;
   }
+  // كلمة مرور المدير اتشالت من الإعدادات: البرنامج بيفتح على طول بحساب المدير
+  if (st.admin_off) {
+    await enterApp('admin');
+    return;
+  }
   // العلامة موجودة والبصمة ضايعة: البرنامج يقفل، مش يعمل كلمة مرور جديدة من نفسه
   renderRefused();
 })();

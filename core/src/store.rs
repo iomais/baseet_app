@@ -43,6 +43,8 @@ pub struct AuthStateDto {
     // البصمة موجودة وسليمة الشكل
     pub admin_ready: bool,
     pub viewer_ready: bool,
+    // كلمة مرور المدير اتشالت بقرار منه (البرنامج يفتح على طول)
+    pub admin_off: bool,
     // فيه بيانات محفوظة (عشان «مفيش كلمة مرور + فيه بيانات» = البرنامج يقفل)
     pub has_data: bool,
 }
@@ -366,6 +368,7 @@ impl Store {
             viewer_set: a.viewer_set,
             admin_ready: !a.admin_hash.is_empty(),
             viewer_ready: !a.viewer_hash.is_empty(),
+            admin_off: a.admin_off,
             has_data: self.has_data(),
         }
     }
@@ -381,6 +384,7 @@ impl Store {
         crate::auth::check_password(password)?;
         self.settings.auth.admin_hash = crate::auth::hash_password(password);
         self.settings.auth.admin_set = true;
+        self.settings.auth.admin_off = false;
         self.save_settings()
     }
 
@@ -405,30 +409,49 @@ impl Store {
         Ok(())
     }
 
-    // تغيير كلمة المرور من الإعدادات: لازم كلمة مرور المدير الحالية
-    // (المدير هو اللي بيدخل الإعدادات، وهو اللي بيعيّن كلمة مرور العرض كمان)
+    // تغيير كلمة المرور من الإعدادات. المدير هو اللي بيدخل الإعدادات وهو اللي
+    // بيعيّن كلمة مرور العرض كمان، فـ«كلمة المرور الحالية» معناها كلمة مرور المدير.
+    //
+    // «كلمة المرور الحالية» مطلوبة بس لو الحساب اللي بنغيّره عليه كلمة مرور بالفعل.
+    // وكلمة مرور جديدة فاضية معناها: الحساب من غير كلمة مرور (بيدخل على طول).
     pub fn auth_set_password(
         &mut self,
         account: &str,
         current: &str,
         password: &str,
     ) -> Result<(), String> {
-        if self.settings.auth.admin_hash.is_empty()
-            || !crate::auth::verify_password(&self.settings.auth.admin_hash, current)
+        let is_viewer = account == "viewer";
+        let has_pw = if is_viewer {
+            self.settings.auth.viewer_set && !self.settings.auth.viewer_hash.is_empty()
+        } else {
+            self.settings.auth.admin_set && !self.settings.auth.admin_hash.is_empty()
+        };
+        if has_pw
+            && (self.settings.auth.admin_hash.is_empty()
+                || !crate::auth::verify_password(&self.settings.auth.admin_hash, current))
         {
             return Err("كلمة المرور الحالية غير صحيحة".to_string());
         }
-        if password.trim().is_empty() {
-            return Err("اكتب كلمة المرور الجديدة".to_string());
+        if password.is_empty() {
+            if is_viewer {
+                self.settings.auth.viewer_hash.clear();
+                self.settings.auth.viewer_set = false;
+            } else {
+                self.settings.auth.admin_hash.clear();
+                self.settings.auth.admin_set = true;
+                self.settings.auth.admin_off = true;
+            }
+            return self.save_settings();
         }
         crate::auth::check_password(password)?;
         let h = crate::auth::hash_password(password);
-        if account == "viewer" {
+        if is_viewer {
             self.settings.auth.viewer_hash = h;
             self.settings.auth.viewer_set = true;
         } else {
             self.settings.auth.admin_hash = h;
             self.settings.auth.admin_set = true;
+            self.settings.auth.admin_off = false;
         }
         self.save_settings()
     }

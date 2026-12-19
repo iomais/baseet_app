@@ -280,7 +280,10 @@ function openPasswordDialog() {
   const hint = document.createElement('div');
   hint.className = 'login-hint';
   hint.textContent = PW_HINT;
-  box.append(cur.fld, nw.fld, cf.fld, hint);
+  // سطر بيوصف حالة الحساب: عليه كلمة مرور ولا لأ
+  const note = document.createElement('div');
+  note.className = 'login-hint';
+  box.append(cur.fld, note, nw.fld, cf.fld, hint);
   pwLimit(nw.input, hint);
   pwLimit(cf.input, hint);
 
@@ -294,16 +297,39 @@ function openPasswordDialog() {
     err.hidden = !text;
   };
 
+  // حالة الحسابين من القلب: «كلمة المرور الحالية» بتظهر بس لو الحساب عليه واحدة
+  let authState = { admin_set: true, admin_ready: true, admin_off: false, viewer_set: false, viewer_ready: false };
+  const hasPassword = () =>
+    acc.value === 'viewer'
+      ? !!authState.viewer_set
+      : !!authState.admin_set && !!authState.admin_ready && !authState.admin_off;
+  const refresh = () => {
+    const has = hasPassword();
+    cur.fld.hidden = !has;
+    cur.input.value = '';
+    note.textContent = has
+      ? 'لو سيبت الخانتين الجداد فاضيين، كلمة المرور بتتشال والحساب يدخل على طول'
+      : 'الحساب ده مفيش عليه كلمة مرور — لو سيبت الخانتين فاضيين هيفضل كده ويدخل على طول';
+    say('');
+  };
+  const loadState = async () => {
+    try {
+      authState = await invoke('auth_state');
+    } catch (e) {
+      // مقدرناش نقرا الحالة: بنسيب اللي معانا
+    }
+    refresh();
+  };
+  acc.addEventListener('change', loadState);
+  refresh();
+  loadState();
+
   const save = settingsButton('حفظ', 'primary', async () => {
     say('');
-    if (!cur.input.value) {
+    const has = hasPassword();
+    if (has && !cur.input.value) {
       say('اكتب كلمة المرور الحالية');
       cur.input.focus();
-      return;
-    }
-    if (!nw.input.value) {
-      say('اكتب كلمة المرور الجديدة');
-      nw.input.focus();
       return;
     }
     if (nw.input.value !== cf.input.value) {
@@ -311,14 +337,23 @@ function openPasswordDialog() {
       cf.input.focus();
       return;
     }
+    const clearing = !nw.input.value;
     try {
       await invoke('auth_set_password', {
         account: acc.value,
-        current: cur.input.value,
+        current: has ? cur.input.value : '',
         password: nw.input.value,
       });
       closeDialog();
-      setStatus(acc.value === 'viewer' ? 'تم تعيين كلمة مرور حساب العرض' : 'تم تغيير كلمة مرور المدير');
+      if (clearing) {
+        setStatus(
+          acc.value === 'viewer'
+            ? 'حساب العرض بقى من غير كلمة مرور'
+            : 'اتشالت كلمة مرور المدير — البرنامج هيفتح من غير ما يسأل'
+        );
+      } else {
+        setStatus(acc.value === 'viewer' ? 'تم تعيين كلمة مرور حساب العرض' : 'تم تغيير كلمة مرور المدير');
+      }
     } catch (e) {
       say(typeof e === 'string' ? e : (e && e.message) || 'تعذّر الحفظ');
     }

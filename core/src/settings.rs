@@ -28,6 +28,9 @@ pub struct Auth {
     pub admin_hash: String,
     #[serde(default)]
     pub admin_set: bool,
+    // كلمة مرور المدير اتشالت بقرار منه من الإعدادات (مش بصمة ضايعة)
+    #[serde(default)]
+    pub admin_off: bool,
     #[serde(default)]
     pub viewer_hash: String,
     #[serde(default)]
