@@ -192,10 +192,11 @@ fn hide_buy_rows_in_account_export() {
     assert!(!text(&p2).contains("بيع"), "مع إخفاء البيع مفيش صف بيع في الملف");
 }
 
-// تصدير الحصحصة: ورقة واحدة فيها التلات أقسام، وعرض كل عمود = أوسع قيمة بيحملها
-// العمود ده في أي قسم على الورقة + مسافتين، ومفيش قسم بيحتل أعمدة ملهوش فيها بيانات.
+// تصدير الحصحصة: ورقة واحدة فيها التلات أقسام بترتيبها، وكل جدول بيكتب كل الأعمدة
+// الثمانية (حتى لو ملهوش بيانات في عمود)، وعرض كل عمود = أوسع قيمة بيحملها العمود
+// ده في أي قسم على الورقة + مسافتين.
 #[test]
-fn account_sheet_fits_each_column_to_its_widest_value() {
+fn account_sheet_keeps_all_eight_columns_and_fits_each_one() {
     use std::io::Read;
     let dir = std::env::temp_dir().join("sahl_xlsx_out");
     let _ = std::fs::create_dir_all(&dir);
@@ -240,7 +241,8 @@ fn account_sheet_fits_each_column_to_its_widest_value() {
         .position(|r| r.contains("t=\"s\"") && r.contains(&needle))
         .expect("صف عنوان المخزن");
 
-    // صفوف المخزن (العنوان + البيانات): كلها في الأعمدة A..F بس، مفيش خلايا في G/H
+    // صفوف المخزن (العنوان + البيانات): كلها 8 أعمدة A..H زي جدول الخزينة،
+    // والأعمدة اللي ملهاش بيانات (الحساب والملاحظات) بتتكتب فاضية مش بتتشال
     let mut seen = 0;
     let mut prev: Option<u32> = None;
     for r in rows.iter().skip(hdr) {
@@ -260,19 +262,19 @@ fn account_sheet_fits_each_column_to_its_widest_value() {
         if cells.is_empty() {
             break;
         }
-        for c in &cells {
-            let col = c.split("r=\"").nth(1).and_then(|s| s.chars().next()).unwrap_or('?');
-            assert!(
-                "ABCDEF".contains(col),
-                "جدول المخزن مايمدّش على عمود فاضي (لقيته في العمود {})",
-                col
-            );
-        }
+        let cols: Vec<char> = cells
+            .iter()
+            .filter_map(|c| c.split("r=\"").nth(1).and_then(|s| s.chars().next()))
+            .collect();
+        assert_eq!(cols, vec!['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], "صف {} مش 8 أعمدة", n);
         seen += 1;
     }
     assert!(seen >= 4, "صف العنوان + صفوف المخزن: {}", seen);
 
-    // عروض الأعمدة: 8 أعمدة (الخزينة والبنك بيحتاجوهم)، وكل عرض = أوسع قيمة + 2
+    // شريط عنوان جدول المخزن بيمتد على عرض الجدول كله زي الأول
+    assert!(sheet.contains("<mergeCell ref=\"A10:H10\""), "شريط عنوان المخزن بعرض الجدول");
+
+    // عروض الأعمدة: 8 أعمدة، وكل عرض = أوسع قيمة + 2
     // rust_xlsxwriter بيلم الأعمدة اللي بنفس العرض في <col min max>، فنفردها عمود عمود
     let mut widths: Vec<f64> = Vec::new();
     let mut by_col: std::collections::BTreeMap<u32, f64> = std::collections::BTreeMap::new();

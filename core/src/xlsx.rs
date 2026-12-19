@@ -699,8 +699,10 @@ fn write_stock_block(ws: &mut Worksheet, mut row: u32, rows: &[StockRow]) -> Res
     for (c, h) in STOCK_HEADS.iter().enumerate() {
         ws.write_string_with_format(row, c as u16, *h, &f_a_head())?;
     }
-    // الجدول ده 6 أعمدة بس: مايتكتبش فيه أي خلية في الأعمدة اللي بعده، عشان مايتمدّش
-    // على عرض ورقة الخزينة بخلايا فاضية (دي كانت بتطلع عمودين فاضيين بعرض 23 و42)
+    // زي الملف المرجعي: رؤوس الأعمدة الزيادة بعد «الرصيد» بتفضل فاضية لكن بلون الهيدر والحدود
+    for c in STOCK_HEADS.len()..8usize {
+        ws.write_string_with_format(row, c as u16, "", &f_a_head())?;
+    }
     row += 1;
     for (k, r) in rows.iter().enumerate() {
         let fill = band_fill(k + 1);
@@ -735,6 +737,10 @@ fn write_stock_block(ws: &mut Worksheet, mut row: u32, rows: &[StockRow]) -> Res
                 true,
             ),
         )?;
+        // الأعمدة الزيادة بعد «الرصيد»: خلايا فاضية بنفس تعبئة الصف وحدوده (زي المرجع)
+        for c in 6..8u16 {
+            ws.write_string_with_format(row, c, "", &f_a_data(Al::Right, fill, false, None, false, A_FONT, false))?;
+        }
         row += 1;
     }
     Ok(row)
@@ -776,8 +782,7 @@ fn write_account_xlsx(
     let mut wb = Workbook::new();
     let ws = wb.add_worksheet();
     setup_account_sheet(ws, "تصدير الحساب")?;
-    let ncols: u16 = TREASURY_HEADS.len() as u16;
-    let stock_cols: u16 = STOCK_HEADS.len() as u16;
+    let ncols: u16 = 8;
 
     let mut row = 0u32;
     // علامة LTR قبل كل تاريخ عشان مايتقلبش ترتيبه في ورقة عربية
@@ -806,9 +811,9 @@ fn write_account_xlsx(
     row += 1;
     row = write_treasury_block(ws, row, &drawer_rows)?;
 
-    // ٢) تقرير حركة مخزن: 6 أعمدة بس، وشريط عنوانه بعرض الجدول ده مش بعرض ورقة الخزينة
+    // ٢) تقرير حركة مخزن
     let stock_rows = crate::stock::rows(db, f, t);
-    bar(ws, row, stock_cols - 1, "تقرير حركة مخزن")?;
+    bar(ws, row, 7, "تقرير حركة مخزن")?;
     row += 1;
     row = write_stock_block(ws, row, &stock_rows)?;
 
@@ -822,7 +827,7 @@ fn write_account_xlsx(
     row += 1;
     write_treasury_block(ws, row, &bank_rows)?;
 
-    // عرض كل عمود = أوسع قيمة بيحملها العمود ده في أي قسم على الورقة + مسافتين
+    // عرض كل عمود على قد أطول نص جواه (الاتنين جدولين + عناوينهم)
     let mut fit = ColFit::new();
     for (c, h) in TREASURY_HEADS.iter().enumerate() {
         fit.note(c, h);
