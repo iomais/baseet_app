@@ -553,14 +553,50 @@ function toAccount(e) {
   }
   return true;
 }
-// النقل بيتأجل لحظة عشان المتصفح يخلّص قفل قائمة الاختيار الأول
+// النقل مش بيحصل مرة واحدة: قائمة الاختيار الأصلية بتقفل بعد change، والمتصفح
+// بيرجّع التركيز لخانة الحساب في اللحظة دي، فمحاولة واحدة كانت بتضيع. بنفضل
+// نحاول لحد ما الملاحظات تمسك التركيز فعلًا، وبنسكت أول ما المستخدم يروح لحقل تاني.
 function accountToNotes() {
   if (!accountThenNotes) return;
   accountThenNotes = false;
   const notes = el('inv-notes');
-  setTimeout(() => notes.focus(), 0);
+  const account = el('inv-account');
+  let stop = false;
+  // أي ضغطة أو لمسة من المستخدم بعد كده معناها إنه اختار حتة تانية بنفسه: بنبطّل المطاردة
+  const cancel = () => {
+    stop = true;
+  };
+  document.addEventListener('pointerdown', cancel, true);
+  document.addEventListener('keydown', cancel, true);
+  const cleanup = () => {
+    document.removeEventListener('pointerdown', cancel, true);
+    document.removeEventListener('keydown', cancel, true);
+  };
+  const started = Date.now();
+  const tick = () => {
+    // قائمة الاختيار الأصلية بتقفل بعد change وترجّع التركيز لخانة الحساب،
+    // فبنفضل نحط التركيز على الملاحظات لحد ما القائمة تخلص قفلها
+    if (stop || Date.now() - started > 350) {
+      cleanup();
+      return;
+    }
+    const a = document.activeElement;
+    if (a !== notes) {
+      const tag = ((a && a.tagName) || '').toLowerCase();
+      const movedByUser = a && a !== account && (tag === 'input' || tag === 'select' || tag === 'textarea');
+      if (movedByUser) {
+        cleanup();
+        return;
+      }
+      notes.focus();
+    }
+    setTimeout(tick, 40);
+  };
+  setTimeout(tick, 0);
 }
 el('inv-account').addEventListener('change', accountToNotes);
+// بعض الحالات بتطلع input من غير change (اختيار بنفس القيمة، أو اختيار بالماوس في WebView2)
+el('inv-account').addEventListener('input', accountToNotes);
 // Enter على الحساب نفسه (قفل القائمة) بينقل للملاحظات برضه لو إحنا في التدفق ده
 el('inv-account').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && accountThenNotes) {
