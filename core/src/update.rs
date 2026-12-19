@@ -474,7 +474,7 @@ pub fn apply_package(
             created.push(dest);
         }
     }
-    let mut backup = Backup { dir, backed, created, renamed: Vec::new() };
+    let mut backup = Backup { dir: dir.clone(), backed, created, renamed: Vec::new() };
 
     for (src, rel) in files {
         let dest = app_dir.join(rel);
@@ -495,6 +495,28 @@ pub fn apply_package(
             let _ = backup.rollback();
             return Err(format!("تعذّر نسخ الملف «{}»: {}", rel, e));
         }
+    }
+
+    // تنضيف: ملفات الواجهة مكانها جوه مجلد ui، فلو فيه نسخة قديمة سايبة في الجذر
+    // بتتشال (بعد ما تتحفظ في النسخة الاحتياطية، فترجع مع الـrollback).
+    for (_, rel) in files {
+        let Some(name) = rel.strip_prefix("ui/") else { continue };
+        if name.is_empty() || name.contains('/') || name.contains('\\') {
+            continue; // اللي جوّه مجلدات فرعية جوّه ui مش شغل التنضيف
+        }
+        if files.iter().any(|(_, r)| r == name) {
+            continue; // الحزمة نفسها بتحط الملف في الجذر؟ سيبها زي ما هي
+        }
+        let dest = app_dir.join(name);
+        if !dest.is_file() {
+            continue;
+        }
+        let b = dir.join(name);
+        if fs::copy(&dest, &b).is_err() {
+            continue; // مش قادرين ناخد نسخة احتياطية: نسيب الملف زي ما هو
+        }
+        backup.backed.push((dest.clone(), b));
+        let _ = fs::remove_file(&dest);
     }
     Ok(backup)
 }
@@ -650,6 +672,40 @@ mod tests {
         let plan = plan_package(&app, &pkg).unwrap();
         assert_eq!(plan.len(), 1);
         assert_eq!(plan[0].1, "app.exe");
+    }
+
+    // ملفات الواجهة بتتنسخ جوه ui، والنسخة القديمة اللي في الجذر بتتشال (وترجع بالـrollback)
+    #[test]
+    fn ui_files_go_under_ui_and_root_copies_are_removed() {
+        let root = tmp("uifolder");
+        let app = root.join("app");
+        fs::create_dir_all(&app).unwrap();
+        fs::write(app.join("app.exe"), "old exe").unwrap();
+        fs::write(app.join("index.html"), "old ui").unwrap();
+        fs::write(app.join("app.js"), "old js").unwrap();
+        fs::write(app.join("keep.txt"), "keep").unwrap();
+
+        let staged = root.join("staged");
+        fs::create_dir_all(staged.join("ui")).unwrap();
+        fs::write(staged.join("app.exe"), "new exe").unwrap();
+        fs::write(staged.join("ui/index.html"), "new ui").unwrap();
+        fs::write(staged.join("ui/app.js"), "new js").unwrap();
+        let files = vec![
+            (staged.join("app.exe"), "app.exe".to_string()),
+            (staged.join("ui/index.html"), "ui/index.html".to_string()),
+            (staged.join("ui/app.js"), "ui/app.js".to_string()),
+        ];
+
+        let backup = apply_package(&app, &files, "app.exe").unwrap();
+        assert_eq!(fs::read_to_string(app.join("ui/index.html")).unwrap(), "new ui");
+        assert_eq!(fs::read_to_string(app.join("ui/app.js")).unwrap(), "new js");
+        assert!(!app.join("index.html").exists(), "مفيش ملف واجهة في الجذر");
+        assert!(!app.join("app.js").exists(), "مفيش ملف واجهة في الجذر");
+        assert!(app.join("keep.txt").exists(), "أي ملف تاني مش من الواجهة بيفضل");
+
+        backup.rollback().unwrap();
+        assert_eq!(fs::read_to_string(app.join("index.html")).unwrap(), "old ui");
+        assert_eq!(fs::read_to_string(app.join("app.js")).unwrap(), "old js");
     }
 
     // مسار بيحاول يخرج بره مجلد البرنامج بيترفض
