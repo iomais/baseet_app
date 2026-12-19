@@ -961,6 +961,12 @@ impl Store {
         Ok(self.sess.view(&self.db))
     }
 
+    // فتح فاتورة برقمها (من زر الانتقال في شريط التنقل)
+    pub fn inv_seek_no(&mut self, no: u32) -> Result<InvoiceView, String> {
+        self.sess.seek_no(&mut self.db, no)?;
+        Ok(self.sess.view(&self.db))
+    }
+
     pub fn inv_switch_kind(&mut self, kind: u8) -> Result<InvoiceView, String> {
         self.sess.switch_kind(&mut self.db, kind);
         self.persist()?;

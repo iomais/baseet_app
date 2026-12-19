@@ -773,6 +773,26 @@ impl InvSession {
         self.cur = idxs[np];
     }
 
+    // فتح فاتورة برقمها (زر الانتقال): بيدوّر في النوع اللي إحنا فيه الأول، وبعدين في النوع التاني
+    pub fn seek_no(&mut self, db: &mut Db, no: u32) -> Result<(), String> {
+        let hit = kind_indices(db, self.kind)
+            .into_iter()
+            .find(|&p| db.invoices[p].no == no)
+            .map(|p| (self.kind, p))
+            .or_else(|| {
+                let other = if self.kind == 1 { 0u8 } else { 1u8 };
+                kind_indices(db, other)
+                    .into_iter()
+                    .find(|&p| db.invoices[p].no == no)
+                    .map(|p| (other, p))
+            });
+        let (kind, pos) = hit.ok_or_else(|| format!("مفيش فاتورة برقم {}", no))?;
+        self.discard(db); // تعديلات مش محفوظة بترجع زي ما كانت
+        self.kind = kind;
+        self.cur = pos;
+        Ok(())
+    }
+
     pub fn switch_kind(&mut self, db: &mut Db, kind: u8) {
         self.discard(db);
         let kind = if kind == 1 { 1u8 } else { 0u8 };

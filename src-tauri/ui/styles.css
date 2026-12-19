@@ -294,6 +294,10 @@ body.ptr-dragging, body.ptr-dragging * { cursor: grabbing !important; user-selec
 .dialog-error { color: var(--danger); font-size: 13px; min-height: 18px; margin-bottom: 8px; }
 
 .dialog-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 6px; }
+/* صف واحد: الحقل وجنبه أزراره على نفس السطر (نافذة الانتقال لفاتورة) */
+.dialog-row { display: flex; align-items: flex-end; gap: 10px; }
+.dialog-row .field { flex: 1 1 auto; min-width: 0; margin: 0; }
+.dialog-row .dialog-actions { margin: 0; flex: 0 0 auto; }
 .dialog-actions button {
   font: inherit;
   font-size: 14px;
@@ -365,9 +369,9 @@ body.ptr-dragging, body.ptr-dragging * { cursor: grabbing !important; user-selec
 .spacer { flex: 1; }
 .pos { font-size: 13px; color: var(--muted); padding: 0 6px; }
 /* أزرار التنقل: أسهم مرسومة عندنا بدل النص (الشرطة 42 على شبكة 302 = نفس وزن الأيقونة اللي اتوافق عليها) */
-.inv-nav [data-go] { width: 34px; min-width: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
-.inv-nav [data-go] .ico-nav { height: 15px; width: auto; display: block; }
-.inv-nav [data-go] .ico-nav.flip { transform: scaleX(-1); }
+.inv-nav [data-go], .inv-nav #inv-goto { width: 34px; min-width: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.inv-nav [data-go] .ico-nav, .inv-nav #inv-goto .ico-nav { height: 15px; width: auto; display: block; }
+.inv-nav [data-go] .ico-nav.flip, .inv-nav #inv-goto .ico-nav.flip { transform: scaleX(-1); }
 .pill {
   font-size: 12px;
   padding: 3px 9px;
@@ -936,6 +940,8 @@ html, body { font-size: 13.5px; background: var(--bg); }
 #st-summary, #sk-summary { order: 9; }
 /* عدّاد «فاتورة س من ص» في آخر الشريط من الشمال زي المرجع */
 .inv-nav #inv-pos { order: 9; }
+/* زر الانتقال لرقم فاتورة: أقصى شمال الشريط، بعد العدّاد */
+.inv-nav #inv-goto { order: 10; }
 
 /* أزرار الخزينة: تحويل قبل تصدير زي المرجع، والزائد في أقصى الشمال */
 #view-treasury .inv-nav #tx-transfer { order: 1; }

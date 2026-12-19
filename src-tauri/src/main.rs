@@ -227,6 +227,11 @@ fn inv_seek(state: State<AppState>, pos: i32) -> Result<InvoiceView, String> {
 }
 
 #[tauri::command]
+fn inv_seek_no(state: State<AppState>, no: u32) -> Result<InvoiceView, String> {
+    lock(&state)?.inv_seek_no(no)
+}
+
+#[tauri::command]
 fn inv_switch_kind(state: State<AppState>, kind: u8) -> Result<InvoiceView, String> {
     lock(&state)?.inv_switch_kind(kind)
 }
@@ -825,7 +830,7 @@ fn main() {
             lists, add_entry, rename_entry, reorder_entry, delete_entry, save_item, save_person, set_main_account,
             add_sub, set_sub_person, rename_sub, reorder_sub, delete_sub,
             inv_view, inv_note_hint, item_info, inv_add_line, inv_edit_line, inv_delete_line,
-            inv_undo, inv_save, inv_delete, inv_go, inv_switch_kind, inv_seek,
+            inv_undo, inv_save, inv_delete, inv_go, inv_switch_kind, inv_seek, inv_seek_no,
             accounts_view, account_statement, set_sub_opening,
             statement, item_statement, tx_options, tx_detail, tx_defaults, tx_save_add, tx_save_transfer, tx_delete,
             voucher_options, voucher_detail, voucher_save, voucher_open_invoices,

@@ -703,3 +703,52 @@ el('inv-delete').addEventListener('click', invDelete);
 document.querySelectorAll('.inv-nav [data-go]').forEach((b) => {
   b.addEventListener('click', () => invGo(Number(b.dataset.go)));
 });
+
+// ====================== الانتقال لفاتورة برقمها ======================
+function openGotoDialog() {
+  const { box, err, actions } = dialogShell('انتقال إلى فاتورة');
+  const f = field('رقم الفاتورة', '');
+  f.input.inputMode = 'numeric';
+  // أرقام بس
+  f.input.addEventListener('input', () => {
+    const clean = f.input.value.replace(/[^0-9]/g, '');
+    if (clean !== f.input.value) f.input.value = clean;
+  });
+  const row = document.createElement('div');
+  row.className = 'dialog-row';
+  row.append(f.wrap, actions);
+  box.insertBefore(row, err.nextSibling);
+  const go = async () => {
+    const digits = f.input.value.trim();
+    if (!digits) {
+      err.textContent = 'اكتب رقم الفاتورة';
+      f.input.focus();
+      return;
+    }
+    try {
+      const v = await invoke('inv_seek_no', { no: Number(digits) });
+      closeDialog();
+      invState.kind = v.kind;
+      fillHeaderSelects();
+      renderInvoice(v);
+      const tabNo = v.kind === 1 ? 4 : 1;
+      document.querySelectorAll('.tab').forEach((b) => {
+        if (b.dataset.tab !== undefined) b.classList.toggle('active', b.dataset.tab === String(tabNo));
+      });
+      setStatus('تم فتح ' + (v.kind === 1 ? 'فاتورة بيع' : 'فاتورة شراء') + ' رقم ' + v.no);
+    } catch (e) {
+      err.textContent = typeof e === 'string' ? e : e.message;
+      f.input.focus();
+      f.input.select();
+    }
+  };
+  f.input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      go();
+    }
+  });
+  actions.append(button('إلغاء', '', closeDialog), button('انتقال', 'primary', go));
+  f.input.focus();
+}
+el('inv-goto').addEventListener('click', openGotoDialog);
