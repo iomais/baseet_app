@@ -145,7 +145,19 @@ html, body {
 }
 .install-slot.hot .install-folder { transform: scale(1.08); }
 
-.install-name { font-size: 12.5px; }
+/* خط أسماء الأيقونتين بس (سهل / التطبيقات) */
+@font-face {
+  font-family: "Alan Sans Light";
+  src: url("fonts/AlanSans-Light.ttf") format("truetype");
+  font-weight: 300;
+  font-style: normal;
+  font-display: block;
+}
+.install-name {
+  font-family: "Alan Sans Light", "Segoe UI", Tahoma, sans-serif;
+  font-weight: 300;
+  font-size: 12.5px;
+}
 
 /* السهم مطلق خارج الصف: ما بيزقّش الأيقونتين، ومتوسّط أفقياً على منتصف المسافة بينهم بالظبط،
    ورأسياً على منتصف الأيقونتين (الأيقونة تبدأ عند 6px من فوق + 42px = 48px، والسهم ارتفاعه 28px) */
