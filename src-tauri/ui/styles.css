@@ -997,6 +997,8 @@ html, body { font-size: 13.5px; background: var(--bg); }
 .topbar > .gear-wrap > .gear:hover::before, .topbar > .gear-wrap > .gear:active::before,
 #undo:hover:not(:disabled)::before, #undo:active:not(:disabled)::before { background: #efeee5; }
 .topbar > .gear-wrap > .gear svg, #undo svg { position: relative; z-index: 1; }
+/* الرمز ↶ حرف مش svg، فلازم يترفع فوق خلفية الوقوف زي ما الأيقونة اترفعت */
+#undo .undo-glyph { position: relative; z-index: 1; }
 
 /* أزرار النسخ الاحتياطي: في شريط الحالة على الشمال */
 .statusbar { position: relative; }
@@ -1545,8 +1547,9 @@ input.bad { border-color: #b03a2e; background: #fdf0ee; }
   border-color: transparent;
   box-shadow: none;
 }
-/* نفس تأثير الوقوف بتاع زر الإعدادات بالظبط */
-#undo:hover:not(:disabled), #undo:active:not(:disabled) { color: var(--green); }
+/* نفس تأثير الوقوف بتاع زر الإعدادات، والضغط أغمق درجة */
+#undo:hover:not(:disabled) { color: var(--green); }
+#undo:active:not(:disabled) { color: var(--green-dark); }
 #undo svg { display: block; }
 #undo.is-off { opacity: .45; cursor: not-allowed; }
 .undo-tip {

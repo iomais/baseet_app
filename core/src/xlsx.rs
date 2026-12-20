@@ -653,9 +653,11 @@ const STOCK_HEADS: [&str; 6] = ["م", "اسم الصنف", "رصيد سابق", 
 
 // جدول حركة خزينة: بيرجع رقم الصف اللي بعده
 // اسم الحساب الرئيسي (اللي بيتكتب فاضي في عمود الحساب).
-// بنستخدم نفس قاعدة باقي البرنامج: الحساب المعلَّم، وإلا حساب اسمه «الرئيس» أو «الرئيسي»
+// الرئيسي هو الحساب المعلَّم «رئيسي» في البيانات الأساسية، مش حساب باسم معيّن.
+// لو مفيش حساب معلَّم، مفيش تعليم على أي صف وكل الأسماء بتتكتب زي ما هي.
 fn main_account_name(db: &Db) -> Option<String> {
-    crate::invoice::default_account(db)
+    db.main_account
+        .filter(|id| db.accounts.iter().any(|a| a.id == *id))
         .and_then(|id| db.accounts.iter().find(|a| a.id == id).map(|a| a.name.clone()))
 }
 
@@ -749,6 +751,16 @@ fn write_treasury_block(
 
         // الحساب الرئيسي مايتكتبش في عمود الحساب
         ws.write_string_with_format(row, 6, shown_account(&r.account, main_account), &d)?;
+        // الملاحظات: عمود العرض على قد أطول نص، واللي يطول عن الحد الأقصى بيلتف
+        // وبنزوّد ارتفاع الصف على قد عدد السطور عشان النص ما يتقصّش
+        let notes_px =
+            crate::fontmetrics::width_px(&r.notes, 12.0, false)
+                + crate::fontmetrics::EXTRA_PADDING_PX
+                + crate::fontmetrics::EXCEL_INNER_MARGIN_PX;
+        if notes_px > crate::fontmetrics::NOTES_MAX_WIDTH_PX {
+            let lines = (notes_px / crate::fontmetrics::NOTES_MAX_WIDTH_PX).ceil();
+            ws.set_row_height(row, A_DEFAULT_ROW_HEIGHT * lines)?;
+        }
         ws.write_string_with_format(
             row,
             7,

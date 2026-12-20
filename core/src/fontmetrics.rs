@@ -13,7 +13,7 @@ pub const EXTRA_PADDING_PX: f64 = 10.0;
 /// تقدير للهامش الداخلي اللي إكسل بيضيفه
 pub const EXCEL_INNER_MARGIN_PX: f64 = 4.0;
 /// أقصى عرض لعمود «ملاحظات»؛ اللي يزيد عليه يلتف في سطر تاني بدل ما يوسّع الصفحة
-pub const NOTES_MAX_WIDTH_PX: f64 = 360.0;
+pub const NOTES_MAX_WIDTH_PX: f64 = 240.0;
 
 
 // عروض الحروف الحقيقية من خط justagain Segoe UI (نسخة Segoe UI اللي المستخدم شغّال بيها)
