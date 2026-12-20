@@ -39,10 +39,11 @@ html, body {
   flex: 0 0 44px;
   display: flex;
   align-items: center;
-  /* الجرس في الركن اليمين، ومسافة مريحة من الحرفين العلوي واليمين */
+  /* الجرس ملزوق في الركن اليمين العلوي زي نافذة ويندوز الافتراضية */
   justify-content: flex-start;
+  align-items: flex-start;
   gap: 6px;
-  padding: 0 16px;
+  padding: 0;
 }
 
 .wbtn {
