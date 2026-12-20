@@ -566,12 +566,13 @@ fn export_account_xlsx(
     let s = lock(&state)?;
     // صفوف «بيع» مابتطلعش في التصدير خالص
     sahl_core::xlsx::export_account(&s.db, &from, &to, &path)?;
-    // ونفس المحتوى كمان PDF على A4 وصورة PNG على قد الجدول، جنب ملف Excel
-    let extra = match sahl_core::render::export_pdf_png(&s.db, &from, &to, &path) {
-        Ok((pdf, png)) => format!("\nPDF: {}\nصورة: {}", pdf.display(), png.display()),
-        Err(e) => format!("\nتعذّر إنشاء PDF/الصورة: {}", e),
-    };
-    Ok(format!("تم تصدير الملف: {}{}", path.display(), extra))
+    // ونفس المحتوى كمان PDF على A4 وصورة PNG على قد الجدول، جنب ملف Excel.
+    // سطر الحالة قصير وبلا مسارات: المستخدم اختار المجلد بنفسه في نافذة الحفظ،
+    // والمسارات الطويلة كانت بتتلخبط مع العربي في سطر واحد.
+    match sahl_core::render::export_pdf_png(&s.db, &from, &to, &path) {
+        Ok(_) => Ok("تم التصدير: ملف Excel وملف PDF وصورة PNG بنفس الاسم في نفس المجلد".to_string()),
+        Err(e) => Ok(format!("تم تصدير ملف Excel، وتعذّر إنشاء PDF أو الصورة: {}", e)),
+    }
 }
 
 #[tauri::command]

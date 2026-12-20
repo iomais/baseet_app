@@ -705,7 +705,16 @@ html, body { font-size: 13.5px; background: var(--bg); }
   gap: 14px;
 }
 .hint { margin-inline-start: 0; flex: 1; text-align: center; color: var(--muted); }
-.status { flex: 0 0 auto; font-weight: 600; }
+.status {
+  flex: 0 1 auto;
+  font-weight: 600;
+  /* سطر الحالة ممكن يحتوي كلمات لاتينية وسط العربي: اتجاه كل مقطع بيتحدد من محتواه،
+     وأي سطر جديد (لو حصل) بيتعرض كسطر مش مسافة */
+  unicode-bidi: plaintext;
+  white-space: pre-line;
+  text-align: start;
+  min-width: 0;
+}
 
 /* ---------- أزرار عامة ---------- */
 .btn-primary, .btn-ghost, .btn-danger {
