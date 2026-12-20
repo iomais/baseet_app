@@ -84,6 +84,10 @@ function wireDrag() {
 async function startInstall() {
   if (busy) return;
   busy = true;
+  ['state-same', 'state-older', 'state-update'].forEach((id) => {
+    const s = el(id);
+    if (s) s.hidden = true;
+  });
   const hint = el('install-hint');
   // السطر اللي تحت الأيقونات بيفضل مكانه، بيتحوّل لسطر حالة بدل ما يختفي
   hint.classList.remove('bad');
@@ -141,5 +145,47 @@ function wireWindowButtons() {
   el('win-min').addEventListener('click', () => win.minimize());
 }
 
+// قبل أي حاجة: هل البرنامج متثبت؟ نفس النسخة أو أحدث = مفيش تثبيت
+async function checkInstalled() {
+  let d = null;
+  try {
+    d = await invoke('install_check');
+  } catch (e) {
+    return;
+  }
+  if (!d || !d.state || d.state === 'fresh') return;
+
+  const stage = el('install-stage');
+  if (stage) stage.hidden = true;
+  el('install-title').hidden = true;
+  el('install-hint').hidden = true;
+  el('install-prog').hidden = true;
+  el('install-done').hidden = true;
+
+  if (d.state === 'update') {
+    el('upd-installed').textContent = d.installed;
+    el('upd-incoming').textContent = d.incoming;
+    el('state-update').hidden = false;
+    return;
+  }
+  if (d.state === 'same') {
+    el('same-ver').textContent = d.installed || d.incoming;
+    el('same-incoming').textContent = d.incoming;
+    el('state-same').hidden = false;
+    return;
+  }
+  if (d.state === 'older') {
+    el('older-installed').textContent = d.installed;
+    el('older-incoming').textContent = d.incoming;
+    el('state-older').hidden = false;
+  }
+}
+
+el('btn-update').addEventListener('click', () => startInstall());
+el('btn-close-same').addEventListener('click', () => invoke('close_app'));
+el('btn-close-older').addEventListener('click', () => invoke('close_app'));
+el('btn-close-update').addEventListener('click', () => invoke('close_app'));
+
 wireWindowButtons();
 wireDrag();
+checkInstalled();

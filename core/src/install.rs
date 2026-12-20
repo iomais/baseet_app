@@ -5,6 +5,7 @@
 // قاعدة البيانات بتقعد جنب ملف التشغيل (database/sahl.db)، فلازم تتنقل مع التثبيت:
 // التثبيت الجديد عمره ما يبدأ بدفتر فاضي وبيانات المستخدم في مكان تاني.
 
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -72,6 +73,155 @@ pub fn is_installed_in(exe: &Path) -> bool {
     norm(dir) == norm(&t)
 }
 
+// ---------------- حالة التثبيت ----------------
+
+// نسخة «سهل» المتثبتة على الجهاز (من «البرامج والميزات»)، وبتتأكد إن ملف التشغيل لسه موجود
+#[cfg(windows)]
+fn registry_version() -> Option<String> {
+    let mut cmd = std::process::Command::new("reg");
+    cmd.args(["query", UNINSTALL_KEY, "/v", "DisplayVersion"]);
+    crate::update::hide_window(&mut cmd);
+    let out = cmd.output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&out.stdout).to_string();
+    for line in text.lines() {
+        let parts: Vec<&str> = line.split_whitespace().collect();
+        if parts.len() >= 3 && parts[0] == "DisplayVersion" {
+            return Some(parts[2].to_string());
+        }
+    }
+    None
+}
+
+#[cfg(not(windows))]
+fn registry_version() -> Option<String> {
+    None
+}
+
+pub fn installed_version() -> Option<String> {
+    let v = registry_version()?;
+    let v = v.trim().to_string();
+    if v.is_empty() {
+        return None;
+    }
+    // السجل ممكن يفضل من تثبيت اتشال باليد: لازم ملف التشغيل يكون موجود
+    let exe = target_dir()?.join(EXE_NAME);
+    if !exe.is_file() {
+        return None;
+    }
+    Some(v)
+}
+
+// مقارنة نسخ على شكل 0.6.26 (أي جزء مش رقم بيتجاهل)
+pub fn compare_versions(a: &str, b: &str) -> std::cmp::Ordering {
+    fn parts(v: &str) -> Vec<u64> {
+        v.split(|c: char| !c.is_ascii_digit())
+            .filter(|s| !s.is_empty())
+            .map(|s| s.parse::<u64>().unwrap_or(0))
+            .collect()
+    }
+    let mut x = parts(a);
+    let mut y = parts(b);
+    let n = x.len().max(y.len());
+    x.resize(n, 0);
+    y.resize(n, 0);
+    x.cmp(&y)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum InstallState {
+    // مفيش نسخة متثبتة: تثبيت أول مرة
+    Fresh,
+    // المتثبت أقدم: تحديث
+    Update,
+    // نفس النسخة: مفيش تثبيت
+    Same,
+    // المتثبت أحدث: مفيش رجوع لنسخة أقدم
+    Older,
+}
+
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct InstallDecision {
+    pub state: InstallState,
+    pub installed: String,
+    pub incoming: String,
+}
+
+// القرار قبل أي كتابة: هل نثبت، نحدّث، ولا نرفض؟
+pub fn check_install(version: &str) -> InstallDecision {
+    let installed = installed_version();
+    let (state, shown) = match &installed {
+        None => (InstallState::Fresh, String::new()),
+        Some(v) => {
+            let st = match compare_versions(v, version) {
+                std::cmp::Ordering::Less => InstallState::Update,
+                std::cmp::Ordering::Equal => InstallState::Same,
+                std::cmp::Ordering::Greater => InstallState::Older,
+            };
+            (st, v.clone())
+        }
+    };
+    InstallDecision {
+        state,
+        installed: shown,
+        incoming: version.to_string(),
+    }
+}
+
+// ملفات المستخدم في جذر مجلد التثبيت: عمر التنضيف ما بيلمسها
+fn is_user_file(name: &str) -> bool {
+    name == crate::paths::DB_DIR
+        || name == crate::paths::BACKUP_DIR
+        || name == crate::paths::SETTINGS_FILE
+        || name == crate::paths::LEGACY_SETTINGS_FILE
+        || name == crate::paths::DB_FILE
+        || name == crate::paths::LEGACY_DB_FILE
+        || name == crate::paths::MATCHING_DB_FILE
+        || name == crate::paths::LEGACY_MATCHING_DB_FILE
+        || name == MARKER_FILE
+        || name == SKIP_FILE
+}
+
+// تنضيف وقت التحديث: أي ملف في مجلد التثبيت مش في الحزمة بيتشال (ما عدا بيانات المستخدم)
+fn cleanup_stale(target: &Path, keep: &HashSet<String>) -> u64 {
+    let mut removed = 0u64;
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    let mut stack: Vec<(PathBuf, String)> = vec![(target.to_path_buf(), String::new())];
+    while let Some((dir, rel)) = stack.pop() {
+        let Ok(entries) = fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if rel.is_empty() && is_user_file(&name) {
+                continue;
+            }
+            let path = entry.path();
+            let child = if rel.is_empty() {
+                name.clone()
+            } else {
+                format!("{}/{}", rel, name)
+            };
+            let Ok(md) = entry.metadata() else { continue };
+            if md.is_dir() {
+                dirs.push(path.clone());
+                stack.push((path, child));
+            } else if !keep.contains(&child) && fs::remove_file(&path).is_ok() {
+                removed += 1;
+            }
+        }
+    }
+    // المجلدات اللي فضلت فاضية بتتشال (الأعمق الأول)
+    dirs.sort_by_key(|p| std::cmp::Reverse(p.components().count()));
+    for d in dirs {
+        let _ = fs::remove_dir(&d);
+    }
+    removed
+}
+
 // مسار النسخة المتثبتة اللي اتثبتت من المجلد ده (لو العلامة موجودة)
 pub fn marker_target(dir: &Path) -> Option<PathBuf> {
     let raw = fs::read_to_string(dir.join(MARKER_FILE)).ok()?;
@@ -101,6 +251,8 @@ pub fn write_skip(dir: &Path) -> Result<(), String> {
 pub struct InstallReport {
     pub files: usize,
     pub bytes: u64,
+    // عدد الملفات القديمة اللي اتشالت وقت التحديث
+    pub removed: u64,
     // عدد الفواتير في النسخة المتثبتة بعد النسخ (إثبات إن البيانات اتنقلت)
     pub invoices: i64,
     // النسخة المتثبتة كان عندها بيانات فمستبدلناهاش
@@ -289,11 +441,30 @@ pub fn install_payload(
 ) -> Result<InstallReport, String> {
     let mut zip = zip::ZipArchive::new(std::io::Cursor::new(payload))
         .map_err(|e| format!("حزمة التثبيت مش سليمة: {}", e))?;
+    // قبل أي كتابة: هل فيه نسخة متثبتة؟ نفس النسخة أو أحدث = مفيش تثبيت
+    let decision = check_install(version);
+    match decision.state {
+        InstallState::Same => {
+            return Err(format!(
+                "سهل متثبت بالفعل بالنسخة {} — مفيش داعي للتثبيت تاني.",
+                version
+            ))
+        }
+        InstallState::Older => {
+            return Err(format!(
+                "النسخة المتثبتة ({}) أحدث من نسخة المثبت ({}). مش هنرجع لنسخة أقدم.",
+                decision.installed, version
+            ))
+        }
+        _ => {}
+    }
+
     progress(8, "تجهيز مجلد التثبيت");
     fs::create_dir_all(target)
         .map_err(|e| format!("تعذّر إنشاء مجلد التثبيت {}: {}", target.display(), e))?;
 
     let mut rep = InstallReport::default();
+    let mut keep: HashSet<String> = HashSet::new();
     let total = zip.len().max(1);
     for i in 0..zip.len() {
         let mut entry = zip
@@ -303,6 +474,7 @@ pub fn install_payload(
         if name.is_empty() || name.ends_with('/') {
             continue;
         }
+        keep.insert(name.clone());
         // حماية: مفيش ملف يطلع بره مجلد التثبيت
         if name.contains("..") || name.starts_with('/') || name.starts_with('\\') || name.contains(':') {
             return Err(format!("مسار غير مسموح في الحزمة: {}", name));
@@ -341,6 +513,9 @@ pub fn install_payload(
     if !target.join("ui").join("index.html").is_file() {
         return Err("ملفات البرنامج في الحزمة ناقصة (مفيش ui)".into());
     }
+
+    // تنضيف: ملفات النسخة القديمة اللي مش في الحزمة دي بتتشال (بيانات المستخدم مستثناة)
+    rep.removed = cleanup_stale(target, &keep);
 
     // الاختصار على سطح المكتب
     progress(76, "عمل الاختصار");

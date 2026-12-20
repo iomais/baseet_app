@@ -218,3 +218,56 @@ html, body {
   font-weight: 700;
   font-size: 13px;
 }
+
+/* شاشات حالة التثبيت: متثبت بالفعل / نسخة أحدث / فيه تحديث */
+.install-state {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 10px;
+  width: 100%;
+}
+.install-state[hidden], .install-stage[hidden] { display: none; }
+.state-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+  text-align: center;
+}
+.install-title[hidden] { display: none; }
+.state-badge {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  margin: 0 auto 6px;
+  display: block;
+}
+.state-title { font-size: 17px; font-weight: 700; color: var(--ink); }
+.state-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.9;
+  text-align: right;
+}
+.state-btns { display: flex; gap: 10px; margin-top: 10px; justify-content: flex-end; }
+.ibtn {
+  font: inherit;
+  font-size: 13.5px;
+  height: 34px;
+  padding: 0 22px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+.ibtn:hover { background: var(--bg); }
+.ibtn.primary {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+  font-weight: 700;
+}
+.ibtn.primary:hover { background: var(--green-dark); border-color: var(--green-dark); }

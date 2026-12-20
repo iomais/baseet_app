@@ -40,6 +40,12 @@ fn installer_info(app: tauri::AppHandle) -> InstallerInfo {
     }
 }
 
+// حالة التثبيت قبل أي كتابة: تثبيت أول مرة / تحديث / نفس النسخة / أحدث متثبتة
+#[tauri::command]
+fn install_check(app: tauri::AppHandle) -> sahl_core::install::InstallDecision {
+    sahl_core::install::check_install(&app.package_info().version.to_string())
+}
+
 #[tauri::command]
 fn install_run(app: tauri::AppHandle) -> Result<sahl_core::install::InstallReport, String> {
     let target = sahl_core::install::target_dir().ok_or("مش لاقي مجلد البرامج على الجهاز")?;
@@ -74,6 +80,7 @@ fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             installer_info,
+            install_check,
             install_status,
             install_run,
             close_app
