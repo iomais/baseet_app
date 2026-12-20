@@ -1,0 +1,101 @@
+/* نافذة إزالة سهل — نفس ستايل المثبت: نفس الخط والدرجات والحواف */
+
+.body.uninst {
+  align-items: stretch;
+  text-align: right;
+  padding: 4px 24px 20px;
+}
+
+.head { margin: 2px 0 14px; }
+.head h1 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--ink);
+  text-align: center;
+}
+.head p {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: right;
+}
+
+.card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fbfaf6;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  font-size: 13px;
+  color: var(--ink);
+  padding: 4px 0;
+}
+.row .lbl { display: flex; align-items: center; gap: 9px; }
+.row .ic {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: #e2f1e8;
+  color: #14563f;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  flex: 0 0 18px;
+}
+.row .p { color: var(--muted); font-size: 12.5px; direction: ltr; }
+
+.opt {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 7px 2px;
+  cursor: pointer;
+  border-radius: 8px;
+  outline: none;
+}
+.opt:focus-visible { box-shadow: 0 0 0 2px #cfe3d9; }
+.dot {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 1.5px solid #c9c3b2;
+  flex: 0 0 15px;
+  margin-top: 3px;
+}
+.opt.on .dot {
+  border-color: var(--green);
+  background: radial-gradient(circle, var(--green) 0 44%, transparent 46%);
+}
+.opt b { display: block; font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.opt .s { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+.btns {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: auto;
+  padding-top: 10px;
+}
+.btns button {
+  height: 34px;
+  padding: 0 22px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13.5px;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+}
+.btns button:disabled { cursor: default; opacity: .55; }
+.btns .danger { background: #fce6e2; border-color: #f3d3cc; color: #9e211a; }
+
+.body[hidden] { display: none; }

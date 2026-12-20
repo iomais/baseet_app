@@ -1,64 +1,62 @@
-// سهل — إزالة التثبيت. الملف ده بيتحط جوه مجلد التثبيت وقت التثبيت،
-// وهو اللي بيشاور عليه «البرامج والميزات» في الكنترول بانل.
+// إزالة «سهل»: ملف منفصل (sahl_uninstall.exe) بيتحط جوه مجلد التثبيت وقت التثبيت،
+// وهو اللي بيشاور عليه «البرامج والميزات». نافذة واحدة بستايل المثبت:
+// بتسأل عن البيانات الأول (الافتراضي: الإبقاء عليها)، وبعدين تشيل البرنامج.
+// لو مش شغالة من النسخة المثبتة بترفض وبتقول السبب.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-fn main() {
-    let exe = std::env::current_exe().unwrap_or_default();
-    let Some(dir) = exe.parent().map(|p| p.to_path_buf()) else {
-        return;
-    };
+#[derive(serde::Serialize)]
+struct UninstallerInfo {
+    installed: bool,
+    dir: String,
+}
 
+fn current_paths() -> Result<(std::path::PathBuf, std::path::PathBuf), String> {
+    let exe = std::env::current_exe().map_err(|e| format!("تعذّر تحديد مسار البرنامج: {}", e))?;
+    let dir = exe
+        .parent()
+        .map(|p| p.to_path_buf())
+        .ok_or("تعذّر تحديد مجلد البرنامج")?;
+    Ok((dir, exe))
+}
+
+#[tauri::command]
+fn uninstaller_info() -> UninstallerInfo {
+    match current_paths() {
+        Ok((dir, exe)) => UninstallerInfo {
+            installed: sahl_core::install::is_installed_in(&exe),
+            dir: dir.display().to_string(),
+        },
+        Err(_) => UninstallerInfo {
+            installed: false,
+            dir: String::new(),
+        },
+    }
+}
+
+// الإزالة نفسها: كل ملفات المجلد ما عدا ملف التشغيل الشغال،
+// وملف التشغيل بيتشال بعد ما العملية تقفل. keep_data بيحمي قاعدة البيانات والنسخ والإعدادات.
+#[tauri::command]
+fn uninstall_run(keep_data: bool) -> Result<(), String> {
+    let (dir, exe) = current_paths()?;
     if !sahl_core::install::is_installed_in(&exe) {
-        rfd::MessageDialog::new()
-            .set_level(rfd::MessageLevel::Warning)
-            .set_title("إزالة سهل")
-            .set_description("الإزالة بتتم من النسخة المتثبتة بس.")
-            .set_buttons(rfd::MessageButtons::Ok)
-            .show();
-        return;
+        return Err("الإزالة تتم من النسخة المثبَّتة فقط.".into());
     }
+    sahl_core::install::remove_program(&dir, &exe, keep_data)
+}
 
-    let sure = rfd::MessageDialog::new()
-        .set_level(rfd::MessageLevel::Warning)
-        .set_title("إزالة سهل")
-        .set_description("هيتشال البرنامج وملفاته والاختصار من سطح المكتب ومن «البرامج والميزات».")
-        .set_buttons(rfd::MessageButtons::YesNo)
-        .show();
-    if sure != rfd::MessageDialogResult::Yes {
-        return;
-    }
+#[tauri::command]
+fn close_app(app: tauri::AppHandle) {
+    app.exit(0);
+}
 
-    let keep = rfd::MessageDialog::new()
-        .set_level(rfd::MessageLevel::Warning)
-        .set_title("بياناتك")
-        .set_description(
-            "تحب تحتفظ ببياناتك؟\n\nقاعدة البيانات والنسخ الاحتياطية والإعدادات هتفضل في المجلد.\nلو اخترت «لأ» هيتمسحوا خالص ومش هيرجعوا تاني.",
-        )
-        .set_buttons(rfd::MessageButtons::YesNo)
-        .show();
-    let keep_data = keep == rfd::MessageDialogResult::Yes;
-
-    match sahl_core::install::remove_program(&dir, &exe, keep_data) {
-        Ok(()) => {
-            rfd::MessageDialog::new()
-                .set_level(rfd::MessageLevel::Info)
-                .set_title("تمت الإزالة")
-                .set_description(if keep_data {
-                    "البرنامج اتشال، وبياناتك فضلت في مكانها."
-                } else {
-                    "البرنامج وبياناته اتشالوا."
-                })
-                .set_buttons(rfd::MessageButtons::Ok)
-                .show();
-        }
-        Err(e) => {
-            rfd::MessageDialog::new()
-                .set_level(rfd::MessageLevel::Error)
-                .set_title("تعذّرت الإزالة")
-                .set_description(e.as_str())
-                .set_buttons(rfd::MessageButtons::Ok)
-                .show();
-        }
-    }
+fn main() {
+    tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![
+            uninstaller_info,
+            uninstall_run,
+            close_app
+        ])
+        .run(tauri::generate_context!())
+        .expect("تعذّر تشغيل نافذة الإزالة");
 }

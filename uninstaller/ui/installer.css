@@ -1,0 +1,220 @@
+/* مثبت سهل — نافذة من غير فريم: الشيب الأبيض هو النافذة، ونفس ألوان وخط البرنامج */
+:root {
+  --bg: #f4f2ea;
+  --surface: #ffffff;
+  --border: #e3dfd2;
+  --ink: #22312b;
+  --muted: #8b8577;
+  --green: #1d6b4f;
+  --green-dark: #175741;
+  --danger: #b3261e;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+  font-family: "Alan Sans Light", "Segoe UI", Tahoma, "Noto Naskh Arabic", sans-serif;
+  color: var(--ink);
+  overflow: hidden;
+}
+
+/* الشيب = النافذة */
+.win {
+  width: 100%;
+  height: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* شريط العنوان: بيتسحب منه، وفيه أزرار النافذة */
+.bar {
+  height: 44px;
+  flex: 0 0 44px;
+  display: flex;
+  align-items: center;
+  /* الجرس ملزوق في الركن اليمين العلوي زي نافذة ويندوز الافتراضية */
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: 0;
+  padding: 0;
+}
+
+.wbtn {
+  width: 26px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #ded8c4;
+  color: #9a9486;
+  box-shadow: 0 1px 1px rgba(34, 49, 43, .06), 0 3px 7px rgba(34, 49, 43, .08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color .15s ease-out;
+  cursor: pointer;
+}
+/* الخلفية الملوّنة ظاهرة دايمًا وواضحة، والرمز هو اللي يظهر بأنيميشن عند الهوفر */
+/* الزرار اليمين بس هو اللي بيفضل مدوّر من فوق-يمين على منحنى النافذة، والباقي مربع */
+.wbtn.close { background: #fce6e2; color: #9e211a; border-top-right-radius: 8px; }
+.wbtn.min { background: #e2f1e8; color: #14563f; border-bottom-left-radius: 8px; }
+.wbtn.max { background: #fcecd9; color: #a85a12; }
+/* اللون ثابت في الحالتين: الهوفر بيظهر الرمز بس، من غير أي تغيير في الخلفية */
+.wbtn svg {
+  opacity: 0;
+  transform: scale(.9);
+  transition: opacity .15s ease-out, transform .15s ease-out;
+}
+.wbtn:hover svg { opacity: 1; transform: scale(1); }
+.wbtn:disabled {
+  cursor: default;
+  opacity: .7;
+}
+
+.body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 30px 22px;
+}
+
+.install-title {
+  font-family: "Alan Sans Light", "Segoe UI", Tahoma, sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  /* ملف الـ Bold اللي المستخدم بعته لاتيني بس (مفيش فيه حروف عربية)،
+     فالتسمين هنا صناعي: وزن 700 + سُمك حرف بسيط */
+  -webkit-text-stroke: 0.35px currentColor;
+  text-align: center;
+  margin: -12px 0 30px;
+}
+
+.install-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 6px 0 2px;
+}
+
+.install-slot {
+  width: 118px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  outline: none;
+}
+
+.install-appicon {
+  width: 84px;
+  height: 84px;
+  border-radius: 18px;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: transform .12s ease, opacity .12s ease;
+}
+.install-appicon.lifted { opacity: .35; }
+.install-appicon.install-ghost {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  cursor: grabbing;
+  transform: scale(1.06);
+  box-shadow: 0 8px 20px rgba(34, 49, 43, .22);
+  opacity: 1;
+}
+
+/* فولدر «التطبيقات»: صورة واحدة مقفولة، وبس بتكبر شوية لما الأيقونة تقرّب منه */
+.install-folder {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  transition: transform .12s ease;
+}
+.install-folder img {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 84px;
+  height: 67.7px;
+  margin-top: -33.85px;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.install-slot.hot .install-folder { transform: scale(1.06); }
+
+/* خط أسماء الأيقونتين بس (سهل / التطبيقات) */
+@font-face {
+  font-family: "Alan Sans Light";
+  src: url("fonts/AlanSans-Light.ttf") format("truetype");
+  font-weight: 300;
+  font-style: normal;
+  font-display: block;
+}
+.install-name {
+  font-family: "Alan Sans Light", "Segoe UI", Tahoma, sans-serif;
+  font-weight: 300;
+  font-size: 12.5px;
+}
+
+/* السهم مطلق خارج الصف: ما بيزقّش الأيقونتين، ومتوسّط أفقياً على منتصف المسافة بينهم بالظبط،
+   ورأسياً على منتصف الأيقونتين (الأيقونة تبدأ عند 6px من فوق + 42px = 48px، والسهم ارتفاعه 28px) */
+/* عرضه الفعلي 164px وهامشه السالب مجموعه -78px، فمساحته في الصف 86px زي التصميم الأصلي
+   (الأيقونتان ما بيتحركوش)، والهامشين متوزّعين بحيث يبان متوسّط بالظبط بين حرفي الأيقونتين */
+.install-arrow { flex: 0 0 auto; color: #c9c3b2; align-self: flex-start; width: 164px; margin: 28px -36.75px 0 -41.25px; }
+
+.install-hint {
+  margin: 16px 0 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.install-hint.bad { color: var(--danger); }
+.install-hint[hidden], .install-prog[hidden], .install-done[hidden] { display: none; }
+
+.install-prog { margin: 14px 0 0; width: 100%; max-width: 470px; }
+.install-prog-lbl {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 7px;
+}
+.install-bar {
+  height: 8px;
+  border-radius: 5px;
+  background: #efece2;
+  overflow: hidden;
+}
+.install-bar > i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--green);
+  border-radius: 5px;
+  transition: width .18s ease;
+}
+
+.install-done {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 14px 0 0;
+  color: var(--green);
+  font-weight: 700;
+  font-size: 13px;
+}
