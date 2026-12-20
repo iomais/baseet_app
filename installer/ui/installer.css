@@ -252,6 +252,9 @@ html, body {
   text-align: right;
 }
 .state-btns { display: flex; gap: 10px; margin-top: 10px; justify-content: flex-end; }
+/* شاشات الرفض: جملة الوصف في النص تحت العنوان */
+#state-same .state-note,
+#state-older .state-note { text-align: center; }
 .ibtn {
   font: inherit;
   font-size: 13.5px;
@@ -264,10 +267,3 @@ html, body {
   cursor: pointer;
 }
 .ibtn:hover { background: var(--bg); }
-.ibtn.primary {
-  background: var(--green);
-  border-color: var(--green);
-  color: #fff;
-  font-weight: 700;
-}
-.ibtn.primary:hover { background: var(--green-dark); border-color: var(--green-dark); }

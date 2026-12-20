@@ -84,7 +84,7 @@ function wireDrag() {
 async function startInstall() {
   if (busy) return;
   busy = true;
-  ['state-same', 'state-older', 'state-update'].forEach((id) => {
+  ['state-same', 'state-older'].forEach((id) => {
     const s = el(id);
     if (s) s.hidden = true;
   });
@@ -162,12 +162,8 @@ async function checkInstalled() {
   el('install-prog').hidden = true;
   el('install-done').hidden = true;
 
-  if (d.state === 'update') {
-    el('upd-installed').textContent = d.installed;
-    el('upd-incoming').textContent = d.incoming;
-    el('state-update').hidden = false;
-    return;
-  }
+  // التحديث بيمشي في نفس شاشة التثبيت العادية: نفس الشكل ونفس السحب والإفلات
+  if (d.state === 'update') return;
   if (d.state === 'same') {
     el('same-ver').textContent = d.installed || d.incoming;
     el('same-incoming').textContent = d.incoming;
@@ -181,10 +177,8 @@ async function checkInstalled() {
   }
 }
 
-el('btn-update').addEventListener('click', () => startInstall());
 el('btn-close-same').addEventListener('click', () => invoke('close_app'));
 el('btn-close-older').addEventListener('click', () => invoke('close_app'));
-el('btn-close-update').addEventListener('click', () => invoke('close_app'));
 
 wireWindowButtons();
 wireDrag();
