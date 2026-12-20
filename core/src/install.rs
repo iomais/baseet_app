@@ -334,6 +334,10 @@ pub fn install_payload(
     if size < 1024 * 1024 {
         return Err("ملف التشغيل في الحزمة ناقص".into());
     }
+    // ملفات الواجهة لازم تكون اتفتحت كلها جنبه (الحزمة فيها البرنامج كامل مش الexe لوحده)
+    if !target.join("ui").join("index.html").is_file() {
+        return Err("ملفات البرنامج في الحزمة ناقصة (مفيش ui)".into());
+    }
 
     // الاختصار على سطح المكتب
     progress(76, "عمل الاختصار");
@@ -511,18 +515,47 @@ fn dir_size(dir: &Path) -> u64 {
 
 // ====================== الإزالة ======================
 
-// إزالة البرنامج: الاختصار، السجل، وملف التشغيل.
+// إزالة البرنامج: الاختصار، السجل، وملفات البرنامج.
 // البيانات (database و backups و sahl_settings.json) بتفضل مكانها إلا لو
 // المستخدم وافق صريح على مسحها.
 #[cfg(windows)]
 pub fn remove_program(dir: &Path, exe: &Path, keep_data: bool) -> Result<(), String> {
     let _ = remove_shortcut(SHORTCUT_NAME);
-    unregister_uninstall()?;
-    if keep_data {
-        schedule_delete(exe, false)
-    } else {
-        schedule_delete(dir, true)
+    let _ = unregister_uninstall();
+
+    // 1) ملفات البرنامج بتتشال على طول (مفيش منها حاجة شغالة دلوقتي)
+    let mut failed: Vec<String> = Vec::new();
+    if let Ok(entries) = fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            let p = entry.path();
+            if norm(&p) == norm(exe) {
+                continue; // ملف التشغيل بيتشال بعدين، وهو شغال دلوقتي
+            }
+            let name = entry.file_name().to_string_lossy().to_string();
+            if keep_data && is_user_data(&name) {
+                continue;
+            }
+            let r = if p.is_dir() {
+                fs::remove_dir_all(&p)
+            } else {
+                fs::remove_file(&p)
+            };
+            if let Err(e) = r {
+                failed.push(format!("{}: {}", p.display(), e));
+            }
+        }
     }
+
+    // 2) ملف التشغيل نفسه بيتشال بعد ما العملية تقفل
+    schedule_delete(exe, dir, keep_data)?;
+
+    if !failed.is_empty() {
+        return Err(format!(
+            "اتشال البرنامج، بس فيه ملفات مقدرناش نشيلها: {}",
+            failed.join(" | ")
+        ));
+    }
+    Ok(())
 }
 
 #[cfg(not(windows))]
@@ -530,20 +563,31 @@ pub fn remove_program(_dir: &Path, _exe: &Path, _keep_data: bool) -> Result<(), 
     Err("الإزالة على ويندوز بس".into())
 }
 
-// الحذف بعد ما العملية تقفل (ملف التشغيل مش بيتحذف وهو شغال)
+// ملفات المستخدم اللي بتفضل بعد الإزالة لو طلب يحتفظ ببياناته
+fn is_user_data(name: &str) -> bool {
+    name == crate::paths::DB_DIR
+        || name == crate::paths::BACKUP_DIR
+        || name == crate::paths::SETTINGS_FILE
+}
+
+// حذف ملف التشغيل بعد ما العملية تقفل: سكربت cmd صغير بيتشغل بعد ثانيتين
 #[cfg(windows)]
-fn schedule_delete(path: &Path, dir: bool) -> Result<(), String> {
-    let p = path.display().to_string();
-    let inner = if dir {
-        format!("ping -n 3 127.0.0.1 >nul & rmdir /s /q \"{}\"", p)
-    } else {
-        format!("ping -n 3 127.0.0.1 >nul & del /f /q \"{}\"", p)
-    };
+fn schedule_delete(exe: &Path, dir: &Path, keep_data: bool) -> Result<(), String> {
+    let script_path = std::env::temp_dir().join("sahl_uninstall.cmd");
+    let mut script = String::from("@echo off\r\n");
+    script.push_str("ping -n 3 127.0.0.1 >nul\r\n");
+    script.push_str(&format!("del /f /q \"{}\"\r\n", exe.display()));
+    if !keep_data {
+        script.push_str(&format!("rmdir /s /q \"{}\"\r\n", dir.display()));
+    }
+    script.push_str("(goto) 2>nul & del \"%~f0\"\r\n");
+    fs::write(&script_path, script.as_bytes())
+        .map_err(|e| format!("تعذّر تجهيز حذف ملف التشغيل: {}", e))?;
     let mut cmd = std::process::Command::new("cmd");
-    cmd.args(["/C", &inner]);
+    cmd.args(["/C", &script_path.to_string_lossy().to_string()]);
     crate::update::hide_window(&mut cmd);
     cmd.spawn()
-        .map_err(|e| format!("تعذّر جدولة الحذف: {}", e))?;
+        .map_err(|e| format!("تعذّر جدولة حذف ملف التشغيل: {}", e))?;
     Ok(())
 }
 
