@@ -63,10 +63,10 @@ html, body {
 .wbtn.min { background: #a6cfb7; color: #14563f; }
 .wbtn.max { background: #eebe91; color: #a85a12; }
 /* الهوفر يفتّح الخلفية (أخف من الحالة العادية) مع ظهور الرمز */
-.wbtn:hover { background: #f0ebdf; }
-.wbtn.close:hover { background: #f7d5ce; }
-.wbtn.min:hover { background: #d2e8dc; }
-.wbtn.max:hover { background: #f9e0c6; }
+.wbtn:hover { background: #f4f0e7; }
+.wbtn.close:hover { background: #fce6e2; }
+.wbtn.min:hover { background: #e2f1e8; }
+.wbtn.max:hover { background: #fcecd9; }
 .wbtn:disabled:hover { background: #eebe91; }
 .wbtn svg {
   opacity: 0;
