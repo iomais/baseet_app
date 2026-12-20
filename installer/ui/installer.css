@@ -35,6 +35,7 @@ html, body {
 
 /* شريط العنوان: بيتسحب منه، وفيه أزرار النافذة */
 .bar {
+  position: relative;
   height: 44px;
   flex: 0 0 44px;
   display: flex;
@@ -74,8 +75,43 @@ html, body {
   opacity: 1;
 }
 .wbtn:disabled svg { opacity: .3; }
-/* الهوفر: الرمز يفضل أسود، بس بيبان أهدى شوية من غير أي خلفية */
-.wbtn:hover:not(:disabled) svg { opacity: .62; }
+/* الأزرار فوق الهايلايت عشان الرموز تفضل باينة */
+.bar .wbtn {
+  position: relative;
+  z-index: 1;
+  transition: color .2s cubic-bezier(.4, 0, .2, 1);
+}
+
+/* هايلايت واحد بيتحرك بين الأزرار، ولونه بيتدرّج مع الحركة */
+.hl {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  left: 0;
+  width: 39px;
+  height: 33px;
+  border-radius: 8px;
+  background: transparent;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform .2s cubic-bezier(.4, 0, .2, 1),
+    background-color .2s cubic-bezier(.4, 0, .2, 1),
+    opacity .12s linear;
+}
+.hl.on { opacity: 1; }
+.hl.min { background: #e2f1e8; }
+.hl.max { background: #fcecd9; }
+.hl.close { background: #fce6e2; }
+
+/* رمز الزر تحت المؤشر ياخد درجة غامقة من لون خلفيته */
+.wbtn.min:hover:not(:disabled) { color: #1f6f4a; }
+.wbtn.max:hover:not(:disabled) { color: #b06a1f; }
+.wbtn.close:hover:not(:disabled) { color: #b3402f; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hl, .bar .wbtn { transition: none; }
+}
 
 .body {
   flex: 1 1 auto;

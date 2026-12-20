@@ -2431,7 +2431,7 @@ dependencies = [
 
 [[package]]
 name = "sahl_installer"
-version = "0.6.26"
+version = "0.6.27"
 dependencies = [
  "sahl_core",
  "serde",
