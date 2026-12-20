@@ -30,7 +30,8 @@ html, body {
   width: calc(100% - 17px);
   height: calc(100% - 17px);
   background: var(--surface);
-  border: 1px solid var(--border);
+  /* الإطار شفاف: كان واقعًا على حد النافذة قبل إزاحة البطاقة، وبعد الإزاحة ظهر كخط داخل النافذة */
+  border: 1px solid transparent;
   border-radius: 8px;
   display: flex;
   flex-direction: column;
