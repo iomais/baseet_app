@@ -652,17 +652,23 @@ const TREASURY_HEADS: [&str; 8] = ["م", "الحركة", "التاريخ", "وا
 const STOCK_HEADS: [&str; 6] = ["م", "اسم الصنف", "رصيد سابق", "توزيع", "شراء", "الرصيد"];
 
 // جدول حركة خزينة: بيرجع رقم الصف اللي بعده
-// اسم الحساب الرئيسي (اللي بيتكتب فاضي في عمود الحساب)
+// اسم الحساب الرئيسي (اللي بيتكتب فاضي في عمود الحساب).
+// بنستخدم نفس قاعدة باقي البرنامج: الحساب المعلَّم، وإلا حساب اسمه «الرئيس» أو «الرئيسي»
 fn main_account_name(db: &Db) -> Option<String> {
-    db.main_account
+    crate::invoice::default_account(db)
         .and_then(|id| db.accounts.iter().find(|a| a.id == id).map(|a| a.name.clone()))
 }
 
-// النص اللي بيتكتب فعلًا في عمود الحساب: صفوف الحساب الرئيسي بتفضل فاضية
+// النص اللي بيتكتب فعلًا في عمود الحساب:
+// صف الحساب الرئيسي نفسه بيبقى فاضي، والحساب الفرعي بيتكتب باسمه هو من غير «الرئيس / »
 fn shown_account<'a>(name: &'a str, main: Option<&str>) -> &'a str {
-    match main {
-        Some(m) if name == m || name.starts_with(&format!("{} / ", m)) => "",
-        _ => name,
+    let Some(m) = main else { return name };
+    if name == m {
+        return "";
+    }
+    match name.strip_prefix(&format!("{} / ", m)) {
+        Some(sub) => sub,
+        None => name,
     }
 }
 
