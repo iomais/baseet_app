@@ -79,15 +79,14 @@ function wireDrag() {
   folder.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !busy) startInstall();
   });
-
-  el('install-close').addEventListener('click', () => invoke('close_app'));
 }
 
 async function startInstall() {
   if (busy) return;
   busy = true;
-  el('install-hint').hidden = true;
-  el('install-close').hidden = true;
+  const hint = el('install-hint');
+  hint.hidden = true;
+  hint.classList.remove('bad');
   el('install-prog').hidden = false;
   el('install-done').hidden = true;
   el('install-step').textContent = 'جاري التثبيت…';
@@ -101,6 +100,7 @@ async function startInstall() {
       try {
         unlisten = await ev.listen('install-progress', (e) => {
           const p = (e && e.payload) || {};
+          if (p.step) el('install-step').textContent = p.step;
           setProgress(p.pct);
         });
       } catch (e) {
@@ -119,13 +119,9 @@ async function startInstall() {
     setTimeout(() => invoke('close_app'), 1600);
   } catch (e) {
     el('install-prog').hidden = true;
-    const hint = el('install-hint');
     hint.hidden = false;
     hint.classList.add('bad');
     hint.textContent = 'تعذّر التثبيت: ' + (typeof e === 'string' ? e : (e && e.message) || 'خطأ غير معروف');
-    const close = el('install-close');
-    close.hidden = false;
-    close.textContent = 'إغلاق';
     busy = false;
   } finally {
     if (unlisten) unlisten();
