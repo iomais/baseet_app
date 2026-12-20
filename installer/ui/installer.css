@@ -1,4 +1,4 @@
-/* مثبت سهل — نفس ألوان وخط البرنامج */
+/* مثبت سهل — نافذة من غير فريم: الشيب الأبيض هو النافذة، ونفس ألوان وخط البرنامج */
 :root {
   --bg: #f4f2ea;
   --surface: #ffffff;
@@ -15,24 +15,57 @@
 html, body {
   margin: 0;
   height: 100%;
-  background: var(--bg);
+  background: transparent;
   font-family: "Segoe UI", Tahoma, "Noto Naskh Arabic", sans-serif;
   color: var(--ink);
+  overflow: hidden;
 }
 
-body {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.install-card {
-  width: 560px;
+/* الشيب = النافذة */
+.win {
+  width: 100%;
+  height: 100%;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 14px;
-  box-shadow: 0 10px 30px rgba(34, 49, 43, .08);
-  padding: 22px 30px 18px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* شريط العنوان: بيتسحب منه، وفيه أزرار النافذة */
+.bar {
+  height: 38px;
+  flex: 0 0 38px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+}
+
+.wbtn {
+  width: 26px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #9a9486;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.wbtn:hover { background: #f0ede3; color: var(--ink); }
+.wbtn.close:hover { background: #fbeae7; color: var(--danger); }
+
+.body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 30px 22px;
 }
 
 .install-title {
@@ -102,9 +135,9 @@ body {
   color: var(--muted);
 }
 .install-hint.bad { color: var(--danger); }
-.install-hint[hidden], .install-prog[hidden], .install-done[hidden], .install-close[hidden] { display: none; }
+.install-hint[hidden], .install-prog[hidden], .install-done[hidden] { display: none; }
 
-.install-prog { margin: 14px 0 0; }
+.install-prog { margin: 14px 0 0; width: 100%; max-width: 470px; }
 .install-prog-lbl {
   display: flex;
   justify-content: space-between;
@@ -137,18 +170,3 @@ body {
   font-weight: 700;
   font-size: 13px;
 }
-
-.install-close {
-  display: block;
-  width: 100%;
-  margin-top: 12px;
-  padding: 4px 0;
-  background: none;
-  border: 0;
-  font-family: inherit;
-  font-size: 12px;
-  color: var(--muted);
-  cursor: pointer;
-  text-align: center;
-}
-.install-close:hover { color: var(--ink); text-decoration: underline; }

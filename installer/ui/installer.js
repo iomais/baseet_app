@@ -133,4 +133,15 @@ async function startInstall() {
   }
 }
 
+// أزرار النافذة (النافذة من غير فريم ويندوز)
+function wireWindowButtons() {
+  const w = window.__TAURI__ && window.__TAURI__.window;
+  if (!w || !w.getCurrentWindow) return;
+  const win = w.getCurrentWindow();
+  el('win-close').addEventListener('click', () => win.close());
+  el('win-min').addEventListener('click', () => win.minimize());
+  el('win-max').addEventListener('click', () => win.toggleMaximize());
+}
+
+wireWindowButtons();
 wireDrag();

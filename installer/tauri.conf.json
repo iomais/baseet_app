@@ -14,9 +14,13 @@
         "title": "تثبيت سهل",
         "width": 620,
         "height": 430,
-        "resizable": false,
+        "resizable": true,
         "center": true,
-        "dragDropEnabled": false
+        "dragDropEnabled": false,
+        "decorations": false,
+        "transparent": true,
+        "minWidth": 620,
+        "minHeight": 430
       }
     ],
     "security": {
