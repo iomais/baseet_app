@@ -48,7 +48,7 @@ fn install_check(app: tauri::AppHandle) -> sahl_core::install::InstallDecision {
 
 #[tauri::command]
 fn install_run(app: tauri::AppHandle) -> Result<sahl_core::install::InstallReport, String> {
-    let target = sahl_core::install::target_dir().ok_or("مش لاقي مجلد البرامج على الجهاز")?;
+    let target = sahl_core::install::target_dir().ok_or("تعذّر العثور على مجلد البرامج على الجهاز")?;
     let version = app.package_info().version.to_string();
     let mut progress = |pct: u8, step: &str| {
         LAST_PCT.store(pct, Ordering::Relaxed);

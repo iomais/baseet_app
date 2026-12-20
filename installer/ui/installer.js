@@ -92,7 +92,7 @@ async function startInstall() {
   // السطر اللي تحت الأيقونات بيفضل مكانه، بيتحوّل لسطر حالة بدل ما يختفي
   hint.classList.remove('bad');
   hint.hidden = false;
-  hint.textContent = 'جاري التثبيت…';
+  hint.textContent = 'جارٍ التثبيت…';
   el('install-prog').hidden = false;
   el('install-done').hidden = true;
   el('install-step').textContent = '';

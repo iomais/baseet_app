@@ -49,7 +49,7 @@ async function remove() {
   try {
     await invoke('uninstall_run', { keepData });
     el('done-msg').textContent = keepData
-      ? 'أُزيل البرنامج، وبقيت بياناتك في مكانها.'
+      ? 'أُزيل البرنامج، وأُبقيت بياناتك في مكانها.'
       : 'أُزيل البرنامج، وحُذفت بياناته.';
     show('done');
   } catch (e) {

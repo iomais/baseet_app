@@ -293,7 +293,7 @@ fn copy_tree(
         fs::copy(&from, &to).map_err(|e| format!("تعذّر نسخ {}: {}", from.display(), e))?;
         let after = fs::metadata(&to).map(|m| m.len()).unwrap_or(0);
         if after != md.len() {
-            return Err(format!("نسخة {} مش مطابقة للأصل", from.display()));
+            return Err(format!("نسخة {} غير مطابقة للأصل", from.display()));
         }
         rep.files += 1;
         rep.bytes += after;
@@ -331,10 +331,10 @@ pub fn install_from(
 ) -> Result<InstallReport, String> {
     let src_exe = source.join(exe_name);
     if !src_exe.is_file() {
-        return Err(format!("ملف التشغيل مش موجود في {}", source.display()));
+        return Err(format!("ملف التشغيل غير موجود في {}", source.display()));
     }
     if norm(source) == norm(target) {
-        return Err("البرنامج شغال من مجلد التثبيت نفسه".into());
+        return Err("البرنامج يعمل من مجلد التثبيت نفسه".into());
     }
     progress(5, "تجهيز مجلد التثبيت");
     fs::create_dir_all(target)
@@ -348,7 +348,7 @@ pub fn install_from(
     if dst_exe.exists() {
         fs::remove_file(&dst_exe).map_err(|e| {
             format!(
-                "تعذّر استبدال ملف التشغيل القديم (لو البرنامج متفتح من الاختصار، اقفله وجرب تاني): {}",
+                "تعذّر استبدال ملف التشغيل القديم (إذا كان البرنامج مفتوحًا من الاختصار، فأغلقه ثم أعد المحاولة): {}",
                 e
             )
         })?;
@@ -357,7 +357,7 @@ pub fn install_from(
     let want = fs::metadata(&src_exe).map(|m| m.len()).unwrap_or(0);
     let got = fs::metadata(&dst_exe).map(|m| m.len()).unwrap_or(0);
     if want == 0 || want != got {
-        return Err("نسخة ملف التشغيل مش مطابقة للأصل".into());
+        return Err("نسخة ملف التشغيل غير مطابقة للأصل".into());
     }
     rep.files += 1;
     rep.bytes += got;
@@ -408,11 +408,11 @@ pub fn install_from(
     if dst_db.is_file() {
         rep.invoices = db_invoices(&dst_db);
         if rep.invoices < 0 {
-            return Err("قاعدة البيانات في مجلد التثبيت مش سليمة".into());
+            return Err("قاعدة البيانات في مجلد التثبيت غير سليمة".into());
         }
         if src_count >= 0 && src_count != rep.invoices {
             return Err(format!(
-                "عدد الفواتير في النسخة المتثبتة ({}) مش زي الأصل ({})",
+                "عدد الفواتير في النسخة المثبَّتة ({}) لا يطابق الأصل ({})",
                 rep.invoices, src_count
             ));
         }
@@ -440,19 +440,19 @@ pub fn install_payload(
     progress: &mut dyn FnMut(u8, &str),
 ) -> Result<InstallReport, String> {
     let mut zip = zip::ZipArchive::new(std::io::Cursor::new(payload))
-        .map_err(|e| format!("حزمة التثبيت مش سليمة: {}", e))?;
+        .map_err(|e| format!("حزمة التثبيت غير سليمة: {}", e))?;
     // قبل أي كتابة: هل فيه نسخة متثبتة؟ نفس النسخة أو أحدث = مفيش تثبيت
     let decision = check_install(version);
     match decision.state {
         InstallState::Same => {
             return Err(format!(
-                "سهل متثبت بالفعل بالنسخة {} — مفيش داعي للتثبيت تاني.",
+                "سهل مثبَّت بالفعل بالنسخة {}، ولا حاجة لإعادة التثبيت.",
                 version
             ))
         }
         InstallState::Older => {
             return Err(format!(
-                "النسخة المتثبتة ({}) أحدث من نسخة المثبت ({}). مش هنرجع لنسخة أقدم.",
+                "النسخة المثبَّتة ({}) أحدث من نسخة الملف ({}). لا يمكن الرجوع إلى نسخة أقدم.",
                 decision.installed, version
             ))
         }
@@ -486,7 +486,7 @@ pub fn install_payload(
         if out.exists() {
             fs::remove_file(&out).map_err(|e| {
                 format!(
-                    "تعذّر استبدال {} (لو البرنامج مفتوح، اقفله وجرب تاني): {}",
+                    "تعذّر استبدال {} (إذا كان البرنامج مفتوحًا، فأغلقه ثم أعد المحاولة): {}",
                     out.display(),
                     e
                 )
@@ -503,7 +503,7 @@ pub fn install_payload(
 
     let exe = target.join(EXE_NAME);
     if !exe.is_file() {
-        return Err("الحزمة مش فيها ملف التشغيل".into());
+        return Err("الحزمة لا تحتوي على ملف التشغيل".into());
     }
     let size = fs::metadata(&exe).map(|m| m.len()).unwrap_or(0);
     if size < 1024 * 1024 {
@@ -511,7 +511,7 @@ pub fn install_payload(
     }
     // ملفات الواجهة لازم تكون اتفتحت كلها جنبه (الحزمة فيها البرنامج كامل مش الexe لوحده)
     if !target.join("ui").join("index.html").is_file() {
-        return Err("ملفات البرنامج في الحزمة ناقصة (مفيش ui)".into());
+        return Err("ملفات البرنامج في الحزمة ناقصة (لا يوجد ui)".into());
     }
 
     // تنضيف: ملفات النسخة القديمة اللي مش في الحزمة دي بتتشال (بيانات المستخدم مستثناة)
@@ -594,7 +594,7 @@ Write-Output $lnk\r\n"
 
 #[cfg(not(windows))]
 pub fn make_shortcut(_exe: &Path, _name: &str) -> Result<PathBuf, String> {
-    Err("الاختصار بيتعمل على ويندوز بس".into())
+    Err("الاختصار يُنشأ على ويندوز فقط".into())
 }
 
 #[cfg(windows)]
@@ -659,7 +659,7 @@ pub fn register_uninstall(target: &Path, exe: &Path, version: &str) -> Result<()
 
 #[cfg(not(windows))]
 pub fn register_uninstall(_target: &Path, _exe: &Path, _version: &str) -> Result<(), String> {
-    Err("التسجيل في البرامج والميزات على ويندوز بس".into())
+    Err("التسجيل في البرامج والميزات متاح على ويندوز فقط".into())
 }
 
 #[cfg(windows)]
@@ -732,7 +732,7 @@ pub fn remove_program(dir: &Path, exe: &Path, keep_data: bool) -> Result<(), Str
 
     if !failed.is_empty() {
         return Err(format!(
-            "اتشال البرنامج، بس فيه ملفات مقدرناش نشيلها: {}",
+            "أُزيل البرنامج، لكن هناك ملفات تعذّرت إزالتها: {}",
             failed.join(" | ")
         ));
     }
@@ -741,7 +741,7 @@ pub fn remove_program(dir: &Path, exe: &Path, keep_data: bool) -> Result<(), Str
 
 #[cfg(not(windows))]
 pub fn remove_program(_dir: &Path, _exe: &Path, _keep_data: bool) -> Result<(), String> {
-    Err("الإزالة على ويندوز بس".into())
+    Err("الإزالة متاحة على ويندوز فقط".into())
 }
 
 // ملفات المستخدم اللي بتفضل بعد الإزالة لو طلب يحتفظ ببياناته
@@ -782,6 +782,6 @@ pub fn launch(exe: &Path) -> Result<(), String> {
     cmd.current_dir(dir);
     crate::update::hide_window(&mut cmd);
     cmd.spawn()
-        .map_err(|e| format!("تعذّر فتح النسخة المتثبتة: {}", e))?;
+        .map_err(|e| format!("تعذّر فتح النسخة المثبَّتة: {}", e))?;
     Ok(())
 }
