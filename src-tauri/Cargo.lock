@@ -3002,7 +3002,7 @@ dependencies = [
 
 [[package]]
 name = "sahl_desktop"
-version = "0.6.21"
+version = "0.6.26"
 dependencies = [
  "rfd",
  "sahl_core",
