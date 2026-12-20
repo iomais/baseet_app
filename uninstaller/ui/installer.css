@@ -46,37 +46,34 @@ html, body {
   padding-inline-start: 8px;
 }
 
+/* زرار النافذة: من غير خلفية ومن غير شادو، الرمز بس هو اللي بيبان */
 .wbtn {
   width: 26px;
   height: 22px;
   padding: 0;
   border: 0;
   border-radius: 8px;
-  background: #ded8c4;
-  color: #9a9486;
-  box-shadow: 0 1px 1px rgba(34, 49, 43, .06), 0 3px 7px rgba(34, 49, 43, .08);
+  background: transparent;
+  box-shadow: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background-color .15s ease-out;
   cursor: pointer;
 }
-/* الخلفية الملوّنة ظاهرة دايمًا وواضحة، والرمز هو اللي يظهر بأنيميشن عند الهوفر */
-/* كل زرار مدوّر 8px من الاتجاهات الأربعة، ومتباعد عن الفريم وعن اللي جنبه */
-.wbtn.close { background: #fce6e2; color: #9e211a; }
-.wbtn.min { background: #e2f1e8; color: #14563f; }
-.wbtn.max { background: #fcecd9; color: #a85a12; }
-/* اللون ثابت في الحالتين: الهوفر بيظهر الرمز بس، من غير أي تغيير في الخلفية */
+/* رمز الزرار أسود */
+.wbtn.close, .wbtn.min, .wbtn.max { color: #000000; }
 .wbtn svg {
-  opacity: 0;
-  transform: scale(.9);
-  transition: opacity .15s ease-out, transform .15s ease-out;
+  opacity: 1;
+  transition: opacity .15s ease-out;
 }
-.wbtn:hover svg { opacity: 1; transform: scale(1); }
+/* المعطّل: الرمز نفسه باهت، عشان يبان إنه مش متاح */
 .wbtn:disabled {
   cursor: default;
-  opacity: .7;
+  opacity: 1;
 }
+.wbtn:disabled svg { opacity: .3; }
+/* الهوفر: الرمز يفضل أسود، بس بيبان أهدى شوية من غير أي خلفية */
+.wbtn:hover:not(:disabled) svg { opacity: .62; }
 
 .body {
   flex: 1 1 auto;
