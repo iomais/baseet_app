@@ -51,7 +51,7 @@ html, body {
   height: 22px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: 0;
   background: #ded8c4;
   color: #9a9486;
   box-shadow: 0 1px 1px rgba(34, 49, 43, .10), 0 3px 7px rgba(34, 49, 43, .13);
@@ -62,9 +62,10 @@ html, body {
   cursor: pointer;
 }
 /* الخلفية الملوّنة ظاهرة دايمًا وواضحة، والرمز هو اللي يظهر بأنيميشن عند الهوفر */
-.wbtn.close { background: #ecab9f; color: #9e211a; }
+/* الزرار اليمين بس هو اللي بيفضل مدوّر من فوق-يمين على منحنى النافذة، والباقي مربع */
+.wbtn.close { background: #ecab9f; color: #9e211a; border-top-right-radius: 6px; }
 .wbtn.min { background: #a6cfb7; color: #14563f; }
-.wbtn.max { background: #eebe91; color: #a85a12; border-radius: 0; }
+.wbtn.max { background: #eebe91; color: #a85a12; }
 /* الهوفر يفتّح الخلفية (أخف من الحالة العادية) مع ظهور الرمز */
 .wbtn:hover { background: #f4f0e7; }
 .wbtn.close:hover { background: #fce6e2; }
