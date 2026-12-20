@@ -38,12 +38,12 @@ html, body {
   height: 44px;
   flex: 0 0 44px;
   display: flex;
-  align-items: center;
-  /* الجرس ملزوق في الركن اليمين العلوي زي نافذة ويندوز الافتراضية */
+  /* الشريط في الركن اليمين العلوي، والأزرار متباعدة عن الفريم وعن بعضها */
   justify-content: flex-start;
   align-items: flex-start;
-  gap: 0;
-  padding: 0;
+  gap: 8px;
+  padding-block-start: 8px;
+  padding-inline-start: 8px;
 }
 
 .wbtn {
@@ -51,7 +51,7 @@ html, body {
   height: 22px;
   padding: 0;
   border: 0;
-  border-radius: 0;
+  border-radius: 8px;
   background: #ded8c4;
   color: #9a9486;
   box-shadow: 0 1px 1px rgba(34, 49, 43, .06), 0 3px 7px rgba(34, 49, 43, .08);
@@ -62,9 +62,9 @@ html, body {
   cursor: pointer;
 }
 /* الخلفية الملوّنة ظاهرة دايمًا وواضحة، والرمز هو اللي يظهر بأنيميشن عند الهوفر */
-/* الزرار اليمين بس هو اللي بيفضل مدوّر من فوق-يمين على منحنى النافذة، والباقي مربع */
-.wbtn.close { background: #fce6e2; color: #9e211a; border-top-right-radius: 8px; }
-.wbtn.min { background: #e2f1e8; color: #14563f; border-bottom-left-radius: 8px; }
+/* كل زرار مدوّر 8px من الاتجاهات الأربعة، ومتباعد عن الفريم وعن اللي جنبه */
+.wbtn.close { background: #fce6e2; color: #9e211a; }
+.wbtn.min { background: #e2f1e8; color: #14563f; }
 .wbtn.max { background: #fcecd9; color: #a85a12; }
 /* اللون ثابت في الحالتين: الهوفر بيظهر الرمز بس، من غير أي تغيير في الخلفية */
 .wbtn svg {
