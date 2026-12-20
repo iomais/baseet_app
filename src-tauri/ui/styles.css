@@ -620,6 +620,16 @@ html, body { font-size: 13.5px; background: var(--bg); }
 }
 .hdr-tools .btn-ghost:hover { background: #efeee5; }
 .hdr-tools .gear { font-size: 17px; line-height: 1; padding: 2px 9px; color: #3a3a36; }
+/* سهم التراجع: الشكل بقى حرف ↶ — نفس مقاس الزر ونفس اللون والتأثيرات زي ما هي */
+#undo .undo-glyph {
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  line-height: 1;
+}
 
 /* ---------- البطاقات (تبويب الأصناف) ---------- */
 .page { padding: 10px; }
@@ -965,7 +975,7 @@ html, body { font-size: 13.5px; background: var(--bg); }
   background: transparent;
   border-color: transparent;
   color: var(--ink);
-  font-size: 17px;
+  font-size: 28px;
   line-height: 1;
   padding: 0;
   height: 100%;
