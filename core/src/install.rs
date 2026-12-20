@@ -20,6 +20,9 @@ pub const SKIP_FILE: &str = "sahl_portable.txt";
 // اسم الاختصار على سطح المكتب
 pub const SHORTCUT_NAME: &str = "سهل";
 
+// ملف الإزالة اللي بيتحط جوه مجلد التثبيت (بيشاور عليه «البرامج والميزات»)
+pub const UNINSTALL_EXE: &str = "sahl_uninstall.exe";
+
 // اللي بيتنقل مع التثبيت
 const DATA_DIRS: [&str; 2] = ["database", "backups"];
 const DATA_FILES: [&str; 1] = [crate::paths::SETTINGS_FILE];
@@ -464,11 +467,14 @@ pub fn register_uninstall(target: &Path, exe: &Path, version: &str) -> Result<()
     reg_add("Publisher", "REG_SZ", "Iomais")?;
     reg_add("DisplayIcon", "REG_SZ", &format!("{},0", exe_s))?;
     reg_add("InstallLocation", "REG_SZ", &target.display().to_string())?;
-    reg_add(
-        "UninstallString",
-        "REG_SZ",
-        &format!("\"{}\" --uninstall", exe_s),
-    )?;
+    // الإزالة بتبقى من ملف الإزالة اللي جنب البرنامج؛ ولو مش موجود (نسخة قديمة) من ملف التشغيل
+    let uninstaller = target.join(UNINSTALL_EXE);
+    let uninstall_cmd = if uninstaller.is_file() {
+        format!("\"{}\"", uninstaller.display())
+    } else {
+        format!("\"{}\" --uninstall", exe_s)
+    };
+    reg_add("UninstallString", "REG_SZ", &uninstall_cmd)?;
     reg_add("InstallDate", "REG_SZ", &date)?;
     reg_add("EstimatedSize", "REG_DWORD", &size_kb.max(1).to_string())?;
     reg_add("NoModify", "REG_DWORD", "1")?;

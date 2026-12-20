@@ -3,9 +3,10 @@
 
 الاستخدام: python3 tools/make_installer_payload.py
 
-- بياخد ملف التشغيل المبني (src-tauri/target/release/sahl_desktop.exe) + مجلد الواجهة.
-- بيقرا الإصدار من src-tauri/Cargo.toml، وبيتأكد إنه زي إصدار المثبت نفسه.
-- المخرج: installer/payload.zip (بيتبني بنفس أداة حزمة التحديث: manifest.json + exe + ui/).
+- بيبني ملف الإزالة (uninstaller) أول حاجة.
+- بيجمع: sahl_desktop.exe + ملفات الواجهة + sahl_uninstall.exe + manifest.json.
+- بيقرا الإصدار من src-tauri/Cargo.toml، وبيتأكد إن إصدارات المثبت والإزالة زي بعض.
+- المخرج: installer/payload.zip
 """
 
 import sys
@@ -16,17 +17,23 @@ for _stream in (sys.stdout, sys.stderr):
         _stream.reconfigure(encoding="utf-8", errors="replace")
     except Exception:
         pass
+
+import json
 import os
 import re
 import subprocess
-import sys
+import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_CARGO = os.path.join(ROOT, "src-tauri", "Cargo.toml")
 INST_CARGO = os.path.join(ROOT, "installer", "Cargo.toml")
+UNINST_CARGO = os.path.join(ROOT, "uninstaller", "Cargo.toml")
 APP_EXE = os.path.join(ROOT, "src-tauri", "target", "release", "sahl_desktop.exe")
+UNINST_EXE = os.path.join(ROOT, "uninstaller", "target", "release", "sahl_uninstall.exe")
 UI_DIR = os.path.join(ROOT, "src-tauri", "ui")
 OUT = os.path.join(ROOT, "installer", "payload.zip")
+
+UI_EXT = (".html", ".js", ".css", ".png", ".svg", ".ico", ".woff", ".woff2", ".ttf", ".json")
 
 
 def version_of(path):
@@ -41,28 +48,50 @@ def version_of(path):
 def main():
     app_ver = version_of(APP_CARGO)
     inst_ver = version_of(INST_CARGO)
+    uninst_ver = version_of(UNINST_CARGO)
     if not app_ver:
         print("مش لاقي الإصدار في %s" % APP_CARGO)
         return 1
-    if app_ver != inst_ver:
-        print("إصدار المثبت (%s) مش زي إصدار البرنامج (%s)" % (inst_ver, app_ver))
+    if app_ver != inst_ver or app_ver != uninst_ver:
+        print("الإصدارات مش متطابقة: البرنامج %s / المثبت %s / الإزالة %s" % (app_ver, inst_ver, uninst_ver))
         return 1
     if not os.path.isfile(APP_EXE):
         print("ملف التشغيل المبني مش موجود: %s" % APP_EXE)
         return 1
-    cmd = [
-        sys.executable,
-        os.path.join(ROOT, "tools", "make_update.py"),
-        APP_EXE,
-        UI_DIR,
-        app_ver,
-        OUT,
-    ]
-    code = subprocess.call(cmd)
+
+    # ملف الإزالة: بيتحط جوه مجلد التثبيت وقت التثبيت
+    print("بناء ملف الإزالة…")
+    cargo = os.environ.get("CARGO") or "cargo"
+    code = subprocess.call([cargo, "build", "--release", "--manifest-path", UNINST_CARGO])
     if code != 0:
+        print("فشل بناء ملف الإزالة")
         return code
+    if not os.path.isfile(UNINST_EXE):
+        print("ملف الإزالة مش موجود بعد البناء: %s" % UNINST_EXE)
+        return 1
+
+    entries = [(APP_EXE, "sahl_desktop.exe"), (UNINST_EXE, "sahl_uninstall.exe")]
+    ui_files = []
+    if os.path.isdir(UI_DIR):
+        for name in sorted(os.listdir(UI_DIR)):
+            src = os.path.join(UI_DIR, name)
+            if os.path.isfile(src) and name.lower().endswith(UI_EXT):
+                ui_files.append("ui/" + name)
+                entries.append((src, "ui/" + name))
+    if not ui_files:
+        print("مفيش ملفات واجهة في: %s" % UI_DIR)
+        return 1
+
+    manifest = {"version": app_ver, "files": [rel for _, rel in entries]}
+    if os.path.exists(OUT):
+        os.remove(OUT)
+    with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for src, rel in entries:
+            z.write(src, rel)
+        z.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False))
+
     size = os.path.getsize(OUT)
-    print("payload: %s — %.1f ميجا — الإصدار %s" % (OUT, size / 1048576.0, app_ver))
+    print("payload: %s — %.1f ميجا — %d ملف — الإصدار %s" % (OUT, size / 1048576.0, len(entries) + 1, app_ver))
     return 0
 
 
