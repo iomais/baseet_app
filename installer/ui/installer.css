@@ -49,16 +49,28 @@ html, body {
   padding: 0;
   border: 0;
   border-radius: 6px;
-  background: none;
+  background: #f1eee4;
   color: #9a9486;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
 }
-.wbtn.close:hover { background: #fbeae7; color: #b3261e; }
-.wbtn.min:hover { background: #e7f0ea; color: #1d6b4f; }
-.wbtn:disabled { opacity: .32; cursor: default; background: none; color: #9a9486; }
+/* الخلفية الملوّنة ظاهرة دايمًا، والرمز هو اللي يظهر بأنيميشن عند الهوفر */
+.wbtn.close { background: #fbeae7; color: #b3261e; }
+.wbtn.min { background: #e7f0ea; color: #1d6b4f; }
+.wbtn.max { background: #fbeee2; color: #c26a1b; }
+.wbtn svg {
+  opacity: 0;
+  transform: scale(.9);
+  transition: opacity .15s ease-out, transform .15s ease-out;
+}
+.wbtn:hover svg { opacity: 1; transform: scale(1); }
+.wbtn:disabled {
+  cursor: default;
+  opacity: .45;
+}
+.wbtn:disabled:hover svg { opacity: 0; transform: scale(.9); }
 
 .body {
   flex: 1 1 auto;
