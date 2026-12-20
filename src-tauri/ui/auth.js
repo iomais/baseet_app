@@ -436,9 +436,71 @@ el('login-x').addEventListener('click', () => invoke('app_close'));
 // بطاقة الدخول تتسحب من هيدر «سهل / برنامج المحاسبة»
 makeWindowDraggable(document.querySelector('.login-card'), document.querySelector('.login-brand'));
 
-(async function loginStart() {
-  document.body.classList.add('locked');
-  el('login-screen').hidden = false;
+// ====================== التثبيت ======================
+// النسخة اللي بتتفتح من غير تثبيت بتسأل مرة واحدة: «تثبيت سهل؟».
+// التثبيت بينسخ ملف التشغيل وبياناته (database و backups و sahl_settings.json)
+// لمجلد البرامج في AppData، ويعمل اختصار على سطح المكتب، ويفتح النسخة المتثبتة.
+
+async function installGate() {
+  let st;
+  try {
+    st = await tauriInvoke('install_state');
+  } catch (e) {
+    return false; // مش قادرين نعرف حالة التثبيت: نكمّل عادي
+  }
+  if (!st || st.installed || st.skip) return false;
+  if (st.relaunch) {
+    // اتثبت قبل كده من المكان ده: نفتح النسخة المتثبتة بدل ما نثبت تاني
+    try {
+      await tauriInvoke('install_relaunch');
+    } catch (e) {}
+    invoke('app_close');
+    return true;
+  }
+  renderInstall();
+  return true;
+}
+
+function renderInstall() {
+  loginBody(`
+    <div class="login-title">تثبيت سهل؟</div>
+    <p class="login-note">هيتثبت في مجلد البرامج، ويعمل اختصار على سطح المكتب، وبياناتك هتتنقل معاه زي ما هي.</p>
+    <button class="login-btn wide" id="install-go" type="button">تثبيت</button>
+    <button class="login-link" id="install-skip" type="button">تشغيل من غير تثبيت</button>
+    <p class="login-note bad" id="install-err" hidden></p>
+  `);
+  const err = el('install-err');
+  const fail = (e) => {
+    err.hidden = false;
+    err.textContent = typeof e === 'string' ? e : (e && e.message) || 'تعذّر التثبيت';
+  };
+  el('install-skip').addEventListener('click', async () => {
+    try {
+      await tauriInvoke('install_skip');
+    } catch (e) {}
+    await afterInstallGate();
+  });
+  el('install-go').addEventListener('click', async () => {
+    const btn = el('install-go');
+    btn.disabled = true;
+    btn.textContent = 'جاري التثبيت…';
+    err.hidden = true;
+    try {
+      await tauriInvoke('install_run');
+      loginBody(`
+        <div class="login-title">تم التثبيت</div>
+        <p class="login-note">هيفتح من الاختصار اللي على سطح المكتب.</p>
+      `);
+      setTimeout(() => invoke('app_close'), 1500);
+    } catch (e) {
+      btn.disabled = false;
+      btn.textContent = 'تثبيت';
+      fail(e);
+    }
+  });
+}
+
+async function afterInstallGate() {
   let st;
   try {
     st = await tauriInvoke('auth_state');
@@ -464,6 +526,13 @@ makeWindowDraggable(document.querySelector('.login-card'), document.querySelecto
   }
   // العلامة موجودة والبصمة ضايعة: البرنامج يقفل، مش يعمل كلمة مرور جديدة من نفسه
   renderRefused();
+}
+
+(async function loginStart() {
+  document.body.classList.add('locked');
+  el('login-screen').hidden = false;
+  if (await installGate()) return;
+  await afterInstallGate();
 })();
 
 // ====================== حساب العرض: منع التعديل من أي مكان ======================

@@ -4,6 +4,7 @@ pub mod auth;
 pub mod backup;
 pub mod db;
 pub mod fontmetrics;
+pub mod install;
 pub mod invoice;
 pub mod lists;
 pub mod matching;
