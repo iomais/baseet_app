@@ -44,12 +44,12 @@ html, body {
 }
 
 .wbtn {
-  width: 26px;
+  width: 22px;
   height: 22px;
   padding: 0;
   border: 0;
   border-radius: 6px;
-  background: #e6e0cf;
+  background: #ded8c4;
   color: #9a9486;
   box-shadow: 0 1px 1px rgba(34, 49, 43, .10), 0 3px 7px rgba(34, 49, 43, .13);
   display: flex;
@@ -59,15 +59,15 @@ html, body {
   cursor: pointer;
 }
 /* الخلفية الملوّنة ظاهرة دايمًا وواضحة، والرمز هو اللي يظهر بأنيميشن عند الهوفر */
-.wbtn.close { background: #f0bdb3; color: #9e211a; }
-.wbtn.min { background: #b6d8c4; color: #14563f; }
-.wbtn.max { background: #f2cca4; color: #a85a12; }
+.wbtn.close { background: #ecab9f; color: #9e211a; }
+.wbtn.min { background: #a6cfb7; color: #14563f; }
+.wbtn.max { background: #eebe91; color: #a85a12; }
 /* الهوفر يفتّح الخلفية (أخف من الحالة العادية) مع ظهور الرمز */
-.wbtn:hover { background: #f1ede2; }
-.wbtn.close:hover { background: #f8d8d1; }
-.wbtn.min:hover { background: #d4eadd; }
-.wbtn.max:hover { background: #fae4cd; }
-.wbtn:disabled:hover { background: #f2cca4; }
+.wbtn:hover { background: #f0ebdf; }
+.wbtn.close:hover { background: #f7d5ce; }
+.wbtn.min:hover { background: #d2e8dc; }
+.wbtn.max:hover { background: #f9e0c6; }
+.wbtn:disabled:hover { background: #eebe91; }
 .wbtn svg {
   opacity: 0;
   transform: scale(.9);
