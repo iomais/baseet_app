@@ -5,7 +5,12 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use std::sync::atomic::{AtomicU8, Ordering};
+
 use tauri::Emitter;
+
+// آخر نسبة اتقالت للواجهة: الواجهة بتقراها لو سماع الأحداث مش مسموح
+static LAST_PCT: AtomicU8 = AtomicU8::new(0);
 
 // حزمة البرنامج (sahl_desktop.exe + ui) بتتحط جوه المثبت وقت البناء
 static PAYLOAD: &[u8] = include_bytes!("../payload.zip");
@@ -40,6 +45,7 @@ fn install_run(app: tauri::AppHandle) -> Result<sahl_core::install::InstallRepor
     let target = sahl_core::install::target_dir().ok_or("مش لاقي مجلد البرامج على الجهاز")?;
     let version = app.package_info().version.to_string();
     let mut progress = |pct: u8, step: &str| {
+        LAST_PCT.store(pct, Ordering::Relaxed);
         let _ = app.emit(
             "install-progress",
             InstallProgress {
@@ -53,6 +59,12 @@ fn install_run(app: tauri::AppHandle) -> Result<sahl_core::install::InstallRepor
     Ok(rep)
 }
 
+// نسبة التقدم الحالية (الواجهة بتسأل عنها كل جزء من الثانية)
+#[tauri::command]
+fn install_status() -> u8 {
+    LAST_PCT.load(Ordering::Relaxed)
+}
+
 #[tauri::command]
 fn close_app(app: tauri::AppHandle) {
     app.exit(0);
@@ -62,6 +74,7 @@ fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             installer_info,
+            install_status,
             install_run,
             close_app
         ])

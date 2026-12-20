@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "صلاحيات نافذة المثبت: الأوامر الأساسية وسماع حدث التقدم",
+  "windows": ["main"],
+  "permissions": ["core:default", "core:event:default"]
+}

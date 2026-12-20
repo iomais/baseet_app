@@ -94,13 +94,23 @@ async function startInstall() {
   setProgress(0);
 
   let unlisten = null;
+  let poll = 0;
   try {
     const ev = window.__TAURI__ && window.__TAURI__.event;
     if (ev) {
-      unlisten = await ev.listen('install-progress', (e) => {
-        const p = (e && e.payload) || {};
-        setProgress(p.pct);
-      });
+      try {
+        unlisten = await ev.listen('install-progress', (e) => {
+          const p = (e && e.payload) || {};
+          setProgress(p.pct);
+        });
+      } catch (e) {
+        // سماع الأحداث مش مسموح في الإعدادات: بنسأل أمر الحالة كل جزء من الثانية
+        poll = setInterval(async () => {
+          try {
+            setProgress(await invoke('install_status'));
+          } catch (err) {}
+        }, 150);
+      }
     }
     await invoke('install_run');
     setProgress(100);
@@ -119,6 +129,7 @@ async function startInstall() {
     busy = false;
   } finally {
     if (unlisten) unlisten();
+    if (poll) clearInterval(poll);
   }
 }
 
