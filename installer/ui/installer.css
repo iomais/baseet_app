@@ -139,7 +139,7 @@ html, body {
 
 .install-name { font-size: 12.5px; }
 
-.install-arrow { flex: 0 0 auto; color: #c9c3b2; }
+.install-arrow { flex: 0 0 auto; color: #c9c3b2; align-self: flex-start; margin-top: 29px; }
 
 .install-hint {
   margin: 16px 0 0;
