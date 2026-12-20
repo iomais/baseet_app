@@ -662,15 +662,11 @@ fn main_account_name(db: &Db) -> Option<String> {
 }
 
 // النص اللي بيتكتب فعلًا في عمود الحساب:
-// صف الحساب الرئيسي نفسه بيبقى فاضي، والحساب الفرعي بيتكتب باسمه هو من غير «الرئيس / »
+// صف الحساب الرئيسي نفسه بس بيبقى فاضي. الحساب الفرعي بيتكتب بمساره الكامل «الأب / الفرعي»
 fn shown_account<'a>(name: &'a str, main: Option<&str>) -> &'a str {
-    let Some(m) = main else { return name };
-    if name == m {
-        return "";
-    }
-    match name.strip_prefix(&format!("{} / ", m)) {
-        Some(sub) => sub,
-        None => name,
+    match main {
+        Some(m) if name == m => "",
+        _ => name,
     }
 }
 
