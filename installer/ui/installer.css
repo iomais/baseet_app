@@ -16,7 +16,7 @@ html, body {
   margin: 0;
   height: 100%;
   background: transparent;
-  font-family: "Segoe UI", Tahoma, "Noto Naskh Arabic", sans-serif;
+  font-family: "Alan Sans Light", "Segoe UI", Tahoma, "Noto Naskh Arabic", sans-serif;
   color: var(--ink);
   overflow: hidden;
 }
@@ -90,10 +90,14 @@ html, body {
 }
 
 .install-title {
-  font-size: 15px;
+  font-family: "Alan Sans Light", "Segoe UI", Tahoma, sans-serif;
+  font-size: 18px;
   font-weight: 700;
+  /* ملف الـ Bold اللي المستخدم بعته لاتيني بس (مفيش فيه حروف عربية)،
+     فالتسمين هنا صناعي: وزن 700 + سُمك حرف بسيط */
+  -webkit-text-stroke: 0.35px currentColor;
   text-align: center;
-  margin: 0 0 18px;
+  margin: -12px 0 30px;
 }
 
 .install-stage {
