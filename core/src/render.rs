@@ -74,11 +74,13 @@ struct Cell {
     bal: bool,
     /// أسطر النص بعد اللف (عمود الملاحظات)؛ فاضية معناها سطر واحد = text
     lines: Vec<String>,
+    /// نص بيتحسب في عرض العمود بس ومابيترسمش (زي الرصيد في صفوف الحركة)
+    hidden: bool,
 }
 
 impl Cell {
     fn text(text: impl Into<String>, align: Align) -> Self {
-        Cell { text: text.into(), align, bold: false, neg: false, bal: false, lines: Vec::new() }
+        Cell { text: text.into(), align, bold: false, neg: false, bal: false, lines: Vec::new(), hidden: false }
     }
     fn num(v: Option<f64>) -> Self {
         match v {
@@ -89,6 +91,7 @@ impl Cell {
                 neg: v < 0.0,
                 bal: false,
                 lines: Vec::new(),
+                hidden: false,
             },
             None => Cell::text("", Align::Right),
         }
@@ -177,7 +180,7 @@ fn head_row(heads: &[&str]) -> Row {
         text: String::new(),
         cells: heads
             .iter()
-            .map(|h| Cell { text: (*h).to_string(), align: Align::Center, bold: true, neg: false, bal: false, lines: Vec::new() })
+            .map(|h| Cell { text: (*h).to_string(), align: Align::Center, bold: true, neg: false, bal: false, lines: Vec::new(), hidden: false })
             .collect(),
     }
 }
@@ -195,8 +198,14 @@ fn treasury_rows(rows: &[Stmt], main: Option<&str>, notes_w: f64) -> Vec<Row> {
         if let Some(v) = r.balance {
             last_bal = v;
         }
+        // قاعدة التصدير: عمود الرصيد بيظهر في صف «رصيد سابق» وفي الإجمالي بس،
+        // وباقي صفوف الحركة بتفضل فاضية (والقيمة بتتحسب في عرض العمود بس عشان
+        // عرضه يفضل زي ملف Excel بالظبط).
         let mut bal = Cell::num(r.balance);
         bal.bal = true;
+        if r.movement.trim() != "رصيد سابق" {
+            bal.hidden = true;
+        }
         let wrapped = wrap_text(&r.notes, notes_w);
         let lines = wrapped.len();
         out.push(Row {
@@ -211,7 +220,7 @@ fn treasury_rows(rows: &[Stmt], main: Option<&str>, notes_w: f64) -> Vec<Row> {
                 Cell::num(r.outgo),
                 bal,
                 Cell::text(xlsx::shown_account(&r.account, main).to_string(), Align::Right),
-                Cell { text: r.notes.clone(), align: Align::Right, bold: false, neg: false, bal: false, lines: wrapped },
+                Cell { text: r.notes.clone(), align: Align::Right, bold: false, neg: false, bal: false, lines: wrapped, hidden: false },
             ],
         });
     }
@@ -252,6 +261,7 @@ fn stock_rows(rows: &[StockRow]) -> Vec<Row> {
                     neg: r.balance < 0.0,
                     bal: false,
                     lines: Vec::new(),
+                    hidden: false,
                 },
             ],
         });
@@ -358,6 +368,31 @@ fn line(x1: f64, y: f64, x2: f64) -> String {
 /// نص واحد في الـ SVG. عائلة واحدة بالاسم: DIN لشرائط الأقسام، وغيرها Segoe UI.
 /// ملفات الخطوط فيها وزن Regular فقط، فالتعريض بيتعمل بحدّة رفيعة حول الحروف
 /// (نفس فكرة العريض في Excel) بدل ما نطلب وزنًا غير موجود.
+/// إطار الجدول الخارجي مرسوم جوّه الحدود بنصف سماكة الخط، عشان يبان كامل
+/// زي إطار الخلايا في Excel بدل ما يتقصّ عند حد الصورة.
+fn outline(w: f64, h: f64) -> String {
+    let t = 0.3;
+    format!(
+        "<rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" fill=\"none\" stroke=\"{}\" stroke-width=\"0.6\"/>",
+        t,
+        t,
+        (w - 2.0 * t).max(0.0),
+        (h - 2.0 * t).max(0.0),
+        C_BORDER
+    )
+}
+
+fn vline(x: f64, y: f64, h: f64) -> String {
+    format!(
+        "<line x1=\"{:.2}\" y1=\"{:.2}\" x2=\"{:.2}\" y2=\"{:.2}\" stroke=\"{}\" stroke-width=\"0.6\"/>",
+        x,
+        y,
+        x,
+        y + h,
+        C_BORDER
+    )
+}
+
 fn text_at(x: f64, y: f64, size: f64, fill: &str, bold: bool, anchor: &str, din: bool, s: &str) -> String {
     if s.is_empty() {
         return String::new();
@@ -397,10 +432,15 @@ fn row_svg(row: &Row, y: f64, cols: &[Col], total_w: f64) -> String {
             out.push_str(&text_at(total_w / 2.0, baseline(y, row.h, F_CELL), F_CELL, C_DATE_FONT, true, "middle", false, &row.text));
             out.push_str(&line(0.0, y, total_w));
             out.push_str(&line(0.0, y + row.h, total_w));
+            // الشريط المدمج في Excel له إطار على أطرافه بس، من غير فواصل داخلية
+            out.push_str(&vline(0.0, y, row.h));
+            out.push_str(&vline(total_w, y, row.h));
         }
         Kind::Section => {
             out.push_str(&rect(0.0, y, total_w, row.h, C_TITLE_FILL));
             out.push_str(&text_at(total_w / 2.0, baseline(y, row.h, F_BAR), F_BAR, C_TITLE_FONT, true, "middle", true, &row.text));
+            out.push_str(&vline(0.0, y, row.h));
+            out.push_str(&vline(total_w, y, row.h));
         }
         Kind::Spacer => {}
         Kind::Head | Kind::Data { .. } | Kind::Total => {
@@ -419,12 +459,18 @@ fn row_svg(row: &Row, y: f64, cols: &[Col], total_w: f64) -> String {
             out.push_str(&rect(0.0, y, total_w, row.h, fill));
             let mut x = total_w;
             for (c, col) in cols.iter().enumerate() {
-                let cell_fill = if c == 5 && row.kind != Kind::Head { C_BAL_FILL } else { fill };
+                // الخلفية الصفراء لعمود الرصيد في صفوف الحركة بس؛ صف الإجمالي بياخد
+                // لون الصف نفسه زي ملف Excel
+                let cell_fill = if c == 5 && !matches!(row.kind, Kind::Head | Kind::Total) {
+                    C_BAL_FILL
+                } else {
+                    fill
+                };
                 if cell_fill != fill {
                     out.push_str(&rect(x - col.w, y, col.w, row.h, cell_fill));
                 }
                 if let Some(cell) = row.cells.get(c) {
-                    if !cell.text.is_empty() {
+                    if !cell.text.is_empty() && !cell.hidden {
                         let (color, bold) = match row.kind {
                             Kind::Head => (C_HEAD_FONT, true),
                             Kind::Total => (C_TOTAL_FONT, true),
@@ -449,6 +495,13 @@ fn row_svg(row: &Row, y: f64, cols: &[Col], total_w: f64) -> String {
             }
             out.push_str(&line(0.0, y, total_w));
             out.push_str(&line(0.0, y + row.h, total_w));
+            // فواصل الأعمدة: كل خلية في Excel لها إطار من الجهات الأربع
+            let mut vx = total_w;
+            out.push_str(&vline(vx, y, row.h));
+            for col in cols.iter() {
+                vx -= col.w;
+                out.push_str(&vline(vx, y, row.h));
+            }
         }
     }
     out
@@ -631,7 +684,12 @@ pub fn export_pdf_png(
         body.push_str(&row_svg(r, y, &cols, total_w));
         y += r.h;
     }
-    let svg = format!("{}{}</svg>", svg_open(total_w, total_h, (0.0, 0.0, total_w, total_h)), body);
+    let svg = format!(
+        "{}{}{}</svg>",
+        svg_open(total_w, total_h, (0.0, 0.0, total_w, total_h)),
+        body,
+        outline(total_w, total_h)
+    );
     let png = png_bytes(&svg)?;
 
     // ٢) PDF: A4، بنفس مقياس العرض، مع تقسيم على صفحات
@@ -644,10 +702,12 @@ pub fn export_pdf_png(
         for (ry, r) in page {
             body.push_str(&row_svg(r, *ry, &cols, total_w));
         }
+        let used_h = page.iter().map(|(ry, r)| ry + r.h).fold(0.0f64, f64::max);
         page_svgs.push(format!(
-            "{}{}</svg>",
+            "{}{}{}</svg>",
             svg_open(PRINT_W, PRINT_H, (0.0, 0.0, PRINT_W / scale, page_h_natural)),
-            body
+            body,
+            outline(total_w, used_h)
         ));
     }
     let pdf = pdf_bytes(&page_svgs)?;
