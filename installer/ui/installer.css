@@ -27,7 +27,7 @@ html, body {
   height: 100%;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: 14px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
