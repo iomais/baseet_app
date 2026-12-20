@@ -49,17 +49,18 @@ html, body {
   padding: 0;
   border: 0;
   border-radius: 6px;
-  background: #f1eee4;
+  background: #e6e0cf;
   color: #9a9486;
+  box-shadow: 0 1px 2px rgba(34, 49, 43, .22), 0 1px 0 rgba(255, 255, 255, .7) inset;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
 }
-/* الخلفية الملوّنة ظاهرة دايمًا، والرمز هو اللي يظهر بأنيميشن عند الهوفر */
-.wbtn.close { background: #fbeae7; color: #b3261e; }
-.wbtn.min { background: #e7f0ea; color: #1d6b4f; }
-.wbtn.max { background: #fbeee2; color: #c26a1b; }
+/* الخلفية الملوّنة ظاهرة دايمًا وواضحة، والرمز هو اللي يظهر بأنيميشن عند الهوفر */
+.wbtn.close { background: #f0bdb3; color: #9e211a; }
+.wbtn.min { background: #b6d8c4; color: #14563f; }
+.wbtn.max { background: #f2cca4; color: #a85a12; }
 .wbtn svg {
   opacity: 0;
   transform: scale(.9);
@@ -68,7 +69,7 @@ html, body {
 .wbtn:hover svg { opacity: 1; transform: scale(1); }
 .wbtn:disabled {
   cursor: default;
-  opacity: .45;
+  opacity: .7;
 }
 .wbtn:disabled:hover svg { opacity: 0; transform: scale(.9); }
 
