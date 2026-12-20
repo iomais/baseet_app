@@ -140,7 +140,6 @@ function wireWindowButtons() {
   const win = w.getCurrentWindow();
   el('win-close').addEventListener('click', () => win.close());
   el('win-min').addEventListener('click', () => win.minimize());
-  el('win-max').addEventListener('click', () => win.toggleMaximize());
 }
 
 wireWindowButtons();

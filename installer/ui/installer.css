@@ -58,7 +58,7 @@ html, body {
 }
 .wbtn.close:hover { background: #fbeae7; color: #b3261e; }
 .wbtn.min:hover { background: #e7f0ea; color: #1d6b4f; }
-.wbtn.max:hover { background: #fbeee2; color: #c26a1b; }
+.wbtn:disabled { opacity: .32; cursor: default; background: none; color: #9a9486; }
 
 .body {
   flex: 1 1 auto;
