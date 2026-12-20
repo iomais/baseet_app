@@ -1,0 +1,70 @@
+// مثبت «سهل»: ملف منفصل (installer.exe) جواه حزمة البرنامج (exe + ui).
+// بيفتح نافذة السحب والإفلات، وأول ما الأيقونة تتفلت على فولدر «التطبيقات»:
+// نسخ البرنامج لمجلد البرامج، اختصار على سطح المكتب، تسجيل في «البرامج والميزات»،
+// وفتح البرنامج. البيانات بتفضل مكانها لو البرنامج متثبت قبل كده.
+
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use tauri::Emitter;
+
+// حزمة البرنامج (sahl_desktop.exe + ui) بتتحط جوه المثبت وقت البناء
+static PAYLOAD: &[u8] = include_bytes!("../payload.zip");
+
+// خطوة من خطوات التثبيت، بتروح للواجهة عشان شريط التقدم يمشي على الشغل الحقيقي
+#[derive(Clone, serde::Serialize)]
+struct InstallProgress {
+    pct: u8,
+    step: String,
+}
+
+#[derive(serde::Serialize)]
+struct InstallerInfo {
+    version: String,
+    target: String,
+    size: u64,
+}
+
+#[tauri::command]
+fn installer_info(app: tauri::AppHandle) -> InstallerInfo {
+    InstallerInfo {
+        version: app.package_info().version.to_string(),
+        target: sahl_core::install::target_dir()
+            .map(|p| p.display().to_string())
+            .unwrap_or_default(),
+        size: PAYLOAD.len() as u64,
+    }
+}
+
+#[tauri::command]
+fn install_run(app: tauri::AppHandle) -> Result<sahl_core::install::InstallReport, String> {
+    let target = sahl_core::install::target_dir().ok_or("مش لاقي مجلد البرامج على الجهاز")?;
+    let version = app.package_info().version.to_string();
+    let mut progress = |pct: u8, step: &str| {
+        let _ = app.emit(
+            "install-progress",
+            InstallProgress {
+                pct,
+                step: step.to_string(),
+            },
+        );
+    };
+    let rep = sahl_core::install::install_payload(PAYLOAD, &target, &version, &mut progress)?;
+    sahl_core::install::launch(&target.join(sahl_core::install::EXE_NAME))?;
+    Ok(rep)
+}
+
+#[tauri::command]
+fn close_app(app: tauri::AppHandle) {
+    app.exit(0);
+}
+
+fn main() {
+    tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![
+            installer_info,
+            install_run,
+            close_app
+        ])
+        .run(tauri::generate_context!())
+        .expect("تعذّر تشغيل المثبت");
+}

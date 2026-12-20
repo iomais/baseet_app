@@ -1,0 +1,125 @@
+// مثبت سهل — نافذة السحب والإفلات.
+// تسحب أيقونة «سهل» على فولدر «التطبيقات»، وأول ما تفلت يبدأ التثبيت.
+
+const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args || {});
+const el = (id) => document.getElementById(id);
+
+let busy = false;
+let ghost = null;
+let active = false;
+
+function setProgress(pct) {
+  const n = Math.max(0, Math.min(100, Math.round(pct || 0)));
+  const fill = el('install-bar-fill');
+  if (fill) fill.style.width = n + '%';
+  const tag = el('install-pct');
+  if (tag) tag.textContent = n + '%';
+}
+
+function overFolder(x, y) {
+  const r = el('install-apps').getBoundingClientRect();
+  const pad = 18;
+  return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
+}
+
+function moveGhost(x, y) {
+  if (!ghost) return;
+  const r = ghost.getBoundingClientRect();
+  ghost.style.left = x - r.width / 2 + 'px';
+  ghost.style.top = y - r.height / 2 + 'px';
+}
+
+function endDrag() {
+  active = false;
+  if (ghost) {
+    ghost.remove();
+    ghost = null;
+  }
+  el('install-icon').classList.remove('lifted');
+  el('install-apps').classList.remove('hot');
+}
+
+function wireDrag() {
+  const icon = el('install-icon');
+  const folder = el('install-apps');
+
+  icon.addEventListener('pointerdown', (e) => {
+    if (busy) return;
+    e.preventDefault();
+    active = true;
+    try {
+      icon.setPointerCapture(e.pointerId);
+    } catch (err) {}
+    ghost = icon.cloneNode(true);
+    ghost.removeAttribute('id');
+    ghost.className = 'install-appicon install-ghost';
+    document.body.appendChild(ghost);
+    moveGhost(e.clientX, e.clientY);
+    icon.classList.add('lifted');
+  });
+
+  icon.addEventListener('pointermove', (e) => {
+    if (!active) return;
+    moveGhost(e.clientX, e.clientY);
+    folder.classList.toggle('hot', overFolder(e.clientX, e.clientY));
+  });
+
+  icon.addEventListener('pointerup', (e) => {
+    if (!active) return;
+    const hit = overFolder(e.clientX, e.clientY);
+    endDrag();
+    if (hit) startInstall();
+  });
+
+  icon.addEventListener('pointercancel', () => {
+    if (active) endDrag();
+  });
+
+  // طريق تاني للكيبورد
+  folder.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !busy) startInstall();
+  });
+
+  el('install-close').addEventListener('click', () => invoke('close_app'));
+}
+
+async function startInstall() {
+  if (busy) return;
+  busy = true;
+  el('install-hint').hidden = true;
+  el('install-close').hidden = true;
+  el('install-prog').hidden = false;
+  el('install-done').hidden = true;
+  el('install-step').textContent = 'جاري التثبيت…';
+  setProgress(0);
+
+  let unlisten = null;
+  try {
+    const ev = window.__TAURI__ && window.__TAURI__.event;
+    if (ev) {
+      unlisten = await ev.listen('install-progress', (e) => {
+        const p = (e && e.payload) || {};
+        setProgress(p.pct);
+      });
+    }
+    await invoke('install_run');
+    setProgress(100);
+    el('install-prog').hidden = true;
+    el('install-done').hidden = false;
+    setTimeout(() => invoke('close_app'), 1600);
+  } catch (e) {
+    el('install-prog').hidden = true;
+    const hint = el('install-hint');
+    hint.hidden = false;
+    hint.classList.add('bad');
+    hint.textContent = 'تعذّر التثبيت: ' + (typeof e === 'string' ? e : (e && e.message) || 'خطأ غير معروف');
+    const close = el('install-close');
+    close.hidden = false;
+    close.textContent = 'إغلاق';
+    busy = false;
+  } finally {
+    if (unlisten) unlisten();
+  }
+}
+
+wireDrag();

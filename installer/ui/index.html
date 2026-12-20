@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <title>تثبيت سهل</title>
+  <link rel="stylesheet" href="installer.css">
+</head>
+<body>
+  <div class="install-card">
+    <div class="install-title">تثبيت سهل</div>
+
+    <div class="install-stage">
+      <div class="install-slot" id="install-app">
+        <img class="install-appicon" id="install-icon" src="app-icon.png" alt="سهل" draggable="false">
+        <span class="install-name">سهل</span>
+      </div>
+
+      <svg class="install-arrow" width="86" height="24" viewBox="0 0 86 24" fill="none" aria-hidden="true">
+        <path d="M82 12H14" stroke="currentColor" stroke-width="2" stroke-dasharray="6 6" stroke-linecap="round"/>
+        <path d="M22 5 12 12l10 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+
+      <div class="install-slot" id="install-apps" tabindex="0">
+        <div class="install-folder">
+          <svg width="84" height="84" viewBox="0 0 100 84" fill="none" aria-hidden="true">
+            <path d="M6 16a8 8 0 0 1 8-8h24l9 10h39a8 8 0 0 1 8 8v42a8 8 0 0 1-8 8H14a8 8 0 0 1-8-8z" fill="#1d6b4f"/>
+            <path d="M6 26h88v42a8 8 0 0 1-8 8H14a8 8 0 0 1-8-8z" fill="#26805f"/>
+          </svg>
+        </div>
+        <span class="install-name">التطبيقات</span>
+      </div>
+    </div>
+
+    <p class="install-hint" id="install-hint">اسحب أيقونة سهل على فولدر «التطبيقات»</p>
+
+    <div class="install-prog" id="install-prog" hidden>
+      <div class="install-prog-lbl"><span id="install-step">جاري التثبيت…</span><span id="install-pct">0%</span></div>
+      <div class="install-bar"><i id="install-bar-fill"></i></div>
+    </div>
+
+    <div class="install-done" id="install-done" hidden>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5 10 18 20 6.5"/></svg>
+      <span>تم التثبيت</span>
+    </div>
+
+    <button class="install-close" id="install-close" type="button">إغلاق</button>
+  </div>
+
+  <script src="installer.js"></script>
+</body>
+</html>

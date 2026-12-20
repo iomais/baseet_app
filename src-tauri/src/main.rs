@@ -874,73 +874,64 @@ fn close_db_now(app: &tauri::AppHandle) {
     }
 }
 
-// ====================== التثبيت ======================
-// «تثبيت سهل؟»: نسخ ملف التشغيل وبياناته لمجلد التثبيت (AppData)، اختصار على سطح
-// المكتب، وفتح النسخة المتثبتة. القاعدة بتقفل قبل النسخ عشان الملف يبقى متسق.
+// ====================== الإزالة ======================
+// «سهل» --uninstall: بيتشال من البرامج والميزات والاختصار وملف التشغيل،
+// والبيانات بتفضل إلا لو المستخدم وافق صريح على مسحها.
 
-#[derive(serde::Serialize)]
-struct InstallState {
-    installed: bool,
-    target: String,
-    // متثبت قبل كده من نفس المجلد: نفتح النسخة المتثبتة بدل ما نثبت تاني
-    relaunch: bool,
-    // المستخدم اختار «تشغيل من غير تثبيت» قبل كده
-    skip: bool,
-}
-
-#[tauri::command]
-fn install_state() -> InstallState {
+fn run_uninstall() {
     let exe = std::env::current_exe().unwrap_or_default();
-    let installed = sahl_core::install::is_installed_in(&exe);
-    let target = sahl_core::install::target_dir()
-        .map(|p| p.display().to_string())
-        .unwrap_or_default();
-    let dir = exe.parent().map(|p| p.to_path_buf()).unwrap_or_default();
-    let mut relaunch = false;
-    let mut skip = false;
-    if !installed {
-        skip = sahl_core::install::is_skipped(&dir);
-        if let Some(t) = sahl_core::install::marker_target(&dir) {
-            relaunch = t.join(sahl_core::install::EXE_NAME).is_file();
+    let Some(dir) = exe.parent().map(|p| p.to_path_buf()) else {
+        return;
+    };
+    if !sahl_core::install::is_installed_in(&exe) {
+        rfd::MessageDialog::new()
+            .set_level(rfd::MessageLevel::Warning)
+            .set_title("إزالة سهل")
+            .set_description("الإزالة بتتم من النسخة المتثبتة بس.")
+            .set_buttons(rfd::MessageButtons::Ok)
+            .show();
+        return;
+    }
+    let sure = rfd::MessageDialog::new()
+        .set_level(rfd::MessageLevel::Warning)
+        .set_title("إزالة سهل")
+        .set_description("هيتشال البرنامج والاختصار من سطح المكتب ومن «البرامج والميزات».")
+        .set_buttons(rfd::MessageButtons::YesNo)
+        .show();
+    if sure != rfd::MessageDialogResult::Yes {
+        return;
+    }
+    let keep = rfd::MessageDialog::new()
+        .set_level(rfd::MessageLevel::Warning)
+        .set_title("بياناتك")
+        .set_description(
+            "تحب تحتفظ ببياناتك؟\n\nقاعدة البيانات والنسخ الاحتياطية والإعدادات هتفضل في المجلد.\nلو اخترت «لأ» هيتمسحوا خالص ومش هيرجعوا تاني.",
+        )
+        .set_buttons(rfd::MessageButtons::YesNo)
+        .show();
+    let keep_data = keep == rfd::MessageDialogResult::Yes;
+    match sahl_core::install::remove_program(&dir, &exe, keep_data) {
+        Ok(()) => {
+            rfd::MessageDialog::new()
+                .set_level(rfd::MessageLevel::Info)
+                .set_title("تمت الإزالة")
+                .set_description(if keep_data {
+                    "البرنامج اتشال، وبياناتك فضلت في مكانها."
+                } else {
+                    "البرنامج وبياناته اتشالوا."
+                })
+                .set_buttons(rfd::MessageButtons::Ok)
+                .show();
+        }
+        Err(e) => {
+            rfd::MessageDialog::new()
+                .set_level(rfd::MessageLevel::Error)
+                .set_title("تعذّرت الإزالة")
+                .set_description(e.as_str())
+                .set_buttons(rfd::MessageButtons::Ok)
+                .show();
         }
     }
-    InstallState { installed, target, relaunch, skip }
-}
-
-// المستخدم اختار يشغّله من مكانه: بنحفظ الاختيار جنبه عشان ما نسألوش كل مرة
-#[tauri::command]
-fn install_skip() -> Result<(), String> {
-    let exe = std::env::current_exe().map_err(|e| format!("تعذّر تحديد ملف التشغيل: {}", e))?;
-    let dir = exe.parent().ok_or("تعذّر تحديد مجلد البرنامج")?;
-    sahl_core::install::write_skip(dir)
-}
-
-// فتح النسخة المتثبتة (لما يتشغّل من مجلد التثبيت القديم بعد ما اتثبت)
-#[tauri::command]
-fn install_relaunch() -> Result<(), String> {
-    let exe = std::env::current_exe().map_err(|e| format!("تعذّر تحديد ملف التشغيل: {}", e))?;
-    let dir = exe.parent().ok_or("تعذّر تحديد مجلد البرنامج")?;
-    let t = sahl_core::install::marker_target(dir).ok_or("مفيش علامة تثبيت في المجلد ده")?;
-    sahl_core::install::launch(&t.join(sahl_core::install::EXE_NAME))
-}
-
-#[tauri::command]
-fn install_run(state: State<AppState>) -> Result<sahl_core::install::InstallReport, String> {
-    let exe = std::env::current_exe().map_err(|e| format!("تعذّر تحديد ملف التشغيل: {}", e))?;
-    let source = exe
-        .parent()
-        .ok_or("تعذّر تحديد مجلد البرنامج")?
-        .to_path_buf();
-    let target = sahl_core::install::target_dir().ok_or("مش لاقي مجلد التثبيت على الجهاز")?;
-    // القاعدة تتقفل الأول: النسخ بيبقى من ملفات متسقة، والبرنامج هيتقفل بعد التثبيت
-    {
-        let mut guard = lock(&state)?;
-        guard.close_db();
-    }
-    let rep = sahl_core::install::install_from(&source, &target, sahl_core::install::EXE_NAME)?;
-    sahl_core::install::write_marker(&source, &target)?;
-    sahl_core::install::launch(&target.join(sahl_core::install::EXE_NAME))?;
-    Ok(rep)
 }
 
 // X اللي على ركن بطاقة الدخول: بيقفل البرنامج
@@ -951,6 +942,11 @@ fn app_close(app: tauri::AppHandle) {
 }
 
 fn main() {
+    // الإزالة من «البرامج والميزات» بتيجي هنا قبل أي حاجة تانية
+    if std::env::args().any(|a| a == "--uninstall") {
+        run_uninstall();
+        return;
+    }
     let store = match Store::open() {
         Ok(s) => s,
         Err(e) => {
@@ -988,7 +984,6 @@ fn main() {
             names_export, names_import, reset_state, db_reset, update_run,
             backup_status, export_account_xlsx, app_version,
             auth_state, auth_setup, auth_login, auth_set_password, open_keyboard, app_close,
-            install_state, install_skip, install_relaunch, install_run,
             settings_view
         ])
         .build(tauri::generate_context!());

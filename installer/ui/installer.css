@@ -1,0 +1,154 @@
+/* مثبت سهل — نفس ألوان وخط البرنامج */
+:root {
+  --bg: #f4f2ea;
+  --surface: #ffffff;
+  --border: #e3dfd2;
+  --ink: #22312b;
+  --muted: #8b8577;
+  --green: #1d6b4f;
+  --green-dark: #175741;
+  --danger: #b3261e;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  font-family: "Segoe UI", Tahoma, "Noto Naskh Arabic", sans-serif;
+  color: var(--ink);
+}
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.install-card {
+  width: 560px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(34, 49, 43, .08);
+  padding: 22px 30px 18px;
+}
+
+.install-title {
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+  margin: 0 0 18px;
+}
+
+.install-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 6px 0 2px;
+}
+
+.install-slot {
+  width: 118px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  outline: none;
+}
+
+.install-appicon {
+  width: 84px;
+  height: 84px;
+  border-radius: 18px;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: transform .12s ease, opacity .12s ease;
+}
+.install-appicon.lifted { opacity: .35; }
+.install-appicon.install-ghost {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  cursor: grabbing;
+  transform: scale(1.06);
+  box-shadow: 0 8px 20px rgba(34, 49, 43, .22);
+  opacity: 1;
+}
+
+.install-folder {
+  width: 84px;
+  height: 84px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform .12s ease;
+}
+.install-slot.hot .install-folder { transform: scale(1.08); }
+
+.install-name { font-size: 12.5px; }
+
+.install-arrow { flex: 0 0 auto; color: #c9c3b2; }
+
+.install-hint {
+  margin: 16px 0 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.install-hint.bad { color: var(--danger); }
+.install-hint[hidden], .install-prog[hidden], .install-done[hidden], .install-close[hidden] { display: none; }
+
+.install-prog { margin: 14px 0 0; }
+.install-prog-lbl {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 7px;
+}
+.install-bar {
+  height: 8px;
+  border-radius: 5px;
+  background: #efece2;
+  overflow: hidden;
+}
+.install-bar > i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--green);
+  border-radius: 5px;
+  transition: width .18s ease;
+}
+
+.install-done {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 14px 0 0;
+  color: var(--green);
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.install-close {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  padding: 4px 0;
+  background: none;
+  border: 0;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+  text-align: center;
+}
+.install-close:hover { color: var(--ink); text-decoration: underline; }
