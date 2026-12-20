@@ -139,60 +139,26 @@ html, body {
   opacity: 1;
 }
 
-/* فولدر «التطبيقات»: نفس الصورة مقسومة تلات طبقات — الضهر (اللسان + خط الورقة الأبيض مرة واحدة)،
-   الوش (من تحت الخط، من غير الخط)، والجوّه (لون أغمق 55% من لون الجسم) اللي بيبان وقت الفتح */
+/* فولدر «التطبيقات»: صورة واحدة مقفولة، وبس بتكبر شوية لما الأيقونة تقرّب منه */
 .install-folder {
   position: relative;
   width: 84px;
   height: 84px;
-  perspective: 700px;
-  perspective-origin: 50% 30%;
   transition: transform .12s ease;
 }
-.install-folder img,
-.folder-inside,
-.folder-shadow { position: absolute; }
 .install-folder img {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 84px;
+  height: 67.7px;
+  margin-top: -33.85px;
   user-select: none;
   -webkit-user-drag: none;
 }
-.folder-inside {
-  left: 0;
-  top: 21.2px;
-  width: 84px;
-  height: 54.65px;
-  border-radius: 0 0 7px 7px;
-  background: #154936;
-}
-.folder-back {
-  left: 0;
-  top: 8.15px;
-  width: 84px;
-  height: 12.78px;
-}
-.folder-front {
-  left: 0;
-  top: 20.93px;
-  width: 84px;
-  height: 54.92px;
-  transform-origin: 50% 100%;
-  transition: transform .15s ease-out;
-  will-change: transform;
-}
-.folder-shadow {
-  left: 6px;
-  top: 73px;
-  width: 72px;
-  height: 10px;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(18, 40, 31, .34), rgba(18, 40, 31, 0) 70%);
-  opacity: 0;
-  transition: opacity .15s ease-out;
-}
-.install-slot.hot .install-folder { transform: scale(1.04); }
-.install-slot.hot .folder-front { transform: rotateX(-33deg); }
-.install-slot.hot .folder-shadow { opacity: 1; }
+.install-slot.hot .install-folder { transform: scale(1.06); }
 
+/* خط أسماء الأيقونتين بس (سهل / التطبيقات) */
 @font-face {
   font-family: "Alan Sans Light";
   src: url("fonts/AlanSans-Light.ttf") format("truetype");
@@ -200,7 +166,6 @@ html, body {
   font-style: normal;
   font-display: block;
 }
-
 .install-name {
   font-family: "Alan Sans Light", "Segoe UI", Tahoma, sans-serif;
   font-weight: 300;
