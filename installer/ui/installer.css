@@ -75,6 +75,7 @@ html, body {
 .wbtn:hover svg { opacity: 1; transform: scale(1); }
 .wbtn:disabled {
   cursor: default;
+  opacity: .7;
 }
 .wbtn:disabled:hover svg { opacity: 0; transform: scale(.9); }
 
