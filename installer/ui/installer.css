@@ -63,15 +63,10 @@ html, body {
 }
 /* الخلفية الملوّنة ظاهرة دايمًا وواضحة، والرمز هو اللي يظهر بأنيميشن عند الهوفر */
 /* الزرار اليمين بس هو اللي بيفضل مدوّر من فوق-يمين على منحنى النافذة، والباقي مربع */
-.wbtn.close { background: #ecab9f; color: #9e211a; border-top-right-radius: 8px; }
-.wbtn.min { background: #a6cfb7; color: #14563f; border-bottom-left-radius: 8px; }
-.wbtn.max { background: #eebe91; color: #a85a12; }
-/* الهوفر يفتّح الخلفية (أخف من الحالة العادية) مع ظهور الرمز */
-.wbtn:hover { background: #f4f0e7; }
-.wbtn.close:hover { background: #fce6e2; }
-.wbtn.min:hover { background: #e2f1e8; }
-.wbtn.max:hover { background: #fcecd9; }
-.wbtn:disabled:hover { background: #eebe91; }
+.wbtn.close { background: #fce6e2; color: #9e211a; border-top-right-radius: 8px; }
+.wbtn.min { background: #e2f1e8; color: #14563f; border-bottom-left-radius: 8px; }
+.wbtn.max { background: #fcecd9; color: #a85a12; }
+/* اللون ثابت في الحالتين: الهوفر بيظهر الرمز بس، من غير أي تغيير في الخلفية */
 .wbtn svg {
   opacity: 0;
   transform: scale(.9);
@@ -80,7 +75,6 @@ html, body {
 .wbtn:hover svg { opacity: 1; transform: scale(1); }
 .wbtn:disabled {
   cursor: default;
-  opacity: .7;
 }
 .wbtn:disabled:hover svg { opacity: 0; transform: scale(.9); }
 
