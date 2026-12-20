@@ -1,6 +1,6 @@
 [package]
 name = "sahl_installer"
-version = "0.6.24"
+version = "0.6.25"
 edition = "2021"
 description = "مثبت سهل — نافذة السحب والإفلات اللي بتثبت البرنامج"
 
