@@ -142,7 +142,6 @@ function wireWindowButtons() {
   if (!w || !w.getCurrentWindow) return;
   const win = w.getCurrentWindow();
   el('win-close').addEventListener('click', () => win.close());
-  el('win-min').addEventListener('click', () => win.minimize());
 }
 
 // قبل أي حاجة: هل البرنامج متثبت؟ نفس النسخة أو أحدث = مفيش تثبيت
@@ -157,7 +156,11 @@ async function checkInstalled() {
 
   // التحديث بيمشي في نفس شاشة التثبيت العادية: نفس الشكل ونفس السحب والإفلات
   // لازم الخروج قبل أي إخفاء، وإلا الشاشة تفضل فاضية
-  if (d.state === 'update') return;
+  if (d.state === 'update') {
+    // شاشة تحديث مستقلة: نفس شاشة التثبيت بالعنوان والشكل نفسه، من غير أي سطر إضافي
+    el('install-title').textContent = 'تحديث سهل';
+    return;
+  }
 
   const stage = el('install-stage');
   if (stage) stage.hidden = true;

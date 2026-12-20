@@ -36,7 +36,6 @@ function wireWindowButtons() {
   if (!w || !w.getCurrentWindow) return;
   const win = w.getCurrentWindow();
   el('win-close').addEventListener('click', () => win.close());
-  el('win-min').addEventListener('click', () => win.minimize());
 }
 
 async function remove() {
