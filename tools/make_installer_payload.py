@@ -7,6 +7,15 @@
 - بيقرا الإصدار من src-tauri/Cargo.toml، وبيتأكد إنه زي إصدار المثبت نفسه.
 - المخرج: installer/payload.zip (بيتبني بنفس أداة حزمة التحديث: manifest.json + exe + ui/).
 """
+
+import sys
+
+# ويندوز بيطبع بترميز cp1252، فالعربي في الرسائل بيرمي UnicodeEncodeError
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
 import os
 import re
 import subprocess

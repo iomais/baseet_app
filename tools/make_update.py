@@ -6,6 +6,15 @@
 - مفيش أي ملف واجهة بيطلع في جذر البرنامج: كلها بتتنسخ جوه ui/.
 - البرنامج نفسه بيشيل أي نسخة قديمة سايبة في الجذر وقت التحديث (بعد نسخة احتياطية).
 """
+
+import sys
+
+# ويندوز بيطبع بترميز cp1252، فالعربي في الرسائل بيرمي UnicodeEncodeError
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
 import os
 import shutil
 import subprocess

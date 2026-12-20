@@ -6,6 +6,15 @@
 الحزمة فيها الملفات المبنية زي ما هي (exe و dll وملفات الواجهة) + manifest.json
 فيه رقم الإصدار وقائمة الملفات. البرنامج بيقارن ويستبدل اللي اتغير بس.
 """
+
+import sys
+
+# ويندوز بيطبع بترميز cp1252، فالعربي في الرسائل بيرمي UnicodeEncodeError
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
 import json
 import os
 import sys
