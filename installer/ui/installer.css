@@ -42,7 +42,7 @@ html, body {
   /* الشريط في الركن اليمين العلوي، والأزرار متباعدة عن الفريم وعن بعضها */
   justify-content: flex-start;
   align-items: flex-start;
-  gap: 1px;
+  gap: 0;
   padding-block-start: 8px;
   padding-inline-start: 8px;
 }
@@ -64,8 +64,8 @@ html, body {
 /* رمز الزرار أسود */
 .wbtn.close, .wbtn.min, .wbtn.max { color: #000000; }
 .wbtn svg {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   opacity: 1;
   transition: opacity .15s ease-out;
 }

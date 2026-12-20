@@ -155,6 +155,10 @@ async function checkInstalled() {
   }
   if (!d || !d.state || d.state === 'fresh') return;
 
+  // التحديث بيمشي في نفس شاشة التثبيت العادية: نفس الشكل ونفس السحب والإفلات
+  // لازم الخروج قبل أي إخفاء، وإلا الشاشة تفضل فاضية
+  if (d.state === 'update') return;
+
   const stage = el('install-stage');
   if (stage) stage.hidden = true;
   el('install-title').hidden = true;
@@ -162,8 +166,6 @@ async function checkInstalled() {
   el('install-prog').hidden = true;
   el('install-done').hidden = true;
 
-  // التحديث بيمشي في نفس شاشة التثبيت العادية: نفس الشكل ونفس السحب والإفلات
-  if (d.state === 'update') return;
   if (d.state === 'same') {
     el('same-ver').textContent = d.installed || d.incoming;
     el('same-incoming').textContent = d.incoming;
