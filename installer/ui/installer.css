@@ -55,12 +55,19 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: background-color .15s ease-out;
   cursor: pointer;
 }
 /* الخلفية الملوّنة ظاهرة دايمًا وواضحة، والرمز هو اللي يظهر بأنيميشن عند الهوفر */
 .wbtn.close { background: #f0bdb3; color: #9e211a; }
 .wbtn.min { background: #b6d8c4; color: #14563f; }
 .wbtn.max { background: #f2cca4; color: #a85a12; }
+/* الهوفر يفتّح الخلفية (أخف من الحالة العادية) مع ظهور الرمز */
+.wbtn:hover { background: #f1ede2; }
+.wbtn.close:hover { background: #f8d8d1; }
+.wbtn.min:hover { background: #d4eadd; }
+.wbtn.max:hover { background: #fae4cd; }
+.wbtn:disabled:hover { background: #f2cca4; }
 .wbtn svg {
   opacity: 0;
   transform: scale(.9);
