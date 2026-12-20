@@ -139,7 +139,9 @@ html, body {
 
 .install-name { font-size: 12.5px; }
 
-.install-arrow { flex: 0 0 auto; color: #c9c3b2; align-self: flex-start; margin-top: 28px; }
+/* السهم أطول من الخانة من غير ما يزقّ الأيقونتين: عرضه الفعلي 164px وهامش سالب -39px من الجهتين،
+   فمساحته في الصف 86px زي الأصل بالظبط */
+.install-arrow { flex: 0 0 auto; color: #c9c3b2; align-self: flex-start; width: 164px; margin: 28px -39px 0; }
 
 .install-hint {
   margin: 16px 0 0;
