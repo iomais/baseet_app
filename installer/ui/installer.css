@@ -27,7 +27,7 @@ html, body {
   height: 100%;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 18px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -56,8 +56,9 @@ html, body {
   justify-content: center;
   cursor: pointer;
 }
-.wbtn:hover { background: #f0ede3; color: var(--ink); }
-.wbtn.close:hover { background: #fbeae7; color: var(--danger); }
+.wbtn.close:hover { background: #fbeae7; color: #b3261e; }
+.wbtn.min:hover { background: #e7f0ea; color: #1d6b4f; }
+.wbtn.max:hover { background: #fbeee2; color: #c26a1b; }
 
 .body {
   flex: 1 1 auto;
