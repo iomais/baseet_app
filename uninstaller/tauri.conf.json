@@ -15,6 +15,7 @@
         "width": 572,
         "height": 444,
         "resizable": false,
+        "maximizable": false,
         "center": true,
         "decorations": false,
         "transparent": true,
