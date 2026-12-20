@@ -70,10 +70,15 @@ pub fn drawer_like(db: &Db) -> Option<u32> {
         .map(|t| t.id)
 }
 
-// اسم الحركة للتحويل بين خزينتين حسب الاتجاه:
-// بنك → درج النقدية = «سحب»، درج النقدية → بنك = «إيداع»،
-// وأي اتجاه تاني (درج↔درج، بنك↔بنك، أو خزينة مش معروفة) = «تحويل»
-pub fn transfer_label(db: &Db, from: u32, to: u32) -> &'static str {
+// اسم الحركة في التحويل بين خزينتين بيختلف بين الطرفين:
+//   • الطرف اللي الفلوس بتخرج منه = «تحويل» دايمًا
+//   • الطرف اللي الفلوس بتدخله: بنك → درج النقدية = «سحب»،
+//     درج النقدية → بنك = «إيداع»، وأي اتجاه تاني = «تحويل»
+pub fn transfer_out_label(_db: &Db, _from: u32, _to: u32) -> &'static str {
+    "تحويل"
+}
+
+pub fn transfer_in_label(db: &Db, from: u32, to: u32) -> &'static str {
     let bank = bank_like(db);
     let drawer = drawer_like(db);
     if bank == Some(from) && drawer == Some(to) {
@@ -157,12 +162,13 @@ pub fn statement_data(db: &Db, tid: u32, from: NaiveDate, to: NaiveDate) -> Vec<
                 }),
                 // التحويل بين الخزائن بيظهر في سطرين منفصلين: منصرف من المصدر، ووارد إلى الهدف
                 Some(f) => {
-                    let label = transfer_label(db, f, tx.to).to_string();
+                    let out_label = transfer_out_label(db, f, tx.to).to_string();
+                    let in_label = transfer_in_label(db, f, tx.to).to_string();
                     evs.push(Ev {
                         date: d,
                         kind: 0,
                         no: tx.no,
-                        movement: label.clone(),
+                        movement: out_label,
                         income: None,
                         outgo: Some(tx.amount),
                         delta: -tx.amount,
@@ -175,7 +181,7 @@ pub fn statement_data(db: &Db, tid: u32, from: NaiveDate, to: NaiveDate) -> Vec<
                         date: d,
                         kind: 0,
                         no: tx.no,
-                        movement: label,
+                        movement: in_label,
                         income: Some(tx.amount),
                         outgo: None,
                         delta: tx.amount,
@@ -189,7 +195,7 @@ pub fn statement_data(db: &Db, tid: u32, from: NaiveDate, to: NaiveDate) -> Vec<
         } else if tx.to == tid {
             let movement = match tx.from {
                 None => "إضافة".to_string(),
-                Some(f) => transfer_label(db, f, tid).to_string(),
+                Some(f) => transfer_in_label(db, f, tid).to_string(),
             };
             evs.push(Ev {
                 date: d,
@@ -209,7 +215,7 @@ pub fn statement_data(db: &Db, tid: u32, from: NaiveDate, to: NaiveDate) -> Vec<
                 date: d,
                 kind: 0,
                 no: tx.no,
-                movement: transfer_label(db, tid, tx.to).to_string(),
+                movement: transfer_out_label(db, tid, tx.to).to_string(),
                 income: None,
                 outgo: Some(tx.amount),
                 delta: -tx.amount,
