@@ -42,7 +42,7 @@ html, body {
   /* الجرس ملزوق في الركن اليمين العلوي زي نافذة ويندوز الافتراضية */
   justify-content: flex-start;
   align-items: flex-start;
-  gap: 6px;
+  gap: 0;
   padding: 0;
 }
 
@@ -64,7 +64,7 @@ html, body {
 /* الخلفية الملوّنة ظاهرة دايمًا وواضحة، والرمز هو اللي يظهر بأنيميشن عند الهوفر */
 .wbtn.close { background: #ecab9f; color: #9e211a; }
 .wbtn.min { background: #a6cfb7; color: #14563f; }
-.wbtn.max { background: #eebe91; color: #a85a12; }
+.wbtn.max { background: #eebe91; color: #a85a12; border-radius: 0; }
 /* الهوفر يفتّح الخلفية (أخف من الحالة العادية) مع ظهور الرمز */
 .wbtn:hover { background: #f4f0e7; }
 .wbtn.close:hover { background: #fce6e2; }
