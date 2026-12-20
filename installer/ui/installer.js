@@ -85,11 +85,13 @@ async function startInstall() {
   if (busy) return;
   busy = true;
   const hint = el('install-hint');
-  hint.hidden = true;
+  // السطر اللي تحت الأيقونات بيفضل مكانه، بيتحوّل لسطر حالة بدل ما يختفي
   hint.classList.remove('bad');
+  hint.hidden = false;
+  hint.textContent = 'جاري التثبيت…';
   el('install-prog').hidden = false;
   el('install-done').hidden = true;
-  el('install-step').textContent = 'جاري التثبيت…';
+  el('install-step').textContent = '';
   setProgress(0);
 
   let unlisten = null;
@@ -100,7 +102,7 @@ async function startInstall() {
       try {
         unlisten = await ev.listen('install-progress', (e) => {
           const p = (e && e.payload) || {};
-          if (p.step) el('install-step').textContent = p.step;
+          if (p.step) hint.textContent = p.step;
           setProgress(p.pct);
         });
       } catch (e) {
@@ -114,6 +116,7 @@ async function startInstall() {
     }
     await invoke('install_run');
     setProgress(100);
+    hint.hidden = true;
     el('install-prog').hidden = true;
     el('install-done').hidden = false;
     setTimeout(() => invoke('close_app'), 1600);
