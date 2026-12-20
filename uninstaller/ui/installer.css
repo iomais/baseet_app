@@ -21,18 +21,19 @@ html, body {
   overflow: hidden;
 }
 
-/* الشيب = النافذة. النافذة أوسع 17px من أعلى ومن اليمين، والشيب مزاح للداخل،
-   عشان زر الإغلاق يطلع نصه بره الفريم زي بطاقة تسجيل الدخول في البرنامج */
+/* الشيب = البطاقة. النافذة أكبر منها 26px من الجهات الأربع (هامش شفاف)،
+   والظل مرسوم هنا جوه الصفحة بدل ظل النافذة بتاع ويندوز، عشان ما يطلعش
+   خط أبيض 1px على حدود النافذة زي ما كان بيحصل مع ظل النظام. */
 .win {
   position: absolute;
-  left: 0;
-  top: 17px;
-  width: calc(100% - 17px);
-  height: calc(100% - 17px);
+  left: 26px;
+  top: 26px;
+  width: calc(100% - 52px);
+  height: calc(100% - 52px);
   background: var(--surface);
-  /* الإطار شفاف: كان واقعًا على حد النافذة قبل إزاحة البطاقة، وبعد الإزاحة ظهر كخط داخل النافذة */
-  border: 1px solid transparent;
-  border-radius: 8px;
+  border: 0;
+  border-radius: 10px;
+  box-shadow: 0 10px 26px rgba(4, 18, 12, .34), 0 2px 6px rgba(4, 18, 12, .18);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -46,11 +47,11 @@ html, body {
   padding-inline-start: 8px;
 }
 
-/* زر الإغلاق: دايرة زي زر بطاقة تسجيل الدخول، نصها بره الفريم */
+/* زر الإغلاق: دايرة زي زر بطاقة تسجيل الدخول، مركزها على ركن البطاقة فنصها بره */
 .x-close {
   position: absolute;
-  top: 0;
-  right: 0;
+  top: 9px;
+  right: 9px;
   width: 34px;
   height: 34px;
   border-radius: 50%;

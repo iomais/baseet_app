@@ -12,14 +12,15 @@
       {
         "label": "main",
         "title": "إزالة سهل",
-        "width": 537,
-        "height": 409,
+        "width": 572,
+        "height": 444,
         "resizable": false,
         "center": true,
         "decorations": false,
         "transparent": true,
-        "minWidth": 537,
-        "minHeight": 409
+        "shadow": false,
+        "minWidth": 572,
+        "minHeight": 444
       }
     ],
     "security": {
