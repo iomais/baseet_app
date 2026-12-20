@@ -112,7 +112,7 @@ fn z(v: f64) -> f64 {
 // كل عمود بياخد عرض أطول نص جواه (زي ما إكسل بيعرضه: فاصلة آلاف وكسور حسب
 // تنسيق العمود)، + هامش صغير، وبحد أدنى عشان العناوين القصيرة تفضل مقروءة.
 
-fn num_text(v: f64, decimals: usize) -> String {
+pub(crate) fn num_text(v: f64, decimals: usize) -> String {
     let neg = v < 0.0;
     let s = if decimals > 0 {
         format!("{:.*}", decimals, v.abs())
@@ -385,7 +385,7 @@ fn write_xlsx(
 
 // ====================== مداخل جاهزة للواجهة الجديدة ======================
 
-fn parse_day(s: &str) -> Result<NaiveDate, String> {
+pub(crate) fn parse_day(s: &str) -> Result<NaiveDate, String> {
     let s = s.trim();
     for f in ["%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y"] {
         if let Ok(d) = NaiveDate::parse_from_str(s, f) {
@@ -632,7 +632,7 @@ fn bar(ws: &mut Worksheet, row: u32, last_col: u16, text: &str) -> Result<(), Xl
 }
 
 // خزينة البنك: أول خزينة اسمها «خزينة البنك» أو «البنك»
-fn bank_treasury(db: &Db) -> Option<u32> {
+pub(crate) fn bank_treasury(db: &Db) -> Option<u32> {
     db.treasuries
         .iter()
         .find(|t| crate::model::BANK_NAMES.contains(&t.name.as_str()))
@@ -640,7 +640,7 @@ fn bank_treasury(db: &Db) -> Option<u32> {
 }
 
 // درج النقدية: أول خزينة اسمها «درج النقدية» (الافتراضية)
-fn drawer_treasury(db: &Db) -> Option<u32> {
+pub(crate) fn drawer_treasury(db: &Db) -> Option<u32> {
     db.treasuries
         .iter()
         .find(|t| t.name == crate::model::DEFAULT_TREASURY)
@@ -648,14 +648,14 @@ fn drawer_treasury(db: &Db) -> Option<u32> {
         .or_else(|| db.treasuries.first().map(|t| t.id))
 }
 
-const TREASURY_HEADS: [&str; 8] = ["م", "الحركة", "التاريخ", "وارد", "منصرف", "الرصيد", "الحساب", "ملاحظات"];
-const STOCK_HEADS: [&str; 6] = ["م", "اسم الصنف", "رصيد سابق", "توزيع", "شراء", "الرصيد"];
+pub(crate) const TREASURY_HEADS: [&str; 8] = ["م", "الحركة", "التاريخ", "وارد", "منصرف", "الرصيد", "الحساب", "ملاحظات"];
+pub(crate) const STOCK_HEADS: [&str; 6] = ["م", "اسم الصنف", "رصيد سابق", "توزيع", "شراء", "الرصيد"];
 
 // جدول حركة خزينة: بيرجع رقم الصف اللي بعده
 // اسم الحساب الرئيسي (اللي بيتكتب فاضي في عمود الحساب).
 // الرئيسي هو الحساب المعلَّم «رئيسي» في البيانات الأساسية، مش حساب باسم معيّن.
 // لو مفيش حساب معلَّم، مفيش تعليم على أي صف وكل الأسماء بتتكتب زي ما هي.
-fn main_account_name(db: &Db) -> Option<String> {
+pub(crate) fn main_account_name(db: &Db) -> Option<String> {
     db.main_account
         .filter(|id| db.accounts.iter().any(|a| a.id == *id))
         .and_then(|id| db.accounts.iter().find(|a| a.id == id).map(|a| a.name.clone()))
@@ -663,7 +663,7 @@ fn main_account_name(db: &Db) -> Option<String> {
 
 // النص اللي بيتكتب فعلًا في عمود الحساب:
 // صف الحساب الرئيسي نفسه بس بيبقى فاضي. الحساب الفرعي بيتكتب بمساره الكامل «الأب / الفرعي»
-fn shown_account<'a>(name: &'a str, main: Option<&str>) -> &'a str {
+pub(crate) fn shown_account<'a>(name: &'a str, main: Option<&str>) -> &'a str {
     match main {
         Some(m) if name == m => "",
         _ => name,
@@ -832,6 +832,38 @@ fn write_stock_block(ws: &mut Worksheet, mut row: u32, rows: &[StockRow]) -> Res
     Ok(row)
 }
 
+
+// بيانات الأقسام الثلاثة كما تظهر في التصدير: حركة الخزينة، تقرير حركة مخزن، الخزينة البنك.
+// صفوف «بيع» تُحذف وإعادة الترقيم، والحساب الرئيسي المعلَّم «رئيسي» يُحسب هنا.
+pub(crate) struct AccountSections {
+    pub drawer: Vec<Stmt>,
+    pub stock: Vec<StockRow>,
+    pub bank: Vec<Stmt>,
+    pub main_name: Option<String>,
+}
+
+pub(crate) fn account_sections(db: &Db, f: NaiveDate, t: NaiveDate) -> AccountSections {
+    let mut prep = |tid: Option<u32>| {
+        let mut rows = match tid {
+            Some(id) => statement_data(db, id, f, t),
+            None => Vec::new(),
+        };
+        rows.retain(|r| r.movement.trim() != "بيع");
+        for (i, r) in rows.iter_mut().enumerate() {
+            r.serial = i + 1;
+        }
+        rows
+    };
+    let drawer = prep(drawer_treasury(db));
+    let bank = prep(bank_treasury(db));
+    AccountSections {
+        drawer,
+        stock: crate::stock::rows(db, f, t),
+        bank,
+        main_name: main_account_name(db),
+    }
+}
+
 pub fn account_file_name(from: &str, to: &str) -> Result<String, String> {
     let (f, t) = (parse_day(from)?, parse_day(to)?);
     Ok(safe_name(&format!(
@@ -856,7 +888,8 @@ fn write_account_xlsx(
     let mut wb = Workbook::new();
     let ws = wb.add_worksheet();
     setup_account_sheet(ws, "تصدير الحساب")?;
-    let main_name = main_account_name(db);
+    let sec = account_sections(db, f, t);
+    let main_name = sec.main_name.clone();
     let ncols: u16 = 8;
 
     let mut row = 0u32;
@@ -870,37 +903,21 @@ fn write_account_xlsx(
     row += 1;
 
     // ١) حركة الخزينة (درج النقدية)
-    let mut drawer_rows = match drawer_treasury(db) {
-        Some(tid) => statement_data(db, tid, f, t),
-        None => Vec::new(),
-    };
-    // صفوف «بيع» مابتطلعش في تصدير الحصحصة خالص، وإعادة ترقيم العمود «م» على الباقي
-    drawer_rows.retain(|r| r.movement.trim() != "بيع");
-    for (i, r) in drawer_rows.iter_mut().enumerate() {
-        r.serial = i + 1;
-    }
+    let drawer_rows = sec.drawer.clone();
     bar(ws, row, 7, "حركة الخزينة")?;
     row += 1;
     // قسم «حركة الخزينة» بس: عمود الرصيد فاضي في صفوف الحركة، ويفضل في «رصيد سابق» والإجمالي
     row = write_treasury_block(ws, row, &drawer_rows, true, main_name.as_deref())?;
 
     // ٢) تقرير حركة مخزن
-    let stock_rows = crate::stock::rows(db, f, t);
+    let stock_rows = sec.stock.clone();
     bar(ws, row, 7, "تقرير حركة مخزن")?;
     row += 1;
     row = write_stock_block(ws, row, &stock_rows)?;
 
     // ٣) الخزينة: البنك
     row += 1; // سطر فاضي زي المرجع
-    let mut bank_rows = match bank_treasury(db) {
-        Some(tid) => statement_data(db, tid, f, t),
-        None => Vec::new(),
-    };
-    // ونفس الحاجة في قسم البنك
-    bank_rows.retain(|r| r.movement.trim() != "بيع");
-    for (i, r) in bank_rows.iter_mut().enumerate() {
-        r.serial = i + 1;
-    }
+    let bank_rows = sec.bank.clone();
     bar(ws, row, 7, "الخزينة: البنك")?;
     row += 1;
     // ونفس الحاجة في «الخزينة: البنك»

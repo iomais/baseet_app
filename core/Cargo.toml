@@ -11,3 +11,11 @@ chrono = "0.4"
 rusqlite = { version = "0.32", features = ["bundled"] }
 rust_xlsxwriter = "0.79"
 zip = { version = "2", default-features = false, features = ["deflate"] }
+# تصدير PDF/PNG: SVG → صورة و PDF متجهي
+resvg = { version = "0.45", default-features = false, features = ["text"] }
+usvg = { version = "0.45", default-features = false, features = ["text"] }
+svg2pdf = "0.13"
+pdf-writer = "0.12"
+# قياس عرض النص بالخط المضمَّن نفسه (تشكيل عربي حقيقي)
+rustybuzz = "0.20"
+ttf-parser = "0.25"

@@ -12,6 +12,7 @@ pub mod matching_db;
 pub mod model;
 pub mod paths;
 pub mod recon;
+pub mod render;
 pub mod settings;
 pub mod store;
 pub mod stock;
