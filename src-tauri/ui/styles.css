@@ -708,12 +708,22 @@ html, body { font-size: 13.5px; background: var(--bg); }
 .status {
   flex: 0 1 auto;
   font-weight: 600;
-  /* سطر الحالة ممكن يحتوي كلمات لاتينية وسط العربي: اتجاه كل مقطع بيتحدد من محتواه،
-     وأي سطر جديد (لو حصل) بيتعرض كسطر مش مسافة */
+  /* سطر الحالة ممكن يحتوي كلمات لاتينية وسط العربي: اتجاه كل مقطع بيتحدد من محتواه.
+     سطر واحد دايمًا: لو طال بيتقصّر بنقط بدل ما يلف سطر تاني أو يزحم التلميح */
   unicode-bidi: plaintext;
-  white-space: pre-line;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   text-align: start;
   min-width: 0;
+  max-width: 72%;
+}
+/* التلميح ما يتلزقش في رسالة الحالة: بيتقصّر بنقط هو كمان */
+.statusbar .hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ---------- أزرار عامة ---------- */
@@ -1864,15 +1874,12 @@ body.viewer #columns .row::after { content: none; }
    يتوسّط في السطر بنفس الشكل، والارتفاع الصريح فوق بيثبّت السطر على ٣٧ */
 .inv-table tbody td { padding-top: 7px; padding-bottom: 7px; }
 
-/* إصدار البرنامج في الشريط اللي تحت: على اليمين، بلون هادي زي التلميحات،
-   والرقم نفسه من الشمال لليمين عشان يبان صح */
+/* إصدار البرنامج في الشريط اللي تحت: في الشمال جنب «نسخة احتياطية» و«استعادة نسخة»،
+   فمش بيقف في طريق رسايل الحذف والحفظ. الرقم نفسه من الشمال لليمين عشان يبان صح */
 .statusbar .ver {
-  position: absolute;
-  right: 10px;
-  top: 50%;
-  transform: translateY(-50%);
   color: var(--muted);
   font-size: 12px;
+  margin-inline-start: 6px;
   direction: ltr;
   unicode-bidi: plaintext;
   pointer-events: none;

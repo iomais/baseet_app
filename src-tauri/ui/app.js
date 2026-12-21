@@ -140,6 +140,12 @@ function showError(err) {
   setStatus(text, true);
 }
 
+// فشل الحذف: كلمتين بس + السبب (زي «مستخدم في فواتير») في نفس السطر
+function showDeleteError(err) {
+  const text = typeof err === 'string' ? err : (err && err.message) || String(err);
+  setStatus('فشل الحذف: ' + text, true);
+}
+
 async function refresh() {
   try {
     setLists(await invoke('lists'));
@@ -305,7 +311,7 @@ async function remove(kind, index) {
     setStatus('تم الحذف');
     render();
   } catch (err) {
-    showError(err);
+    showDeleteError(err);
   }
 }
 

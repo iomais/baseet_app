@@ -404,7 +404,7 @@ function openLineDialog(l, cell) {
       try {
         renderInvoice(await invoke('inv_delete_line', { row: l.row }));
         closeDialog();
-        setStatus('تم حذف الصنف');
+        setStatus('تم الحذف');
       } catch (e) {
         err.textContent = typeof e === 'string' ? e : e.message;
       }
@@ -468,9 +468,9 @@ async function invDelete() {
   if (!ok) return;
   try {
     renderInvoice(await invoke('inv_delete'));
-    setStatus('تم حذف الفاتورة');
+    setStatus('تم الحذف');
   } catch (e) {
-    showError(e);
+    showDeleteError(e);
   }
 }
 

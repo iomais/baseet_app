@@ -506,7 +506,7 @@ fn export_stock_xlsx(state: State<AppState>, from: String, to: String) -> Result
     };
     let s = lock(&state)?;
     sahl_core::xlsx::export_stock(&s.db, &from, &to, &path)?;
-    Ok(format!("تم حفظ الملف: {}", path.display()))
+    Ok("تم التصدير".to_string())
 }
 
 #[tauri::command]
@@ -525,7 +525,7 @@ fn export_statement_xlsx(
     };
     let s = lock(&state)?;
     sahl_core::xlsx::export_statement(&s.db, tid, &from, &to, &path)?;
-    Ok(format!("تم حفظ الملف: {}", path.display()))
+    Ok("تم التصدير".to_string())
 }
 
 // ---------- نسخة احتياطية من قاعدة البيانات ----------
@@ -570,8 +570,8 @@ fn export_account_xlsx(
     // سطر الحالة قصير وبلا مسارات: المستخدم اختار المجلد بنفسه في نافذة الحفظ،
     // والمسارات الطويلة كانت بتتلخبط مع العربي في سطر واحد.
     match sahl_core::render::export_pdf_png(&s.db, &from, &to, &path) {
-        Ok(_) => Ok("تم التصدير: ملف Excel وملف PDF وصورة PNG بنفس الاسم في نفس المجلد".to_string()),
-        Err(e) => Ok(format!("تم تصدير ملف Excel، وتعذّر إنشاء PDF أو الصورة: {}", e)),
+        Ok(_) => Ok("تم التصدير".to_string()),
+        Err(e) => Err(format!("فشل التصدير: تعذّر إنشاء PDF أو الصورة: {}", e)),
     }
 }
 
@@ -591,7 +591,7 @@ fn db_export(state: State<AppState>) -> Result<String, String> {
     remember_dir(true, &path);
     let mut s = lock(&state)?;
     s.db_export(&path)?;
-    Ok(format!("تم تصدير قاعدة البيانات إلى: {}", path.display()))
+    Ok("تم التصدير".to_string())
 }
 
 #[tauri::command]
@@ -618,7 +618,7 @@ fn db_import(state: State<AppState>) -> Result<String, String> {
     }
     let mut s = lock(&state)?;
     s.db_import(&path)?;
-    Ok(format!("تم استيراد قاعدة البيانات من: {}", path.display()))
+    Ok("تم الاستيراد".to_string())
 }
 
 // ---------- الإعدادات: ملف الأسماء والتهيئة ----------
@@ -646,14 +646,7 @@ fn names_export(state: State<AppState>) -> Result<String, String> {
     let text =
         serde_json::to_string_pretty(&file).map_err(|e| format!("تعذّر تجهيز الملف: {}", e))?;
     std::fs::write(&path, text).map_err(|e| format!("تعذّر حفظ الملف: {}", e))?;
-    Ok(format!(
-        "تم تصدير {} صنف و{} حساب و{} خزينة و{} شخص إلى: {}",
-        file.items.len(),
-        file.accounts.len(),
-        file.treasuries.len(),
-        file.persons.len(),
-        path.display()
-    ))
+    Ok("تم التصدير".to_string())
 }
 
 #[tauri::command]
