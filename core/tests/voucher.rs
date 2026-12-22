@@ -234,3 +234,55 @@ fn cash_invoice_cannot_be_allocated_to_a_voucher() {
     // ورصيد العميل ما اتغيّرش بالسند المرفوض
     assert_eq!(view(&db).rows[0].balance, 0.0);
 }
+
+// دفتر مبني على حسابات رئيسية بلا فروع (زي ما بيحصل فعليًا): لازم الحساب يظهر
+// في كومبو بوكس السند جوه تبويب الخزينة، ويقبل سند عليه، ويظهر في كشف حسابه.
+#[test]
+fn root_account_without_subs_appears_in_voucher_options_and_accepts_voucher() {
+    let mut db = Db::default();
+    db.persons.push(Person { id: 1, name: "عيسى".into(), employee: false, supplier: false, customer: true });
+    // حساب رئيسي بلا فروع
+    db.accounts.push(named(1, "العملاء"));
+    db.treasuries.push(named(1, "درج النقدية"));
+    // فاتورة بيع آجلة على الحساب الرئيسي نفسه (sub = None)
+    db.invoices.push(Invoice {
+        kind: 1,
+        no: 1,
+        date: "2026-12-01".to_string(),
+        account: Some(1),
+        sub: None,
+        treasury: None,
+        notes: String::new(),
+        credit: true,
+        lines: vec![Line { item: 1, qty: 1.0, price: 1000.0 }],
+        saved: true,
+        draft: false,
+    });
+
+    // ١) القايمة جوه السند فيها الحساب (مش فاضية)
+    let opts = baseet_core::treasury::voucher_options(&db);
+    assert!(!opts.accounts.is_empty(), "كومبو بوكس الحسابات مش فاضي");
+    assert_eq!(opts.accounts[0].key, "acc:1:0");
+    assert_eq!(opts.accounts[0].text, "العملاء");
+
+    // ٢) الفاتورة المفتوحة بتظهر للسند على الحساب الرئيسي
+    let open = open_invoices(&db, 1, 0, 1);
+    assert_eq!(open.len(), 1, "فاتورة الحساب الرئيسي ظاهرة");
+    assert_eq!(open[0].remaining, 1000.0);
+
+    // ٣) سند قبض على الحساب الرئيسي بيتحفظ، والتخصيص بيشتغل
+    let msg = save_voucher(&mut db, None, 1, "2026-12-05", 1, 0, 1, "400", "دفعة", &[(1, "400".into())])
+        .expect("سند على حساب رئيسي");
+    assert!(msg.contains("سند قبض"), "{}", msg);
+    assert_eq!(allocated_for(&db, 1), 400.0);
+    assert_eq!(open_invoices(&db, 1, 0, 1)[0].remaining, 600.0);
+
+    // ٤) كشف الحساب الرئيسي بيوري السند
+    let st = account_statement(&db, 1, 0, "2026-12-01", "2026-12-31").expect("كشف الحساب");
+    assert!(st.rows.iter().any(|r| r.movement.contains("سند قبض")), "السند في كشف الحساب");
+
+    // ٥) حساب رئيسي عنده فروع ما بيتعاملش كحساب واحد
+    let db2 = db_with_customer();
+    let opts2 = baseet_core::treasury::voucher_options(&db2);
+    assert!(opts2.accounts.iter().all(|a| a.key != "acc:1:0"), "الحساب اللي ليه فروع مش بيتضاف كحساب واحد");
+}

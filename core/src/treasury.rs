@@ -446,16 +446,16 @@ pub fn ep_check(db: &Db, ep: Ep) -> Result<(), String> {
             }
         }
         Ep::Per(a, s) => {
-            let ok = db
-                .accounts
-                .iter()
-                .find(|x| x.id == a)
-                .and_then(|x| x.subs.iter().find(|y| y.id == s))
-                .is_some();
+            // s = 0 معناها الحساب الرئيسي نفسه (اللي مالهوش فروع) — زي تبويب الحسابات
+            let ok = match db.accounts.iter().find(|x| x.id == a) {
+                Some(x) if s == 0 => x.subs.is_empty(),
+                Some(x) => x.subs.iter().any(|y| y.id == s),
+                None => false,
+            };
             if ok {
                 Ok(())
             } else {
-                Err("الحساب الفرعي المختار غير موجود".into())
+                Err("الحساب المختار غير موجود".into())
             }
         }
     }
@@ -779,7 +779,7 @@ pub fn open_invoices(db: &Db, acc: u32, sub: u32, vkind: u8) -> Vec<OpenInvoice>
         if !inv.credit {
             continue;
         }
-        if inv.account != Some(acc) || inv.sub != Some(sub) {
+        if inv.account != Some(acc) || inv.sub.unwrap_or(0) != sub {
             continue;
         }
         let total: f64 = inv.lines.iter().map(|l| l.qty * l.price).sum();
@@ -895,13 +895,13 @@ pub fn save_voucher(
         // الفاتورة النقدية مالهاش تخصيص: الفلوس اتخصمت من الخزينة وقت الحفظ،
         // وتخصيص سند عليها بيحسبها مرتين ويطلّع رصيد العميل غلط.
         let is_cash = db.invoices.iter().any(|i| {
-            i.no == *ino && i.saved && i.kind == want_kind && i.account == Some(acc) && i.sub == Some(sub) && !i.credit
+            i.no == *ino && i.saved && i.kind == want_kind && i.account == Some(acc) && i.sub.unwrap_or(0) == sub && !i.credit
         });
         if is_cash {
             return Err(format!("الفاتورة رقم {} نقدية — السند بيتخصّص على الفواتير الآجلة بس", ino));
         }
         let Some(inv) = db.invoices.iter().find(|i| {
-            i.no == *ino && i.saved && i.kind == want_kind && i.account == Some(acc) && i.sub == Some(sub)
+            i.no == *ino && i.saved && i.kind == want_kind && i.account == Some(acc) && i.sub.unwrap_or(0) == sub
         }) else {
             return Err(format!("الفاتورة رقم {} مش مفتوحة على الحساب ده", ino));
         };
@@ -974,6 +974,16 @@ pub struct VoucherOptions {
 pub fn voucher_options(db: &Db) -> VoucherOptions {
     let mut accounts = Vec::new();
     for a in &db.accounts {
+        // الحساب الرئيسي اللي مالهوش فروع بيتعامل كحساب واحد (زي تبويب الحسابات)،
+        // ولو مفيش سطر ليه هنا الكومبو بوكس بيطلع فاضي على دفاتر مبنية على حسابات بلا فروع
+        if a.subs.is_empty() {
+            accounts.push(VoucherAccount {
+                key: ep_key(Ep::Per(a.id, 0)),
+                text: a.name.clone(),
+                role: "other".to_string(),
+            });
+            continue;
+        }
         for s in &a.subs {
             let role = match s.person {
                 Some(pid) => db
