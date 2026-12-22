@@ -641,13 +641,9 @@ html, body { font-size: 13.5px; background: var(--bg); }
   display: flex;
   align-items: center;
   justify-content: center;
-  /* 53px = ارتفاع حبر الحرف 24.62px، أي نفس ارتفاع أيقونة الترس (24.75px) */
-  font-size: 53px;
-  font-weight: 400; /* عادي مش بولد — الحرف مش متعريض */
-  line-height: 1;
-  /* ضبط بصري: حبر الحرف بيقع أعلى مركز السطر، فبننزّله لحد ما مركزه يساوي مركز الترس */
-  transform: translateY(2.56px);
 }
+/* أيقونة التراجع: ارتفاعها 24.75px وسماكة خطها 3.5px (نص الطريق بين الترس والحرف القديم) */
+#undo .undo-glyph svg { display: block; }
 
 /* ---------- البطاقات (تبويب الأصناف) ---------- */
 .page { padding: 10px; }
