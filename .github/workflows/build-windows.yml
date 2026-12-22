@@ -18,6 +18,9 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Test core
+        run: cargo test --release --manifest-path core/Cargo.toml
+
       # كاش الأدوات نفسها (rustup) عشان التنزيل ما يتكررش
       - name: Cache rust toolchain
         uses: actions/cache@v4
