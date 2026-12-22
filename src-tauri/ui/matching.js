@@ -372,6 +372,8 @@ function openMatchingDialog(prev) {
     sub: 0,
     treasury: defaultTreasury,
     no: 0,
+    // رقم كتبه المستخدم بيده: السطر بيتفصل بفاتورة لوحده بالرقم ده
+    manualNo: 0,
     carry: !!r.carry,
     on: !r.carry,
     totalManual: false,
@@ -430,34 +432,6 @@ function openMatchingDialog(prev) {
       ' — الاستيراد لا ينشئ أصنافًا جديدة.';
     content.appendChild(ni);
   }
-
-  // ---------- زر واحد: خيارات الدفع والتقسيم ----------
-  const optBar = document.createElement('div');
-  optBar.className = 'imp-opts';
-  const optBtn = document.createElement('button');
-  optBtn.type = 'button';
-  optBtn.className = 'imp-opts-btn';
-  optBtn.innerHTML = 'خيارات الدفع والتقسيم <span class="chev">⌄</span>';
-  const optMenu = document.createElement('div');
-  optMenu.className = 'imp-opts-menu';
-  optMenu.hidden = true;
-  const optItem = (label, value) => {
-    const d = document.createElement('div');
-    d.className = 'imp-opts-item';
-    const l = document.createElement('span');
-    l.textContent = label;
-    const v = document.createElement('b');
-    v.textContent = value;
-    d.append(l, v);
-    optMenu.appendChild(d);
-  };
-  optItem('طريقة الدفع', 'نقدي');
-  optItem('التقسيم', 'فاتورة لكل يوم + حساب + خزينة');
-  optBtn.addEventListener('click', () => {
-    optMenu.hidden = !optMenu.hidden;
-  });
-  optBar.append(optBtn, optMenu);
-  content.appendChild(optBar);
 
   // ---------- قوايم الحساب والخزينة ----------
   const accSelects = [];
@@ -574,8 +548,7 @@ function openMatchingDialog(prev) {
     noInput.value = '';
     noInput.addEventListener('change', () => {
       const want = Number(String(noInput.value).replace(/[^\d]/g, '')) || 0;
-      if (want && applyManualNo(r, want)) return;
-      err.textContent = want ? err.textContent : '';
+      applyManualNo(r, want);
       refresh();
     });
     tdNo.appendChild(noInput);
@@ -913,6 +886,7 @@ function openMatchingDialog(prev) {
   let groups = [];
   function buildGroups() {
     const map = new Map();
+    const manual = [];
     rows.forEach((r) => {
       if (!r.on || r.carry) return;
       const q = mParse(r.qtyText);
@@ -921,37 +895,48 @@ function openMatchingDialog(prev) {
       const acc = r.account || mainAccount;
       const sub = r.sub || 0;
       const tre = r.treasury || defaultTreasury;
+      // سطر برقم يدوي: فاتورته لوحده بالرقم اللي كتبه
+      if (r.manualNo > 0) {
+        manual.push({ date: r.date, account: acc, sub, treasury: tre, total: t, count: 1, rows: [r], no: r.manualNo, fixed: true });
+        return;
+      }
       const key = r.date + '|' + acc + ':' + sub + '|' + tre;
       let g = map.get(key);
       if (!g) {
-        g = { date: r.date, account: acc, sub, treasury: tre, total: 0, count: 0, no: 0 };
+        g = { date: r.date, account: acc, sub, treasury: tre, total: 0, count: 0, rows: [], no: 0, fixed: false };
         map.set(key, g);
       }
-      g.rows = g.rows || [];
       g.rows.push(r);
       g.total += t;
       g.count += 1;
     });
-    groups = Array.from(map.values());
-    groups.sort((a, b) => {
+    const auto = Array.from(map.values());
+    auto.sort((a, b) => {
       if (a.date !== b.date) return a.date < b.date ? -1 : 1;
       if (a.account !== b.account) return a.account - b.account;
       return a.treasury - b.treasury;
     });
-    groups.forEach((g, i) => {
-      g.auto = nextNo + i;
-      g.no = g.auto;
+    groups = auto.concat(manual);
+    groups.sort((a, b) => {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      if (a.account !== b.account) return a.account - b.account;
+      if (a.treasury !== b.treasury) return a.treasury - b.treasury;
+      return (b.fixed ? 1 : 0) - (a.fixed ? 1 : 0);
     });
-    // السطور اللي في نفس المجموعة بتاخد رقم المجموعة
+    // الترقيم: الأرقام المتاحة من nextNo بعدد الفواتير، والمكتوب بيد المستخدم بياخد رقمه والباقي بيتوزّع بالترتيب
+    const taken = new Set(groups.filter((g) => g.fixed).map((g) => g.no));
+    let cursor = nextNo;
+    groups.forEach((g) => {
+      if (g.fixed) return;
+      while (taken.has(cursor)) cursor += 1;
+      g.no = cursor;
+      taken.add(cursor);
+      cursor += 1;
+    });
     rows.forEach((r) => {
-      const g = groups.find(
-        (x) =>
-          x.date === r.date &&
-          x.account === (r.account || mainAccount) &&
-          x.sub === (r.sub || 0) &&
-          x.treasury === (r.treasury || defaultTreasury)
-      );
-      r.no = g && r.on && !r.carry ? g.no : 0;
+      const g = groups.find((x) => x.rows.indexOf(r) >= 0);
+      r.no = g ? g.no : 0;
+      r.groupNo = g ? g.no : 0;
     });
     // أرقام فواتير الذبح سلسلة تانية
     days.forEach((d, i) => {
@@ -959,39 +944,32 @@ function openMatchingDialog(prev) {
     });
   }
 
-  // تعديل رقم الفاتورة يدويًا: لازم يفضل الترقيم متتالي بدون فجوات
+  // تعديل رقم فاتورة يدويًا: السطر بيتفصل بفاتورة لوحده بالرقم ده، وباقي صفوف اليوم تفضل فاتورة واحدة
   function applyManualNo(r, want) {
-    buildGroups();
-    const target = groups.find(
-      (x) =>
-        x.date === r.date &&
-        x.account === (r.account || mainAccount) &&
-        x.sub === (r.sub || 0) &&
-        x.treasury === (r.treasury || defaultTreasury)
-    );
-    if (!target) return false;
-    const current = target.auto;
-    if (want === current) return true;
-    // مسموح بس لو الرقم بيحافظ على التتابع (كل الأرقام تفضل متتالية من أول رقم متاح)
-    const shift = want - current;
-    const proposed = groups.map((g) => g.auto + shift);
-    const sorted = proposed.slice().sort((a, b) => a - b);
-    const ok = sorted.every((v, i) => v === nextNo + i) && want >= nextNo;
-    if (!ok) {
-      err.textContent =
-        'ترقيم فواتير الشراء لازم يكون متتالي بدون فجوات ويبدأ من ' + nextNo + ' — الرقم ' + want + ' مش ممكن.';
-      return false;
-    }
-    groups.forEach((g) => {
-      g.no = g.auto + shift;
-    });
-    groups.forEach((g) => {
-      g.rows.forEach((x) => {
-        x.no = g.no;
-      });
-    });
     err.textContent = '';
-    return true;
+    if (!want) {
+      r.manualNo = 0;
+      return;
+    }
+    buildGroups();
+    const usedElsewhere = groups.filter((g) => g.rows.indexOf(r) < 0).map((g) => g.no);
+    if (usedElsewhere.indexOf(want) >= 0) {
+      err.textContent = 'الرقم ' + want + ' مستخدم في فاتورة تانية في نفس الاستيراد.';
+      return;
+    }
+    if ((prev.used_nos || []).indexOf(want) >= 0) {
+      err.textContent = 'الرقم ' + want + ' مستخدم قبل كده في فاتورة شراء محفوظة.';
+      return;
+    }
+    // عدد الفواتير بعد الفصل، والأرقام المتاحة لازم تفضل متتالية بدون فجوات
+    const total = groups.length + (r.manualNo > 0 ? 0 : 1);
+    if (want < nextNo || want > nextNo + total - 1) {
+      err.textContent =
+        'الترقيم لازم يفضل متتالي بدون فجوات: الأرقام المتاحة من ' + nextNo + ' إلى ' + (nextNo + total - 1) + '.';
+      return;
+    }
+    if (want === r.groupNo && r.manualNo === 0) return;
+    r.manualNo = want;
   }
 
   function applyManualDayNo(d, want) {
