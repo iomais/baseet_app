@@ -1,8 +1,8 @@
-// اختبار ملف الإعدادات: بيتنقل من الملف القديم للملف الجديد (sahl_settings.json)،
+// اختبار ملف الإعدادات: بيتنقل من الملف القديم للملف الجديد (baseet_settings.json)،
 // وفيه تلات حاجات بس: آخر مجلد تصدير، آخر مجلد استيراد، وخيار إظهار صفوف البيع.
 use std::fs;
 
-use sahl_core::settings::{load_settings, migrate_legacy_settings_file, save_settings_file};
+use baseet_core::settings::{load_settings, migrate_legacy_settings_file, save_settings_file};
 
 fn dir() -> std::path::PathBuf {
     std::env::current_exe()
@@ -15,7 +15,7 @@ fn dir() -> std::path::PathBuf {
 #[test]
 fn legacy_file_moves_to_new_name_and_three_values_round_trip() {
     let d = dir();
-    let new = d.join("sahl_settings.json");
+    let new = d.join("baseet_settings.json");
     let old = d.join("sahl_v2_settings.json");
     let _ = fs::remove_file(&new);
     let _ = fs::remove_file(&old);

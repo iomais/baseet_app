@@ -1,7 +1,7 @@
 // اختبار: ترتيب الحسابات الفرعية وربطها بالأشخاص بيتحفظوا في قاعدة البيانات ويرجعوا بعد إعادة التحميل
-use sahl_core::db::{load_db, open_db, save_db};
-use sahl_core::lists::{add_sub, reorder_sub, set_sub_person};
-use sahl_core::model::{Db, Named, Person};
+use baseet_core::db::{load_db, open_db, save_db};
+use baseet_core::lists::{add_sub, reorder_sub, set_sub_person};
+use baseet_core::model::{Db, Named, Person};
 
 fn named(id: u32, name: &str) -> Named {
     Named {

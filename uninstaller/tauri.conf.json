@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "إزالة سهل",
-  "version": "0.6.36",
-  "identifier": "com.iomais.sahl.uninstaller",
+  "productName": "إزالة بسيط",
+  "version": "0.6.39",
+  "identifier": "com.iomais.baseet.uninstaller",
   "build": {
     "frontendDist": "ui"
   },
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "إزالة سهل",
+        "title": "إزالة بسيط",
         "width": 572,
         "height": 444,
         "resizable": false,

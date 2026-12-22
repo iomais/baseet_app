@@ -1,4 +1,4 @@
-/* مثبت سهل — نافذة من غير فريم: الشيب الأبيض هو النافذة، ونفس ألوان وخط البرنامج */
+/* مثبت بسيط — نافذة من غير فريم: الشيب الأبيض هو النافذة، ونفس ألوان وخط البرنامج */
 :root {
   --bg: #f4f2ea;
   --surface: #ffffff;
@@ -146,7 +146,7 @@ html, body {
 }
 .install-slot.hot .install-folder { transform: scale(1.06); }
 
-/* خط أسماء الأيقونتين بس (سهل / التطبيقات) */
+/* خط أسماء الأيقونتين بس (بسيط / التطبيقات) */
 @font-face {
   font-family: "Alan Sans Light";
   src: url("fonts/AlanSans-Light.ttf") format("truetype");

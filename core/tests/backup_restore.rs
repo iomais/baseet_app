@@ -3,9 +3,9 @@
 use std::fs;
 use std::path::PathBuf;
 
-use sahl_core::backup;
-use sahl_core::db::{load_db, open_db, save_db};
-use sahl_core::model::{Db, Named};
+use baseet_core::backup;
+use baseet_core::db::{load_db, open_db, save_db};
+use baseet_core::model::{Db, Named};
 
 fn tmp(name: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("sahl_bk_{}_{}", name, std::process::id()));
@@ -40,7 +40,7 @@ fn daily_backup_once_per_day_and_holds_old_data() {
 
     let first = backup::daily(&conn, &backups, "2026-12-15").unwrap();
     assert!(first.is_some(), "أول نسخة في اليوم لازم تتعمل");
-    assert!(backups.join("sahl-2026-12-15.db").exists());
+    assert!(backups.join("baseet-2026-12-15.db").exists());
 
     // نفس اليوم تاني: مفيش نسخة زيادة
     assert!(backup::daily(&conn, &backups, "2026-12-15").unwrap().is_none());
@@ -51,7 +51,7 @@ fn daily_backup_once_per_day_and_holds_old_data() {
 
     // النسخة لسه فيها القيمة القديمة (10) — يعني الاسترجاع هيرجّعها
     let src = rusqlite::Connection::open_with_flags(
-        backups.join("sahl-2026-12-15.db"),
+        backups.join("baseet-2026-12-15.db"),
         rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
     )
     .unwrap();

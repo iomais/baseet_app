@@ -127,7 +127,7 @@ fn new_salt() -> String {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or(0);
-    let seed = format!("sahl:{}:{}", nanos, std::process::id());
+    let seed = format!("baseet:{}:{}", nanos, std::process::id());
     let d = sha256(seed.as_bytes());
     hex(&d[0..8])
 }

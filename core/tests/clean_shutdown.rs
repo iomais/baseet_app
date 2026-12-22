@@ -4,8 +4,8 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::Instant;
 
-use sahl_core::db::{close_clean, load_db, open_db, save_db};
-use sahl_core::model::{Db, Named};
+use baseet_core::db::{close_clean, load_db, open_db, save_db};
+use baseet_core::model::{Db, Named};
 
 fn tmp(name: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("sahl_close_{}_{}", name, std::process::id()));
@@ -100,12 +100,12 @@ fn close_twice_is_harmless() {
 // (اللي البرنامج بينداها عند الخروج) — ملفات -wal و -shm بتختفي والتغيير بيفضل.
 #[test]
 fn store_close_removes_wal_after_a_real_change() {
-    use sahl_core::store::Store;
+    use baseet_core::store::Store;
 
     // Store::open بيبني المسارات من مجلد ملف التشغيل، وده مجلد الاختبار نفسه
     // (وملفات القاعدة بقت جوه مجلد database)
     let dir = std::env::current_exe().unwrap().parent().unwrap().to_path_buf();
-    let path = sahl_core::paths::db_path();
+    let path = baseet_core::paths::db_path();
     for p in [&path, &wal(&path), &shm(&path)] {
         let _ = fs::remove_file(p);
     }
@@ -135,5 +135,5 @@ fn store_close_removes_wal_after_a_real_change() {
     for p in [&path, &wal(&path), &shm(&path)] {
         let _ = fs::remove_file(p);
     }
-    let _ = fs::remove_dir_all(sahl_core::paths::db_paths().dir.clone());
+    let _ = fs::remove_dir_all(baseet_core::paths::db_paths().dir.clone());
 }

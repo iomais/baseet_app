@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "كلمات مرور سهل",
+  "productName": "كلمات مرور بسيط",
   "version": "0.1.0",
-  "identifier": "com.iomais.sahl.passwords",
+  "identifier": "com.iomais.baseet.passwords",
   "build": {
     "frontendDist": "ui"
   },
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "كلمات مرور سهل",
+        "title": "كلمات مرور بسيط",
         "width": 560,
         "height": 526,
         "minWidth": 520,

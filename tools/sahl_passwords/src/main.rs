@@ -1,15 +1,15 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-// برنامج صغير جنب سهل: بيعيّن كلمة مرور جديدة لحساب من حسابات سهل.
+// برنامج صغير جنب بسيط: بيعيّن كلمة مرور جديدة لحساب من حسابات بسيط.
 //
-// بيشتغل على قاعدة البيانات مباشرة (جدول auth في database/sahl.db)، وبيستخدم نفس
-// دالة البصمة اللي في sahl_core عشان الصيغة تفضل واحدة. الشرح الكامل في
+// بيشتغل على قاعدة البيانات مباشرة (جدول auth في database/baseet.db)، وبيستخدم نفس
+// دالة البصمة اللي في baseet_core عشان الصيغة تفضل واحدة. الشرح الكامل في
 // docs/password-reset.md.
 //
 // قواعد البرنامج:
-//   - مبيلمسش الملف وسهل شغال (بيقفل ويقول اقفله الأول).
+//   - مبيلمسش الملف وبسيط شغال (بيقفل ويقول اقفله الأول).
 //   - بياخد نسخة أمان (VACUUM INTO) قبل أي كتابة.
-//   - بيرفض أي ملف مش قاعدة بيانات سهل.
+//   - بيرفض أي ملف مش قاعدة بيانات بسيط.
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -19,11 +19,13 @@ use tauri::State;
 
 mod auth;
 
-// أسماء قاعدة بيانات سهل (الجديد database/sahl.db، والقديم قبل ما يتغيّر الاسم)،
+// أسماء قاعدة بيانات بسيط (الجديد database/baseet.db، والقديم قبل ما يتغيّر الاسم)،
 // وملف البرنامج الصغير اللي بيفتكر فيه المجلد
-const DB_CANDIDATES: [&str; 4] = [
+const DB_CANDIDATES: [&str; 6] = [
+    "database/baseet.db",
     "database/sahl.db",
     "database/sahl_v2.db",
+    "baseet.db",
     "sahl.db",
     "sahl_v2.db",
 ];
@@ -34,7 +36,7 @@ struct AppState {
     folder: Mutex<Option<PathBuf>>,
 }
 
-// مكان قاعدة البيانات جوه مجلد سهل (الجديد الأول، وبعده القديم)
+// مكان قاعدة البيانات جوه مجلد بسيط (الجديد الأول، وبعده القديم)
 fn find_db(folder: &std::path::Path) -> Result<PathBuf, String> {
     for rel in DB_CANDIDATES {
         let p = folder.join(rel);
@@ -44,7 +46,7 @@ fn find_db(folder: &std::path::Path) -> Result<PathBuf, String> {
     }
     // الرسالة بتقول بحثنا فين، عشان لو القاعدة اتنقلت تاني نعرف نطلب المكان الصح
     Err(format!(
-        "مفيش sahl.db ولا sahl_v2.db في {} ولا جوه مجلد database ولا جنب البرنامج",
+        "مفيش قاعدة بيانات (baseet.db أو sahl.db) في {} ولا جوه مجلد database ولا جنب البرنامج",
         folder.display()
     ))
 }
@@ -62,7 +64,7 @@ struct AccountDto {
 struct ViewDto {
     folder: String,
     accounts: Vec<AccountDto>,
-    // سهل شغال دلوقتي: الواجهة بتطلع رسالة «اقفل سهل الأول»
+    // بسيط شغال دلوقتي: الواجهة بتطلع رسالة «اقفل بسيط الأول»
     locked: bool,
     // سبب القفل (عملية شغالة أو قاعدة مشغولة) — سطر قصير للتوضيح
     why: String,
@@ -80,7 +82,7 @@ struct SavedSettings {
 
 // ====================== المسارات ======================
 
-// مجلد البرنامج = مجلد ملف التشغيل (نفس قاعدة سهل: الاختصار مايفتحش دفتر تاني)
+// مجلد البرنامج = مجلد ملف التشغيل (نفس قاعدة بسيط: الاختصار مايفتحش دفتر تاني)
 fn app_dir() -> PathBuf {
     std::env::current_exe()
         .ok()
@@ -135,9 +137,9 @@ fn current_folder(state: &State<AppState>) -> Option<PathBuf> {
     None
 }
 
-// ====================== هل سهل شغال؟ ======================
+// ====================== هل بسيط شغال؟ ======================
 
-// سهل شغال = فيه دليل حقيقي بس: عملية سهل موجودة دلوقتي، أو القاعدة مقفولة
+// بسيط شغال = فيه دليل حقيقي بس: عملية بسيط موجودة دلوقتي، أو القاعدة مقفولة
 // بكتابة من برنامج تاني. أي شك أو خطأ مش متأكدين منه مايمنعش البرنامج يفتح.
 fn sahl_running(db: &Path) -> Option<String> {
     if let Some(name) = sahl_process() {
@@ -149,7 +151,7 @@ fn sahl_running(db: &Path) -> Option<String> {
     None
 }
 
-// أي عملية اسمها فيه sahl أو سهل، ما عدا البرنامج الصغير نفسه.
+// أي عملية اسمها فيه sahl أو بسيط، ما عدا البرنامج الصغير نفسه.
 // بنقرا أول عمود بس من tasklist (اسم الصورة) عشان مفيش تطابق وهمي من نص تاني.
 #[cfg(windows)]
 fn sahl_process() -> Option<String> {
@@ -161,7 +163,7 @@ fn sahl_process() -> Option<String> {
         .ok()?;
     let text = String::from_utf8_lossy(&out.stdout);
     // البرنامج نفسه بيتعرف بالـPID مش بالاسم: لو الملف اتسمّى أي اسم تاني
-    // (نسخة تانية من التحميل، أو اسم عربي) مايتحسبش «سهل شغال».
+    // (نسخة تانية من التحميل، أو اسم عربي) مايتحسبش «بسيط شغال».
     let me = std::process::id();
     for line in text.lines() {
         let cols: Vec<&str> = line.split("\",\"").collect();
@@ -180,11 +182,11 @@ fn sahl_process() -> Option<String> {
     None
 }
 
-// أسماء برنامج سهل المعروفة بس — مش أي حاجة فيها كلمة sahl
+// أسماء برنامج بسيط المعروفة بس — مش أي حاجة فيها كلمة sahl
 fn is_sahl_exe(name: &str) -> bool {
     matches!(
         name,
-        "sahl_desktop.exe" | "sahl.exe" | "sahl_app.exe" | "سهل.exe"
+        "baseet_desktop.exe" | "sahl_desktop.exe" | "sahl.exe" | "sahl_app.exe" | "بسيط.exe" | "سهل.exe"
     )
 }
 
@@ -241,7 +243,7 @@ fn read_accounts(conn: &rusqlite::Connection) -> rusqlite::Result<Vec<AccountDto
         out.push(AccountDto {
             label: label_for(&role),
             role,
-            // نفس قاعدة سهل: بصمة موجودة أو علامة التعيين = عليه كلمة مرور
+            // نفس قاعدة بسيط: بصمة موجودة أو علامة التعيين = عليه كلمة مرور
             has_password: is_set != 0 || !hash.is_empty(),
         });
     }
@@ -260,7 +262,7 @@ fn view(state: &State<AppState>) -> ViewDto {
         ready: false,
     };
     let Some(folder) = current_folder(state) else {
-        dto.problem = "اختار مجلد سهل".to_string();
+        dto.problem = "اختار مجلد بسيط".to_string();
         return dto;
     };
     dto.folder = folder.to_string_lossy().to_string();
@@ -288,8 +290,8 @@ fn view(state: &State<AppState>) -> ViewDto {
             dto.ready = true;
         }
         Ok(_) => dto.problem = "مفيش حسابات في الملف ده".to_string(),
-        // مفيش جدول auth = الملف مش قاعدة بيانات سهل
-        Err(_) => dto.problem = "الملف مش قاعدة بيانات سهل".to_string(),
+        // مفيش جدول auth = الملف مش قاعدة بيانات بسيط
+        Err(_) => dto.problem = "الملف مش قاعدة بيانات بسيط".to_string(),
     }
     drop(conn);
 
@@ -309,10 +311,10 @@ fn state(state: State<AppState>) -> ViewDto {
     view(&state)
 }
 
-// اختيار مجلد سهل من الجهاز
+// اختيار مجلد بسيط من الجهاز
 #[tauri::command]
 fn pick_folder(state: State<AppState>) -> ViewDto {
-    let mut dlg = rfd::FileDialog::new().set_title("اختار مجلد سهل");
+    let mut dlg = rfd::FileDialog::new().set_title("اختار مجلد بسيط");
     if let Some(p) = current_folder(&state) {
         dlg = dlg.set_directory(p);
     }
@@ -331,29 +333,29 @@ fn set_password(state: State<AppState>, role: String, password: String) -> Resul
     if password.trim().is_empty() {
         return Err("اكتب كلمة المرور".to_string());
     }
-    // نفس قواعد سهل بالظبط (٦ خانات، حروف وأرقام إنجليزي)
+    // نفس قواعد بسيط بالظبط (٦ خانات، حروف وأرقام إنجليزي)
     auth::check_password(&password)?;
 
     let Some(folder) = current_folder(&state) else {
-        return Err("اختار مجلد سهل".to_string());
+        return Err("اختار مجلد بسيط".to_string());
     };
     let db = find_db(&folder)?;
     if sahl_running(&db).is_some() {
-        return Err("سهل مفتوح دلوقتي".to_string());
+        return Err("بسيط مفتوح دلوقتي".to_string());
     }
 
     let conn = rusqlite::Connection::open(&db)
         .map_err(|e| format!("تعذّر فتح قاعدة البيانات: {}", e))?;
     let _ = conn.busy_timeout(std::time::Duration::from_millis(3000));
 
-    // نتأكد إن الملف فعلاً قاعدة بيانات سهل قبل أي كتابة
-    read_accounts(&conn).map_err(|_| "الملف مش قاعدة بيانات سهل".to_string())?;
+    // نتأكد إن الملف فعلاً قاعدة بيانات بسيط قبل أي كتابة
+    read_accounts(&conn).map_err(|_| "الملف مش قاعدة بيانات بسيط".to_string())?;
 
     // نسخة أمان قبل أي كتابة (مرة واحدة كل دقيقة باسم وقتها)
     let db_name = db
         .file_name()
         .map(|n| n.to_string_lossy().to_string())
-        .unwrap_or_else(|| "sahl.db".to_string());
+        .unwrap_or_else(|| "baseet.db".to_string());
     let backup = db.with_file_name(format!(
         "{}.before-password-{}.bak",
         db_name,
@@ -368,7 +370,7 @@ fn set_password(state: State<AppState>, role: String, password: String) -> Resul
     let hash = auth::hash_password(&password);
     // الكتابة جوه قفل كتابة: لو حد تاني بيكتب، السطر ده بيفشل بدل ما نكتب فوقه
     conn.execute_batch("BEGIN IMMEDIATE;")
-        .map_err(|_| "سهل مفتوح دلوقتي".to_string())?;
+        .map_err(|_| "بسيط مفتوح دلوقتي".to_string())?;
     let changed = conn
         .execute(
             "UPDATE auth SET hash = ?1, is_set = 1, is_off = 0 WHERE role = ?2",

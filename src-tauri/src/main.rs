@@ -1,15 +1,15 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-// واجهة سطح المكتب الجديدة (Tauri): أوامر رقيقة فوق طبقة sahl_core.
-// مفيش أي منطق بيانات هنا — كل حاجة في sahl_core.
+// واجهة سطح المكتب الجديدة (Tauri): أوامر رقيقة فوق طبقة baseet_core.
+// مفيش أي منطق بيانات هنا — كل حاجة في baseet_core.
 
 use std::sync::Mutex;
 
-use sahl_core::invoice::InvoiceView;
-use sahl_core::recon::ReconView;
-use sahl_core::accounts::{AccountStmt, AccountView};
-use sahl_core::store::{ItemInfoDto, ListsDto, StatementDto, StockViewDto, Store, TxDefaults};
-use sahl_core::treasury::{EpOption, TxDto, VoucherDto, VoucherOptions};
+use baseet_core::invoice::InvoiceView;
+use baseet_core::recon::ReconView;
+use baseet_core::accounts::{AccountStmt, AccountView};
+use baseet_core::store::{ItemInfoDto, ListsDto, StatementDto, StockViewDto, Store, TxDefaults};
+use baseet_core::treasury::{EpOption, TxDto, VoucherDto, VoucherOptions};
 use tauri::{Manager, State};
 
 struct AppState(Mutex<Store>);
@@ -137,7 +137,7 @@ fn inv_view(state: State<AppState>) -> Result<InvoiceView, String> {
 #[tauri::command]
 fn inv_note_hint(state: State<AppState>) -> Result<String, String> {
     let st = lock(&state)?;
-    Ok(sahl_core::matching::note_hint(&st.db, st.sess.cur))
+    Ok(baseet_core::matching::note_hint(&st.db, st.sess.cur))
 }
 
 #[tauri::command]
@@ -206,7 +206,7 @@ fn inv_undo(state: State<AppState>) -> Result<InvoiceView, String> {
 #[tauri::command]
 fn inv_save(
     state: State<AppState>,
-    invoice: sahl_core::invoice::InvoiceSave,
+    invoice: baseet_core::invoice::InvoiceSave,
 ) -> Result<InvoiceView, String> {
     lock(&state)?.inv_save(invoice)
 }
@@ -356,7 +356,7 @@ fn voucher_open_invoices(
     state: State<AppState>,
     account: String,
     vkind: u8,
-) -> Result<Vec<sahl_core::treasury::OpenInvoice>, String> {
+) -> Result<Vec<baseet_core::treasury::OpenInvoice>, String> {
     lock(&state)?.voucher_open_invoices(&account, vkind)
 }
 
@@ -371,12 +371,12 @@ fn stock_view(state: State<AppState>, from: String, to: String) -> Result<StockV
 // ---------- التراجع العام ----------
 
 #[tauri::command]
-fn undo_state(state: State<AppState>) -> Result<sahl_core::undo::UndoState, String> {
+fn undo_state(state: State<AppState>) -> Result<baseet_core::undo::UndoState, String> {
     Ok(lock(&state)?.undo_state())
 }
 
 #[tauri::command]
-fn undo_run(state: State<AppState>) -> Result<sahl_core::undo::UndoDone, String> {
+fn undo_run(state: State<AppState>) -> Result<baseet_core::undo::UndoDone, String> {
     lock(&state)?.undo_run()
 }
 
@@ -421,7 +421,7 @@ fn recon_remove(state: State<AppState>, grp: u8, index: usize) -> Result<ReconVi
 
 // اختيار ملف hesabat_data.json وعرض السطور الجديدة (بدون أي تعديل على البيانات)
 #[tauri::command]
-fn matching_open(state: State<AppState>) -> Result<Option<sahl_core::matching::ImportPreview>, String> {
+fn matching_open(state: State<AppState>) -> Result<Option<baseet_core::matching::ImportPreview>, String> {
     let Some(path) = with_dir(
         rfd::FileDialog::new()
             .set_title("استيراد من matching")
@@ -444,16 +444,16 @@ fn matching_commit(
     path: String,
     date: String,
     file: String,
-    lines: Vec<sahl_core::matching::ImportLine>,
-    slaughter: Vec<sahl_core::matching::SlaughterLine>,
-    opening: Vec<sahl_core::matching::OpeningLine>,
+    lines: Vec<baseet_core::matching::ImportLine>,
+    slaughter: Vec<baseet_core::matching::SlaughterLine>,
+    opening: Vec<baseet_core::matching::OpeningLine>,
     // صنف الخدمات اللي المستخدم اختاره (لو مفيش صنف «خدمات»)
     service_item: Option<u32>,
     // الخزينة اللي المستخدم اختارها في الشاشة
     treasury: Option<u32>,
     // مفاتيح أيام قديمة اتغيّرت والمستخدم علّم عليها (يتضاف الفرق بس)
     changed: Vec<String>,
-) -> Result<sahl_core::matching::ImportOutcome, String> {
+) -> Result<baseet_core::matching::ImportOutcome, String> {
     lock(&state)?.matching_commit(
         &date,
         &lines,
@@ -471,7 +471,7 @@ fn matching_commit(
 #[tauri::command]
 fn matching_service_item(state: State<AppState>) -> Result<Option<u32>, String> {
     let s = lock(&state)?;
-    Ok(sahl_core::matching::service_item(&s.db))
+    Ok(baseet_core::matching::service_item(&s.db))
 }
 
 // أول استيراد: رصيد افتتاحي للمخزون من الملف كله، من غير أي فواتير
@@ -479,9 +479,9 @@ fn matching_service_item(state: State<AppState>) -> Result<Option<u32>, String> 
 fn matching_commit_opening(
     state: State<AppState>,
     path: String,
-    opening: Vec<sahl_core::matching::OpeningLine>,
-    treasury: Vec<sahl_core::matching::OpeningTreasuryLine>,
-) -> Result<sahl_core::matching::OpeningOutcome, String> {
+    opening: Vec<baseet_core::matching::OpeningLine>,
+    treasury: Vec<baseet_core::matching::OpeningTreasuryLine>,
+) -> Result<baseet_core::matching::OpeningOutcome, String> {
     lock(&state)?.matching_commit_opening(std::path::Path::new(&path), &opening, &treasury)
 }
 
@@ -505,12 +505,12 @@ fn ask_save(name: &str) -> Option<std::path::PathBuf> {
 
 #[tauri::command]
 fn export_stock_xlsx(state: State<AppState>, from: String, to: String) -> Result<String, String> {
-    let name = sahl_core::xlsx::stock_file_name(&from, &to)?;
+    let name = baseet_core::xlsx::stock_file_name(&from, &to)?;
     let Some(path) = ask_save(&name) else {
         return Ok(String::new()); // المستخدم ألغى
     };
     let s = lock(&state)?;
-    sahl_core::xlsx::export_stock(&s.db, &from, &to, &path)?;
+    baseet_core::xlsx::export_stock(&s.db, &from, &to, &path)?;
     Ok("تم التصدير".to_string())
 }
 
@@ -523,13 +523,13 @@ fn export_statement_xlsx(
 ) -> Result<String, String> {
     let name = {
         let s = lock(&state)?;
-        sahl_core::xlsx::statement_file_name(&s.db, tid, &from, &to)?
+        baseet_core::xlsx::statement_file_name(&s.db, tid, &from, &to)?
     };
     let Some(path) = ask_save(&name) else {
         return Ok(String::new());
     };
     let s = lock(&state)?;
-    sahl_core::xlsx::export_statement(&s.db, tid, &from, &to, &path)?;
+    baseet_core::xlsx::export_statement(&s.db, tid, &from, &to, &path)?;
     Ok("تم التصدير".to_string())
 }
 
@@ -538,7 +538,7 @@ fn export_statement_xlsx(
 // ====================== النسخة اليومية التلقائية ======================
 
 #[tauri::command]
-fn backup_status(state: State<AppState>) -> Result<sahl_core::store::BackupStatus, String> {
+fn backup_status(state: State<AppState>) -> Result<baseet_core::store::BackupStatus, String> {
     Ok(lock(&state)?.backup_status())
 }
 
@@ -555,7 +555,7 @@ fn export_account_xlsx(
     from: String,
     to: String,
 ) -> Result<String, String> {
-    let name = sahl_core::xlsx::account_file_name(&from, &to)?;
+    let name = baseet_core::xlsx::account_file_name(&from, &to)?;
     let Some(path) = with_dir(
         rfd::FileDialog::new()
             .set_title("تصدير الحصحصة")
@@ -570,11 +570,11 @@ fn export_account_xlsx(
     remember_dir(true, &path);
     let s = lock(&state)?;
     // صفوف «بيع» مابتطلعش في التصدير خالص
-    sahl_core::xlsx::export_account(&s.db, &from, &to, &path)?;
+    baseet_core::xlsx::export_account(&s.db, &from, &to, &path)?;
     // ونفس المحتوى كمان PDF على A4 وصورة PNG على قد الجدول، جنب ملف Excel.
     // سطر الحالة قصير وبلا مسارات: المستخدم اختار المجلد بنفسه في نافذة الحفظ،
     // والمسارات الطويلة كانت بتتلخبط مع العربي في سطر واحد.
-    match sahl_core::render::export_pdf_png(&s.db, &from, &to, &path) {
+    match baseet_core::render::export_pdf_png(&s.db, &from, &to, &path) {
         Ok(_) => Ok("تم التصدير".to_string()),
         Err(e) => Err(format!("فشل التصدير: تعذّر إنشاء PDF أو الصورة: {}", e)),
     }
@@ -585,7 +585,7 @@ fn db_export(state: State<AppState>) -> Result<String, String> {
     let Some(path) = with_dir(
         rfd::FileDialog::new()
             .set_title("تصدير قاعدة البيانات")
-            .set_file_name(sahl_core::paths::db_backup_name())
+            .set_file_name(baseet_core::paths::db_backup_name())
             .add_filter("SQLite", &["db", "sqlite", "sqlite3"]),
         true,
     )
@@ -622,8 +622,7 @@ fn db_import(state: State<AppState>) -> Result<String, String> {
         return Ok(String::new());
     }
     let mut s = lock(&state)?;
-    s.db_import(&path)?;
-    Ok("تم الاستيراد".to_string())
+    s.db_import(&path)
 }
 
 // ---------- الإعدادات: ملف الأسماء والتهيئة ----------
@@ -668,7 +667,7 @@ fn names_import(state: State<AppState>) -> Result<String, String> {
     };
     remember_dir(false, &path);
     let text = std::fs::read_to_string(&path).map_err(|e| format!("تعذّر قراءة الملف: {}", e))?;
-    let file: sahl_core::settings::NamesFile = serde_json::from_str(&text)
+    let file: baseet_core::settings::NamesFile = serde_json::from_str(&text)
         .map_err(|_| "الملف ليس بصيغة الأسماء المتوقعة (JSON)".to_string())?;
     let mut s = lock(&state)?;
     s.import_names(&file)
@@ -711,15 +710,15 @@ fn update_run(app: tauri::AppHandle, state: State<AppState>) -> Result<String, S
         return Ok(String::new()); // المستخدم ألغى
     };
 
-    let app_dir = sahl_core::update::exe_dir().ok_or("تعذّر تحديد مجلد البرنامج")?;
+    let app_dir = baseet_core::update::exe_dir().ok_or("تعذّر تحديد مجلد البرنامج")?;
     let exe_name = std::env::current_exe()
         .ok()
         .and_then(|e| e.file_name().map(|n| n.to_string_lossy().to_string()))
         .ok_or("تعذّر تحديد ملف التشغيل")?;
 
-    let staging = std::env::temp_dir().join("sahl_update_staging");
-    let pkg = sahl_core::update::read_package(&zip, &staging)?;
-    let files = sahl_core::update::plan_package(&app_dir, &pkg)?;
+    let staging = std::env::temp_dir().join("baseet_update_staging");
+    let pkg = baseet_core::update::read_package(&zip, &staging)?;
+    let files = baseet_core::update::plan_package(&app_dir, &pkg)?;
 
     let mut list = String::new();
     for (_, rel) in files.iter().take(20) {
@@ -752,12 +751,12 @@ fn update_run(app: tauri::AppHandle, state: State<AppState>) -> Result<String, S
 
     // نسيب البيانات قبل ما نستبدل ملف التشغيل
     drop(lock(&state)?);
-    let backup = sahl_core::update::apply_package(&app_dir, &files, &exe_name)?;
+    let backup = baseet_core::update::apply_package(&app_dir, &files, &exe_name)?;
 
     // تشغيل النسخة الجديدة، وبعدين نقفل القديمة
     match std::process::Command::new(app_dir.join(&exe_name)).spawn() {
         Ok(_) => {
-            sahl_core::update::cleanup(&backup);
+            baseet_core::update::cleanup(&backup);
             app.exit(0);
             Ok(String::new())
         }
@@ -774,7 +773,7 @@ fn update_run(app: tauri::AppHandle, state: State<AppState>) -> Result<String, S
 // ---------- الحسابان: المدير والعرض ----------
 
 #[tauri::command]
-fn auth_state(state: State<AppState>) -> Result<sahl_core::store::AuthStateDto, String> {
+fn auth_state(state: State<AppState>) -> Result<baseet_core::store::AuthStateDto, String> {
     Ok(lock(&state)?.auth_state())
 }
 
@@ -831,7 +830,7 @@ fn open_keyboard() -> Result<(), String> {
 // ====================== مجلدات التصدير/الاستيراد ======================
 // آخر مجلد استخدمه المستخدم بيتحفظ في ملف الإعدادات وبيتفتح عليه المرة الجاية.
 fn with_dir(dlg: rfd::FileDialog, export: bool) -> rfd::FileDialog {
-    let s = sahl_core::settings::load_settings();
+    let s = baseet_core::settings::load_settings();
     let dir = if export { s.export_dir } else { s.import_dir };
     match dir {
         Some(d) if !d.trim().is_empty() => dlg.set_directory(d),
@@ -841,14 +840,14 @@ fn with_dir(dlg: rfd::FileDialog, export: bool) -> rfd::FileDialog {
 
 fn remember_dir(export: bool, path: &std::path::Path) {
     if let Some(dir) = path.parent() {
-        let mut s = sahl_core::settings::load_settings();
+        let mut s = baseet_core::settings::load_settings();
         let dir = dir.to_string_lossy().to_string();
         if export {
             s.export_dir = Some(dir);
         } else {
             s.import_dir = Some(dir);
         }
-        let _ = sahl_core::settings::save_settings_file(&s);
+        let _ = baseet_core::settings::save_settings_file(&s);
     }
 }
 
@@ -861,7 +860,7 @@ struct SettingsDto {
 
 #[tauri::command]
 fn settings_view() -> SettingsDto {
-    let s = sahl_core::settings::load_settings();
+    let s = baseet_core::settings::load_settings();
     SettingsDto {
         export_dir: s.export_dir,
         import_dir: s.import_dir,
@@ -879,7 +878,7 @@ fn close_db_now(app: &tauri::AppHandle) {
 }
 
 // ====================== الإزالة ======================
-// «سهل» --uninstall: بيتشال من البرامج والميزات والاختصار وملف التشغيل،
+// «بسيط» --uninstall: بيتشال من البرامج والميزات والاختصار وملف التشغيل،
 // والبيانات بتفضل إلا لو المستخدم وافق صريح على مسحها.
 
 fn run_uninstall() {
@@ -887,10 +886,10 @@ fn run_uninstall() {
     let Some(dir) = exe.parent().map(|p| p.to_path_buf()) else {
         return;
     };
-    if !sahl_core::install::is_installed_in(&exe) {
+    if !baseet_core::install::is_installed_in(&exe) {
         rfd::MessageDialog::new()
             .set_level(rfd::MessageLevel::Warning)
-            .set_title("إزالة سهل")
+            .set_title("إزالة بسيط")
             .set_description("الإزالة بتتم من النسخة المتثبتة بس.")
             .set_buttons(rfd::MessageButtons::Ok)
             .show();
@@ -898,7 +897,7 @@ fn run_uninstall() {
     }
     let sure = rfd::MessageDialog::new()
         .set_level(rfd::MessageLevel::Warning)
-        .set_title("إزالة سهل")
+        .set_title("إزالة بسيط")
         .set_description("هيتشال البرنامج والاختصار من سطح المكتب ومن «البرامج والميزات».")
         .set_buttons(rfd::MessageButtons::YesNo)
         .show();
@@ -909,12 +908,12 @@ fn run_uninstall() {
         .set_level(rfd::MessageLevel::Warning)
         .set_title("بياناتك")
         .set_description(
-            "تحب تحتفظ ببياناتك؟\n\nقاعدة البيانات والنسخ الاحتياطية والإعدادات هتفضل في المجلد.\nلو اخترت «لأ» هيتمسحوا خالص ومش هيرجعوا تاني.",
+            "تحب تحتفظ ببياناتك؟\n\n«نعم» = قاعدة البيانات والنسخ الاحتياطية والإعدادات هتفضل في مجلد البرنامج.\n«لا» = هيتمسحوا خالص ومش هيرجعوا تاني.",
         )
         .set_buttons(rfd::MessageButtons::YesNo)
         .show();
     let keep_data = keep == rfd::MessageDialogResult::Yes;
-    match sahl_core::install::remove_program(&dir, &exe, keep_data) {
+    match baseet_core::install::remove_program(&dir, &exe, keep_data) {
         Ok(()) => {
             rfd::MessageDialog::new()
                 .set_level(rfd::MessageLevel::Info)

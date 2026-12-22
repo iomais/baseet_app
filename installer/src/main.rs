@@ -1,4 +1,4 @@
-// مثبت «سهل»: ملف منفصل (installer.exe) جواه حزمة البرنامج (exe + ui).
+// مثبت «بسيط»: ملف منفصل (installer.exe) جواه حزمة البرنامج (exe + ui).
 // بيفتح نافذة السحب والإفلات، وأول ما الأيقونة تتفلت على فولدر «التطبيقات»:
 // نسخ البرنامج لمجلد البرامج، اختصار على سطح المكتب، تسجيل في «البرامج والميزات»،
 // وفتح البرنامج. البيانات بتفضل مكانها لو البرنامج متثبت قبل كده.
@@ -12,7 +12,7 @@ use tauri::Emitter;
 // آخر نسبة اتقالت للواجهة: الواجهة بتقراها لو سماع الأحداث مش مسموح
 static LAST_PCT: AtomicU8 = AtomicU8::new(0);
 
-// حزمة البرنامج (sahl_desktop.exe + ui) بتتحط جوه المثبت وقت البناء
+// حزمة البرنامج (baseet_desktop.exe + ui) بتتحط جوه المثبت وقت البناء
 static PAYLOAD: &[u8] = include_bytes!("../payload.zip");
 
 // خطوة من خطوات التثبيت، بتروح للواجهة عشان شريط التقدم يمشي على الشغل الحقيقي
@@ -33,7 +33,7 @@ struct InstallerInfo {
 fn installer_info(app: tauri::AppHandle) -> InstallerInfo {
     InstallerInfo {
         version: app.package_info().version.to_string(),
-        target: sahl_core::install::target_dir()
+        target: baseet_core::install::target_dir()
             .map(|p| p.display().to_string())
             .unwrap_or_default(),
         size: PAYLOAD.len() as u64,
@@ -42,13 +42,13 @@ fn installer_info(app: tauri::AppHandle) -> InstallerInfo {
 
 // حالة التثبيت قبل أي كتابة: تثبيت أول مرة / تحديث / نفس النسخة / أحدث متثبتة
 #[tauri::command]
-fn install_check(app: tauri::AppHandle) -> sahl_core::install::InstallDecision {
-    sahl_core::install::check_install(&app.package_info().version.to_string())
+fn install_check(app: tauri::AppHandle) -> baseet_core::install::InstallDecision {
+    baseet_core::install::check_install(&app.package_info().version.to_string())
 }
 
 #[tauri::command]
-fn install_run(app: tauri::AppHandle) -> Result<sahl_core::install::InstallReport, String> {
-    let target = sahl_core::install::target_dir().ok_or("تعذّر العثور على مجلد البرامج على الجهاز")?;
+fn install_run(app: tauri::AppHandle) -> Result<baseet_core::install::InstallReport, String> {
+    let target = baseet_core::install::target_dir().ok_or("تعذّر العثور على مجلد البرامج على الجهاز")?;
     let version = app.package_info().version.to_string();
     let mut progress = |pct: u8, step: &str| {
         LAST_PCT.store(pct, Ordering::Relaxed);
@@ -60,8 +60,8 @@ fn install_run(app: tauri::AppHandle) -> Result<sahl_core::install::InstallRepor
             },
         );
     };
-    let rep = sahl_core::install::install_payload(PAYLOAD, &target, &version, &mut progress)?;
-    sahl_core::install::launch(&target.join(sahl_core::install::EXE_NAME))?;
+    let rep = baseet_core::install::install_payload(PAYLOAD, &target, &version, &mut progress)?;
+    baseet_core::install::launch(&target.join(baseet_core::install::EXE_NAME))?;
     Ok(rep)
 }
 

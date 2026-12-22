@@ -300,7 +300,7 @@ pub fn apply_files(project: &Path, files: &[(PathBuf, String)]) -> Result<Backup
 // ====================== تحديث الحزمة الجاهزة (ملفات مبنية، مش سورس) ======================
 //
 // الحزمة: ملف zip فيه الملفات الجاهزة (exe / dll / ملفات الواجهة) + اختياري manifest.json
-// فيه {"version": "1.2.3", "files": ["sahl_desktop.exe", "ui/index.html", ...]}.
+// فيه {"version": "1.2.3", "files": ["baseet_desktop.exe", "ui/index.html", ...]}.
 // البرنامج بيقارن الملفات باللي عنده، بياخد نسخة احتياطية، بيستبدل، ولو أي حاجة فشلت
 // بيرجّع كل حاجة زي ما كانت. ملف التشغيل نفسه بيتعمل له rename قبل الاستبدال لأن
 // الويندوز بيمنع الكتابة فوق ملف شغّال، بس بيسمح بإعادة تسميته.
@@ -540,7 +540,7 @@ mod tests {
     use super::*;
 
     fn tmp(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("sahl_test_{}_{}", name, std::process::id()));
+        let d = std::env::temp_dir().join(format!("baseet_test_{}_{}", name, std::process::id()));
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d

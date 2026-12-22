@@ -10,9 +10,9 @@ use std::process::{Command, Stdio};
 use std::sync::Mutex;
 use std::{cell::RefCell, collections::{HashMap, HashSet}, fs, rc::Rc};
 
-// المنطق والبيانات بقت في كريت مستقلة (sahl_core) — نفس الكود اللي كان هنا، عشان واجهة سطح المكتب الجديدة تستخدمه
-use sahl_core::update::{find_cargo, find_project_dir, hide_window, plan_update, stage_files};
-use sahl_core::prelude::*;
+// المنطق والبيانات بقت في كريت مستقلة (baseet_core) — نفس الكود اللي كان هنا، عشان واجهة سطح المكتب الجديدة تستخدمه
+use baseet_core::update::{find_cargo, find_project_dir, hide_window, plan_update, stage_files};
+use baseet_core::prelude::*;
 
 slint::include_modules!();
 
@@ -139,7 +139,7 @@ struct App {
 
 // يقبل الأرقام العربية، وفواصل الآلاف (1,000,000)، والفاصلة العشرية (. أو ٫)
 fn parse_num(s: &str) -> Option<f64> {
-    sahl_core::text::parse_num(s)
+    baseet_core::text::parse_num(s)
 }
 
 // تنسيق خانة مبلغ يقبل السالب (علامة - في أولها)
@@ -304,7 +304,7 @@ fn rows_to_views(rows: &[StmtRow]) -> Vec<StmtView> {
 }
 
 fn stmt_views(rows: &[Stmt]) -> Vec<StmtView> {
-    rows_to_views(&sahl_core::treasury::stmt_rows(rows))
+    rows_to_views(&baseet_core::treasury::stmt_rows(rows))
 }
 
 fn cal_cells(y: i32, m: u32) -> Vec<i32> {
@@ -355,7 +355,7 @@ impl App {
         // ترحيل ملف الإعدادات القديم (كلمة المرور + ذاكرة الاستيراد) لقواعد البيانات.
         // الواجهة القديمة دي مش بتستخدم كلمات المرور، بس الترحيل لازم يحصل هنا كمان
         // قبل أي كتابة لملف الإعدادات عشان ما يتمسحش اللي فيه.
-        if let Err(e) = sahl_core::settings::migrate_settings_into_db(&conn) {
+        if let Err(e) = baseet_core::settings::migrate_settings_into_db(&conn) {
             eprintln!("{}", e);
         }
         let mut app = App {
@@ -476,7 +476,7 @@ impl App {
     // قبل أي كتابة: اللي في الملف القديم من كلمة مرور أو ذاكرة استيراد لازم يكون
     // اتنقل لقواعده، وإلا الكتابة دي بتمسحه.
     fn save_settings(&self) -> Result<(), String> {
-        sahl_core::settings::migrate_settings_into_db(&self.conn)?;
+        baseet_core::settings::migrate_settings_into_db(&self.conn)?;
         save_settings_file(&self.settings)
     }
 
@@ -572,7 +572,7 @@ impl App {
         let text = fs::read_to_string(&path).map_err(|e| format!("تعذّر قراءة الملف: {}", e))?;
         let file: NamesFile =
             serde_json::from_str(&text).map_err(|_| "الملف ليس بصيغة الأسماء المتوقعة (JSON)".to_string())?;
-        self.sinfo = sahl_core::settings::import_names(&mut self.db, &file)?;
+        self.sinfo = baseet_core::settings::import_names(&mut self.db, &file)?;
         Ok(())
     }
 
@@ -1277,14 +1277,14 @@ impl App {
         let Some((from, to)) = self.st_applied else {
             return vec![];
         };
-        sahl_core::stock::rows(&self.db, from, to)
+        baseet_core::stock::rows(&self.db, from, to)
     }
 
     fn stock_view(&self) -> (Vec<StockView>, String) {
         let Some((from, to)) = self.st_applied else {
             return (vec![], String::new());
         };
-        let (rows, summary) = sahl_core::stock::view(&self.db, from, to);
+        let (rows, summary) = baseet_core::stock::view(&self.db, from, to);
         let views = rows
             .iter()
             .map(|r| StockView {
@@ -1311,7 +1311,7 @@ impl App {
         let Some(path) = self.pick_save("تصدير إلى Excel", &default_name, "Excel", &["xlsx"])? else {
             return Ok(());
         };
-        sahl_core::xlsx::write_stock_xlsx(&path, f, t, &rows).map_err(|e| format!("تعذّر حفظ الملف: {}", e))?;
+        baseet_core::xlsx::write_stock_xlsx(&path, f, t, &rows).map_err(|e| format!("تعذّر حفظ الملف: {}", e))?;
         self.st_info = format!("تم حفظ الملف: {}", path.display());
         Ok(())
     }
@@ -1497,7 +1497,7 @@ impl App {
         let Some(path) = self.pick_save("تصدير إلى Excel", &safe, "Excel", &["xlsx"])? else {
             return Ok(()); // المستخدم ألغى
         };
-        sahl_core::xlsx::write_xlsx(&path, &subtitle, f, t, &rows).map_err(|e| format!("تعذّر حفظ الملف: {}", e))?;
+        baseet_core::xlsx::write_xlsx(&path, &subtitle, f, t, &rows).map_err(|e| format!("تعذّر حفظ الملف: {}", e))?;
         self.info = format!("تم حفظ الملف: {}", path.display());
         Ok(())
     }

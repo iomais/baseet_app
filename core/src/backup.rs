@@ -70,12 +70,9 @@ pub fn daily(conn: &rusqlite::Connection, dir: &Path, day: &str) -> Result<Optio
 fn parse_name(file: &str) -> Option<(bool, String, String)> {
     let stem = file.strip_suffix(".db")?;
     // أسماء النسخ القديمة (sahl_v2-…) بتتقري زي الجديدة (sahl-…) عشان النسخ القديمة تفضل تتعرض وتترجع
-    let (safety, rest) = match stem.strip_prefix("before-restore-") {
+    let (safety, rest) = match stem.strip_prefix("before-restore-").or_else(|| stem.strip_prefix("before-import-")) {
         Some(r) => (true, r),
-        None => (
-            false,
-            stem.strip_prefix("sahl-").or_else(|| stem.strip_prefix("sahl_v2-"))?,
-        ),
+        None => (false, strip_known_prefix(stem)?),
     };
     match rest.split_once('_') {
         Some((day, time)) => {
@@ -93,6 +90,16 @@ fn parse_name(file: &str) -> Option<(bool, String, String)> {
             }
         }
     }
+}
+
+// البادئات المعروفة للنسخ: الجديدة الأول، وبعدها القديمة عشان النسخ القديمة تفضل تتعرض وتترجع
+fn strip_known_prefix(s: &str) -> Option<&str> {
+    for p in ["baseet-", "sahl-", "sahl_v2-"] {
+        if let Some(r) = s.strip_prefix(p) {
+            return Some(r);
+        }
+    }
+    None
 }
 
 // يوم/شهر/سنة زي باقي البرنامج (15/12/2026)، والوقت لو موجود
@@ -172,6 +179,7 @@ mod tests {
     // أسماء النسخ بتتفهم صح: يومية، بوقت، وقبل الاستعادة
     #[test]
     fn parses_our_names_only() {
+        assert_eq!(parse_name("baseet-2026-12-15.db"), Some((false, "2026-12-15".into(), "".into())));
         assert_eq!(parse_name("sahl-2026-12-15.db"), Some((false, "2026-12-15".into(), "".into())));
         // النسخ القديمة باسمها القديم لسه بتتعرض وتترجع
         assert_eq!(parse_name("sahl_v2-2026-12-15.db"), Some((false, "2026-12-15".into(), "".into())));

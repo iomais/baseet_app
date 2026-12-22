@@ -1,7 +1,7 @@
 // إضافة رأس مال: المبلغ بيروح على الخزينة المختارة بس، والتانية ما بتتغيّرش.
 use chrono::NaiveDate;
-use sahl_core::model::{Db, Ep, Named};
-use sahl_core::treasury::{ep_parse, save_add, statement_data, tx_detail};
+use baseet_core::model::{Db, Ep, Named};
+use baseet_core::treasury::{ep_parse, save_add, statement_data, tx_detail};
 
 fn named(id: u32, name: &str) -> Named {
     Named {

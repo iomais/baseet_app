@@ -1,8 +1,8 @@
-// تثبيت البرنامج على طريقة الماك: تسحب أيقونة «سهل» على فولدر «التطبيقات»
+// تثبيت البرنامج على طريقة الماك: تسحب أيقونة «بسيط» على فولدر «التطبيقات»
 // فينسخ ملف التشغيل وبياناته لمجلد التثبيت، يعمل اختصار على سطح المكتب،
 // يسجّل نفسه في «البرامج والميزات»، ويفتح النسخة المتثبتة.
 //
-// قاعدة البيانات بتقعد جنب ملف التشغيل (database/sahl.db)، فلازم تتنقل مع التثبيت:
+// قاعدة البيانات بتقعد جنب ملف التشغيل (database/baseet.db)، فلازم تتنقل مع التثبيت:
 // التثبيت الجديد عمره ما يبدأ بدفتر فاضي وبيانات المستخدم في مكان تاني.
 
 use std::collections::HashSet;
@@ -13,13 +13,13 @@ use std::path::{Path, PathBuf};
 pub const EXE_NAME: &str = "sahl_desktop.exe";
 
 // علامة في مجلد المصدر: «البرنامج اتثبت من هنا» + مسار النسخة المتثبتة
-pub const MARKER_FILE: &str = "sahl_install.txt";
+pub const MARKER_FILE: &str = "baseet_install.txt";
 
 // علامة «شغّله من هنا من غير تثبيت» عشان ما نسألوش كل مرة
-pub const SKIP_FILE: &str = "sahl_portable.txt";
+pub const SKIP_FILE: &str = "baseet_portable.txt";
 
 // اسم الاختصار على سطح المكتب
-pub const SHORTCUT_NAME: &str = "سهل";
+pub const SHORTCUT_NAME: &str = "بسيط";
 
 // ملف الإزالة اللي بيتحط جوه مجلد التثبيت (بيشاور عليه «البرامج والميزات»)
 pub const UNINSTALL_EXE: &str = "sahl_uninstall.exe";
@@ -29,12 +29,12 @@ const DATA_DIRS: [&str; 2] = ["database", "backups"];
 const DATA_FILES: [&str; 1] = [crate::paths::SETTINGS_FILE];
 
 // مفتاح «البرامج والميزات» في الكنترول بانل (للمستخدم الحالي)
-pub const UNINSTALL_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Sahl";
+pub const UNINSTALL_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Baseet";
 
-// مجلد التثبيت: %LOCALAPPDATA%\Programs\Sahl على ويندوز.
-// SAHL_INSTALL_DIR بيغيّره (بيتستخدم في الاختبار على لينكس).
+// مجلد التثبيت: %LOCALAPPDATA%\Programs\Baseet على ويندوز.
+// BASEET_INSTALL_DIR بيغيّره (بيتستخدم في الاختبار على لينكس).
 pub fn target_dir() -> Option<PathBuf> {
-    if let Some(v) = std::env::var_os("SAHL_INSTALL_DIR") {
+    if let Some(v) = std::env::var_os("BASEET_INSTALL_DIR") {
         let p = PathBuf::from(v);
         if !p.as_os_str().is_empty() {
             return Some(p);
@@ -45,7 +45,7 @@ pub fn target_dir() -> Option<PathBuf> {
         if let Some(v) = std::env::var_os("LOCALAPPDATA") {
             let p = PathBuf::from(v);
             if !p.as_os_str().is_empty() {
-                return Some(p.join("Programs").join("Sahl"));
+                return Some(p.join("Programs").join("Baseet"));
             }
         }
     }
@@ -75,7 +75,7 @@ pub fn is_installed_in(exe: &Path) -> bool {
 
 // ---------------- حالة التثبيت ----------------
 
-// نسخة «سهل» المتثبتة على الجهاز (من «البرامج والميزات»)، وبتتأكد إن ملف التشغيل لسه موجود
+// نسخة «بسيط» المتثبتة على الجهاز (من «البرامج والميزات»)، وبتتأكد إن ملف التشغيل لسه موجود
 #[cfg(windows)]
 fn registry_version() -> Option<String> {
     let mut cmd = std::process::Command::new("reg");
@@ -173,14 +173,18 @@ pub fn check_install(version: &str) -> InstallDecision {
 
 // ملفات المستخدم في جذر مجلد التثبيت: عمر التنضيف ما بيلمسها
 fn is_user_file(name: &str) -> bool {
-    name == crate::paths::DB_DIR
-        || name == crate::paths::BACKUP_DIR
-        || name == crate::paths::SETTINGS_FILE
-        || name == crate::paths::LEGACY_SETTINGS_FILE
+    if name == crate::paths::DB_DIR || name == crate::paths::BACKUP_DIR {
+        return true;
+    }
+    // أي ملف إعدادات (بالاسم الجديد أو القديم) بيتحمى
+    if name.ends_with("_settings.json") {
+        return true;
+    }
+    crate::paths::LEGACY_SETTINGS_FILES.contains(&name)
         || name == crate::paths::DB_FILE
-        || name == crate::paths::LEGACY_DB_FILE
+        || crate::paths::LEGACY_DB_FILES.contains(&name)
         || name == crate::paths::MATCHING_DB_FILE
-        || name == crate::paths::LEGACY_MATCHING_DB_FILE
+        || crate::paths::LEGACY_MATCHING_DB_FILES.contains(&name)
         || name == MARKER_FILE
         || name == SKIP_FILE
 }
@@ -446,7 +450,7 @@ pub fn install_payload(
     match decision.state {
         InstallState::Same => {
             return Err(format!(
-                "سهل مثبَّت بالفعل بالنسخة {}، ولا حاجة لإعادة التثبيت.",
+                "بسيط مثبَّت بالفعل بالنسخة {}، ولا حاجة لإعادة التثبيت.",
                 version
             ))
         }
@@ -540,7 +544,7 @@ pub fn install_payload(
 
 #[cfg(windows)]
 fn run_powershell(script: &str) -> Result<String, String> {
-    let ps = std::env::temp_dir().join("sahl_shell.ps1");
+    let ps = std::env::temp_dir().join("baseet_shell.ps1");
     // BOM عشان PowerShell 5 يقرا العربي صح
     let mut bytes: Vec<u8> = vec![0xEF, 0xBB, 0xBF];
     bytes.extend_from_slice(script.as_bytes());
@@ -583,7 +587,7 @@ $s=(New-Object -ComObject WScript.Shell).CreateShortcut($lnk)\r\n\
 $s.TargetPath='{exe_s}'\r\n\
 $s.WorkingDirectory='{dir_s}'\r\n\
 $s.IconLocation='{exe_s},0'\r\n\
-$s.Description='سهل — برنامج المحاسبة'\r\n\
+$s.Description='بسيط — برنامج المحاسبة'\r\n\
 $s.Save()\r\n\
 if (-not (Test-Path $lnk)) {{ throw 'no shortcut' }}\r\n\
 Write-Output $lnk\r\n"
@@ -637,7 +641,7 @@ pub fn register_uninstall(target: &Path, exe: &Path, version: &str) -> Result<()
     let size_kb = dir_size(target) / 1024;
     let date = chrono::Local::now().format("%Y%m%d").to_string();
     let exe_s = exe.display().to_string();
-    reg_add("DisplayName", "REG_SZ", "سهل")?;
+    reg_add("DisplayName", "REG_SZ", "بسيط")?;
     reg_add("DisplayVersion", "REG_SZ", version)?;
     reg_add("Publisher", "REG_SZ", "Iomais")?;
     reg_add("DisplayIcon", "REG_SZ", &format!("{},0", exe_s))?;
@@ -697,7 +701,7 @@ fn dir_size(dir: &Path) -> u64 {
 // ====================== الإزالة ======================
 
 // إزالة البرنامج: الاختصار، السجل، وملفات البرنامج.
-// البيانات (database و backups و sahl_settings.json) بتفضل مكانها إلا لو
+// البيانات (database و backups و baseet_settings.json) بتفضل مكانها إلا لو
 // المستخدم وافق صريح على مسحها.
 #[cfg(windows)]
 pub fn remove_program(dir: &Path, exe: &Path, keep_data: bool) -> Result<(), String> {
@@ -746,15 +750,18 @@ pub fn remove_program(_dir: &Path, _exe: &Path, _keep_data: bool) -> Result<(), 
 
 // ملفات المستخدم اللي بتفضل بعد الإزالة لو طلب يحتفظ ببياناته
 fn is_user_data(name: &str) -> bool {
+    // مجلد القاعدة والنسخ بيتحموا كاسم مجلد، وأي ملف إعدادات (جديد أو قديم) بيتحمى باسمه
     name == crate::paths::DB_DIR
         || name == crate::paths::BACKUP_DIR
         || name == crate::paths::SETTINGS_FILE
+        || crate::paths::LEGACY_SETTINGS_FILES.contains(&name)
+        || name.ends_with("_settings.json")
 }
 
 // حذف ملف التشغيل بعد ما العملية تقفل: سكربت cmd صغير بيتشغل بعد ثانيتين
 #[cfg(windows)]
 fn schedule_delete(exe: &Path, dir: &Path, keep_data: bool) -> Result<(), String> {
-    let script_path = std::env::temp_dir().join("sahl_uninstall.cmd");
+    let script_path = std::env::temp_dir().join("baseet_uninstall.cmd");
     let mut script = String::from("@echo off\r\n");
     script.push_str("ping -n 3 127.0.0.1 >nul\r\n");
     script.push_str(&format!("del /f /q \"{}\"\r\n", exe.display()));

@@ -1,7 +1,7 @@
 // اتجاه التحويل الافتراضي وأسماء الحركات: بيقرا أسماء الخزائن زي ما هي، مش بيكتبها.
 
-use sahl_core::model::{Db, Named};
-use sahl_core::treasury::{bank_like, drawer_like, transfer_in_label, transfer_out_label};
+use baseet_core::model::{Db, Named};
+use baseet_core::treasury::{bank_like, drawer_like, transfer_in_label, transfer_out_label};
 
 fn treasury(id: u32, name: &str) -> Named {
     Named {

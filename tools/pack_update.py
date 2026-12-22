@@ -44,7 +44,7 @@ def main():
         return 2
     app_dir = sys.argv[1]
     version = sys.argv[2]
-    out = sys.argv[3] if len(sys.argv) > 3 else "sahl-%s.zip" % version
+    out = sys.argv[3] if len(sys.argv) > 3 else "baseet-%s.zip" % version
     if not os.path.isdir(app_dir):
         print("مجلد البرنامج مش موجود: %s" % app_dir)
         return 1

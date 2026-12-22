@@ -1,7 +1,7 @@
 // اختبار: التراجع العام — صور البيانات قبل الحركات والرجوع عنها
-use sahl_core::model::{Db, Invoice, Line, Named, Person};
-use sahl_core::treasury::{delete_tx, next_voucher_no, save_voucher};
-use sahl_core::undo::{UndoStack, UNDO_MAX};
+use baseet_core::model::{Db, Invoice, Line, Named, Person};
+use baseet_core::treasury::{delete_tx, next_voucher_no, save_voucher};
+use baseet_core::undo::{UndoStack, UNDO_MAX};
 
 fn named(id: u32, name: &str) -> Named {
     Named {
@@ -208,8 +208,8 @@ fn clear_empties_the_stack() {
 // (matching_import). لو التراجع رجّع البيانات بس، الأيام تفضل معلّمة «مستوردة»
 // وإعادة فتح نفس الملف مش هتلاقي صفوف جديدة.
 
-use sahl_core::matching::{all_day_keys, build_preview, parse_file};
-use sahl_core::settings::MatchingImport;
+use baseet_core::matching::{all_day_keys, build_preview, parse_file};
+use baseet_core::settings::MatchingImport;
 
 const MATCHING_JSON: &str = r#"{
  "version": 1,
@@ -308,25 +308,25 @@ fn tracking_after_undo_is_gone_from_the_matching_file() {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or(0);
-    dir.push(format!("sahl-undo-{}-{}", std::process::id(), n));
+    dir.push(format!("baseet-undo-{}-{}", std::process::id(), n));
     std::fs::create_dir_all(&dir).expect("مجلد الاختبار");
     let path = dir.join("sahl_v2_matching.db");
 
     // الاستيراد سجّل التتبّع في الملف
     let imported = tracking(vec!["buy|2026-09-22".to_string()]).unwrap();
-    sahl_core::matching_db::save_file(&path, &imported).expect("حفظ التتبّع");
-    assert!(sahl_core::matching_db::load_file(&path).unwrap().is_some());
+    baseet_core::matching_db::save_file(&path, &imported).expect("حفظ التتبّع");
+    assert!(baseet_core::matching_db::load_file(&path).unwrap().is_some());
 
     // التراجع: التتبّع يرجع زي ما كان قبل الاستيراد (مفيش)
     let (_label, _db_back, tracking_back) = undo.pop().expect("فيه خطوة ترجع");
     assert!(tracking_back.is_none());
     // ونفس اللي بيحصل على القرص: فاضي = الصف بيتشال من الملف
     match tracking_back {
-        Some(mi) => sahl_core::matching_db::save_file(&path, &mi).unwrap(),
-        None => sahl_core::matching_db::clear_file(&path).unwrap(),
+        Some(mi) => baseet_core::matching_db::save_file(&path, &mi).unwrap(),
+        None => baseet_core::matching_db::clear_file(&path).unwrap(),
     }
     assert!(
-        sahl_core::matching_db::load_file(&path).unwrap().is_none(),
+        baseet_core::matching_db::load_file(&path).unwrap().is_none(),
         "بعد التراجع والقفل والفتح مفيش أيام معلّمة مستوردة"
     );
     let _ = std::fs::remove_dir_all(&dir);

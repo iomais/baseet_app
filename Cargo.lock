@@ -130,11 +130,11 @@ dependencies = [
 name = "accounting"
 version = "0.1.0"
 dependencies = [
+ "baseet_core",
  "chrono",
  "rfd",
  "rusqlite",
  "rust_xlsxwriter",
- "sahl_core",
  "serde",
  "serde_json",
  "slint",
@@ -525,6 +525,24 @@ name = "base64"
 version = "0.23.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
+
+[[package]]
+name = "baseet_core"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "pdf-writer",
+ "resvg 0.45.1",
+ "rusqlite",
+ "rust_xlsxwriter",
+ "rustybuzz",
+ "serde",
+ "serde_json",
+ "svg2pdf",
+ "ttf-parser",
+ "usvg 0.45.1",
+ "zip",
+]
 
 [[package]]
 name = "bincode"
@@ -4136,24 +4154,6 @@ name = "ryu"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
-
-[[package]]
-name = "sahl_core"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "pdf-writer",
- "resvg 0.45.1",
- "rusqlite",
- "rust_xlsxwriter",
- "rustybuzz",
- "serde",
- "serde_json",
- "svg2pdf",
- "ttf-parser",
- "usvg 0.45.1",
- "zip",
-]
 
 [[package]]
 name = "same-file"

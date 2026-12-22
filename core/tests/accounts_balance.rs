@@ -1,7 +1,7 @@
 // اختبار: حساب «له / عليه» وكشف الحساب من الفواتير الآجلة والتحويلات والرصيد الافتتاحي
-use sahl_core::accounts::{account_statement, view};
-use sahl_core::db::{load_db, open_db, save_db};
-use sahl_core::model::{Db, Invoice, Line, Named, PersonTx};
+use baseet_core::accounts::{account_statement, view};
+use baseet_core::db::{load_db, open_db, save_db};
+use baseet_core::model::{Db, Invoice, Line, Named, PersonTx};
 
 fn named(id: u32, name: &str) -> Named {
     Named {

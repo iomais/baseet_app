@@ -1,5 +1,5 @@
-// مثبت سهل — نافذة السحب والإفلات.
-// تسحب أيقونة «سهل» على فولدر «التطبيقات»، وأول ما تفلت يبدأ التثبيت.
+// مثبت بسيط — نافذة السحب والإفلات.
+// تسحب أيقونة «بسيط» على فولدر «التطبيقات»، وأول ما تفلت يبدأ التثبيت.
 
 const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args || {});
 const el = (id) => document.getElementById(id);
@@ -158,7 +158,7 @@ async function checkInstalled() {
   // لازم الخروج قبل أي إخفاء، وإلا الشاشة تفضل فاضية
   if (d.state === 'update') {
     // شاشة تحديث مستقلة: نفس شاشة التثبيت بالعنوان والشكل نفسه، من غير أي سطر إضافي
-    el('install-title').textContent = 'تحديث سهل';
+    el('install-title').textContent = 'تحديث بسيط';
     return;
   }
 

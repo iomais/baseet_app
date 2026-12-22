@@ -29,7 +29,7 @@ def main():
         print(__doc__)
         return 2
     exe, ui_dir, version = sys.argv[1], sys.argv[2], sys.argv[3]
-    out = sys.argv[4] if len(sys.argv) > 4 else "sahl-%s-update.zip" % version
+    out = sys.argv[4] if len(sys.argv) > 4 else "baseet-%s-update.zip" % version
     if not os.path.isfile(exe):
         print("ملف التشغيل مش موجود: %s" % exe)
         return 1
@@ -37,7 +37,7 @@ def main():
         print("مجلد الواجهة مش موجود: %s" % ui_dir)
         return 1
 
-    stage = tempfile.mkdtemp(prefix="sahl_pkg_")
+    stage = tempfile.mkdtemp(prefix="baseet_pkg_")
     try:
         shutil.copy2(exe, os.path.join(stage, os.path.basename(exe)))
         dst_ui = os.path.join(stage, "ui")

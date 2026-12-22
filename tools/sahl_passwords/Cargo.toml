@@ -2,7 +2,7 @@
 name = "sahl_passwords"
 version = "0.1.0"
 edition = "2021"
-description = "كلمات مرور سهل — تعيين كلمة مرور جديدة لحساب من حسابات سهل"
+description = "كلمات مرور بسيط — تعيين كلمة مرور جديدة لحساب من حسابات بسيط"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

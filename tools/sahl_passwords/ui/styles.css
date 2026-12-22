@@ -1,4 +1,4 @@
-/* كلمات مرور سهل — نفس شكل الموك-أب اللي اتوافق عليه: بسيط، من غير زحمة */
+/* كلمات مرور بسيط — نفس شكل الموك-أب اللي اتوافق عليه: بسيط، من غير زحمة */
 
 :root{
   --bg:#ffffff; --line:#dfe3ea; --line2:#eceff4;
@@ -23,7 +23,7 @@ body{
 
 .label{font-size:12.5px; font-weight:600; color:#414b5c; margin-bottom:5px}
 
-/* ---------- مجلد سهل ---------- */
+/* ---------- مجلد بسيط ---------- */
 .folder{display:flex; gap:9px; align-items:center; margin-bottom:13px}
 .path{
   flex:1; display:flex; align-items:center; gap:10px;
@@ -73,7 +73,7 @@ body{
 .msg.ok{color:var(--ok); font-weight:600}
 .msg.bad{color:var(--bad); font-weight:600}
 
-/* ---------- رسالة «سهل مفتوح» ---------- */
+/* ---------- رسالة «بسيط مفتوح» ---------- */
 .scrim{
   position:fixed; inset:0; background:rgba(20,28,42,.38);
   display:flex; align-items:center; justify-content:center;

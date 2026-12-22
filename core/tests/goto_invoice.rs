@@ -1,7 +1,7 @@
 // اختبار: زر الانتقال لفاتورة برقمها (seek_no) — بيروح للفاتورة في نفس النوع،
 // ولو مش موجودة بيدوّر في النوع التاني، ولو مش موجودة خالص بيرجّع رسالة
-use sahl_core::invoice::InvSession;
-use sahl_core::model::{Db, Invoice, Line};
+use baseet_core::invoice::InvSession;
+use baseet_core::model::{Db, Invoice, Line};
 
 fn inv(kind: u8, no: u32) -> Invoice {
     Invoice {

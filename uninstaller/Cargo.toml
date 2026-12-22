@@ -1,8 +1,8 @@
 [package]
 name = "sahl_uninstall"
-version = "0.6.38"
+version = "0.6.39"
 edition = "2021"
-description = "إزالة تثبيت سهل"
+description = "إزالة تثبيت بسيط"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -10,7 +10,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
-sahl_core = { path = "../core" }
+baseet_core = { path = "../core" }
 
 # تصغير الملف: دمج وحدات التحسين + شيل الرموز
 [profile.release]

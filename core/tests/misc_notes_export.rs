@@ -1,6 +1,6 @@
 // تصدير الحصصة: حساب «نثريات» (أو فرع تحته) ملاحظاته ما تطلعش — الخانة تفضل فاضية
-use sahl_core::model::{Db, Invoice, Line, Named};
-use sahl_core::{render, xlsx};
+use baseet_core::model::{Db, Invoice, Line, Named};
+use baseet_core::{render, xlsx};
 use std::io::Read;
 
 fn named(id: u32, name: &str) -> Named {

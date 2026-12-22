@@ -1,4 +1,4 @@
-// نافذة إزالة سهل — نفس ستايل المثبت.
+// نافذة إزالة بسيط — نفس ستايل المثبت.
 // بترفض الإزالة لو مش متثبتة، وبعد الإزالة بتعرض النتيجة وتقفل.
 
 const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args || {});
@@ -12,6 +12,19 @@ function paintChoice() {
   el('opt-wipe').classList.toggle('on', !keepData);
   el('opt-keep').setAttribute('aria-checked', keepData ? 'true' : 'false');
   el('opt-wipe').setAttribute('aria-checked', keepData ? 'false' : 'true');
+  // علامات الكارت بتتبع الاختيار: ✓ = هيفضل، ✗ = هيتحذف
+  document.querySelectorAll('[data-mark]').forEach((m) => {
+    m.textContent = keepData ? '✓' : '✗';
+    m.classList.toggle('off', !keepData);
+  });
+}
+
+// اختيار الحذف النهائي بيحتاج تأكيد تاني قبل التنفيذ
+function showConfirm(on) {
+  el('confirm').hidden = !on;
+  el('btn-remove').hidden = on;
+  el('btn-cancel').hidden = on;
+  el('form').classList.toggle('confirming', on);
 }
 
 function choose(keep) {
@@ -40,6 +53,11 @@ function wireWindowButtons() {
 
 async function remove() {
   if (busy) return;
+  // الحذف النهائي: تأكيد تاني الأول
+  if (!keepData && el('confirm').hidden) {
+    showConfirm(true);
+    return;
+  }
   busy = true;
   const btn = el('btn-remove');
   btn.disabled = true;
@@ -68,6 +86,11 @@ async function start() {
     if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); choose(false); }
   });
   el('btn-remove').addEventListener('click', remove);
+  el('btn-confirm-wipe').addEventListener('click', remove);
+  el('btn-back').addEventListener('click', () => {
+    showConfirm(false);
+    choose(true);
+  });
   el('btn-cancel').addEventListener('click', closeWindow);
   el('btn-close-done').addEventListener('click', closeWindow);
   el('btn-close-blocked').addEventListener('click', closeWindow);

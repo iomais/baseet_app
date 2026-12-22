@@ -1,5 +1,5 @@
 [package]
-name = "sahl_core"
+name = "baseet_core"
 version = "0.1.0"
 edition = "2021"
 description = "سهّل: طبقة البيانات والمنطق (SQLite) المشتركة بين واجهات سطح المكتب"

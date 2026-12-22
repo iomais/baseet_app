@@ -1,6 +1,6 @@
 // اختبار تصدير Excel: حركة الخزينة وحركة المخزن
-use sahl_core::model::{Db, Invoice, Line, Named, TreasuryTx};
-use sahl_core::xlsx;
+use baseet_core::model::{Db, Invoice, Line, Named, TreasuryTx};
+use baseet_core::xlsx;
 
 fn named(id: u32, name: &str) -> Named {
     Named { id, name: name.to_string(), service: false, last_price: None, subs: vec![], person: None, opening: 0.0 }
@@ -297,7 +297,7 @@ fn account_sheet_keeps_all_eight_columns_and_fits_each_one() {
     assert_eq!(widths.len(), 8, "عروض الأعمدة: {:?}", widths);
     // نموذج العرض: عرض النص بالبكسل (em لكل حرف × 9pt × 96/72) + 4 + 10،
     // والتحويل: العرض = (البكسل - 5) / 7
-    let name_px = sahl_core::fontmetrics::width_px(&long_name, 12.0, false);
+    let name_px = baseet_core::fontmetrics::width_px(&long_name, 12.0, false);
     let expected = (((name_px + 14.0 - 5.0) / 7.0).max(2.0) * 100.0).round() / 100.0;
     assert!(
         (widths[1] - expected).abs() < 0.1,

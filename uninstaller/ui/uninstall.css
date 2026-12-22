@@ -1,4 +1,4 @@
-/* نافذة إزالة سهل — نفس ستايل المثبت: نفس الخط والدرجات والحواف */
+/* نافذة إزالة بسيط — نفس ستايل المثبت: نفس الخط والدرجات والحواف */
 
 .body.uninst {
   align-items: stretch;
@@ -99,3 +99,20 @@
 .btns .danger { background: #fce6e2; border-color: #f3d3cc; color: #9e211a; }
 
 .body[hidden] { display: none; }
+
+/* العلامة بتقلب ✗ لما يختار «حذف البيانات نهائيًا» — الشاشة ما تقولش «محفوظ» وهو لابس على الحذف */
+.row .ic.off { background: #fdece9; color: #9e211a; }
+
+.confirm {
+  border: 1px solid #f3d3cc;
+  background: #fdf1ef;
+  border-radius: 10px;
+  padding: 8px 14px 10px;
+  margin-top: 10px;
+}
+.confirm[hidden] { display: none; }
+.confirm p { margin: 0; font-size: 13px; color: #9e211a; }
+
+/* وقت تأكيد الحذف: بنخفي الاختيارين عشان شريط التأكيد يبان كامل جوه النافذة */
+#form.confirming .opt { display: none; }
+#form.confirming .head p { display: none; }

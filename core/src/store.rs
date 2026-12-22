@@ -19,7 +19,7 @@ use crate::settings::{load_settings, NameAccount, NameItem, NamePerson, NamesFil
 pub struct Store {
     pub db: Db,
     pub settings: Settings,
-    // آخر استيراد من matching: بيتقري من قاعدة ذاكرته (sahl_matching.db) جوه مجلد database
+    // آخر استيراد من matching: بيتقري من قاعدة ذاكرته (baseet_matching.db) جوه مجلد database
     pub matching: Option<crate::settings::MatchingImport>,
     pub sess: InvSession,
     // ستاك التراجع العام (في الذاكرة، ٢٠ خطوة)
@@ -252,7 +252,7 @@ impl Store {
         let _migration = crate::settings::migrate_settings_into_db(&conn)
             .map_err(|e| format!("تعذّر نقل كلمة المرور إلى قاعدة البيانات:\n\n{}", e))?;
         let matching = crate::matching_db::load_file(&crate::paths::matching_db_path())?;
-        // ملف الإعدادات القديم: المسارين بيتنقلوا للملف الجديد (sahl_settings.json) والقديم بيتشال
+        // ملف الإعدادات القديم: المسارين بيتنقلوا للملف الجديد (baseet_settings.json) والقديم بيتشال
         let _settings_warning = crate::settings::migrate_legacy_settings_file();
         let settings = load_settings();
         // أول تشغيل: نكتب الملف بالقيم الافتراضية عشان يبقى موجود
@@ -303,8 +303,9 @@ impl Store {
         Ok(())
     }
 
-    // استبدال كل البيانات ببيانات ملف تاني
-    pub fn db_import(&mut self, path: &std::path::Path) -> Result<(), String> {
+    // استبدال كل البيانات ببيانات ملف تاني (استيراد من قاعدة بيانات).
+    // الترتيب: فحص الملف ← نسخة أمان من الحالية ← الاستبدال ← ذاكرة استيراد matching.
+    pub fn db_import(&mut self, path: &std::path::Path) -> Result<String, String> {
         let src = rusqlite::Connection::open_with_flags(
             path,
             rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
@@ -315,12 +316,73 @@ impl Store {
         }
         let mut db = load_db(&src).map_err(|e| format!("تعذّر قراءة الملف: {}", e))?;
         db.migrate();
+        drop(src);
+
+        // نسخة أمان من القاعدة الحالية قبل ما نستبدلها (لو فشلت بنكمل، الحالية على القرص زي ما هي)
+        let safety = self.safety_copy_before_import();
+
         self.db = db;
         // جلسة الفواتير من الأول: مسودة شراء ومسودة بيع وظبط الافتراضيات
         let today = chrono::Local::now().format("%Y-%m-%d").to_string();
         self.sess = InvSession::open(&mut self.db, &today);
         self.persist()?;
-        Ok(())
+
+        // ذاكرة استيراد matching بتاعة الملف اللي اتاختار: بتتنسخ جنب القاعدة الجديدة
+        let memory = self.adopt_matching_memory(path);
+
+        let mut msg = String::from("تم الاستيراد");
+        if memory.is_some() {
+            msg.push_str("، وذاكرة الاستيراد من matching اتنسخت معاه");
+        }
+        if let Some(name) = safety {
+            msg.push_str(&format!("، ونسخة أمان قبل الاستيراد: {}", name));
+        }
+        Ok(msg)
+    }
+
+    // نسخة من القاعدة الحالية جوه مجلد النسخ باسم before-import-<التاريخ>_<الوقت>.
+    // بترجع اسم الملف بس (سطر الحالة قصير)، وأي فشل مش بيمنع الاستيراد.
+    fn safety_copy_before_import(&mut self) -> Option<String> {
+        let dir = crate::paths::backup_dir();
+        if std::fs::create_dir_all(&dir).is_err() {
+            return None;
+        }
+        let stamp = chrono::Local::now().format("%Y-%m-%d_%H%M").to_string();
+        let name = format!("before-import-{}.db", stamp);
+        let path = dir.join(&name);
+        self.db_export(&path).ok().map(|_| name)
+    }
+
+    // ذاكرة matching اللي جنب الملف المختار (بالاسم الجديد أو أي اسم قديم، أو أي ملف آخره _matching.db).
+    // بعد النسخ بنعيد تحميلها، وإلا شاشة الاستيراد هتفضل شايفة كل الأيام جديدة لحد ما البرنامج يتقفل ويفتح.
+    fn adopt_matching_memory(&mut self, picked: &std::path::Path) -> Option<std::path::PathBuf> {
+        let dir = picked.parent()?;
+        let target = crate::paths::matching_db_path();
+        let mut names: Vec<String> = vec![crate::paths::MATCHING_DB_FILE.to_string()];
+        names.extend(crate::paths::LEGACY_MATCHING_DB_FILES.iter().map(|n| n.to_string()));
+        let mut found = names.iter().map(|n| dir.join(n)).find(|p| p.is_file());
+        if found.is_none() {
+            found = std::fs::read_dir(dir).ok().and_then(|it| {
+                it.flatten().map(|e| e.path()).find(|p| {
+                    p.is_file()
+                        && p.file_name()
+                            .map(|n| n.to_string_lossy().ends_with("_matching.db"))
+                            .unwrap_or(false)
+                })
+            });
+        }
+        let src = found?;
+        if std::fs::canonicalize(&src).ok() == std::fs::canonicalize(&target).ok() {
+            return None;
+        }
+        if std::fs::copy(&src, &target).is_err() {
+            return None;
+        }
+        if let Ok(mi) = crate::matching_db::load_file(&target) {
+            self.matching = mi;
+            return Some(src);
+        }
+        None
     }
 
     pub fn persist(&self) -> Result<(), String> {

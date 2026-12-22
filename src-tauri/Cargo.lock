@@ -310,6 +310,36 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 
 [[package]]
+name = "baseet_core"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "pdf-writer",
+ "resvg",
+ "rusqlite",
+ "rust_xlsxwriter",
+ "rustybuzz",
+ "serde",
+ "serde_json",
+ "svg2pdf",
+ "ttf-parser",
+ "usvg",
+ "zip",
+]
+
+[[package]]
+name = "baseet_desktop"
+version = "0.6.39"
+dependencies = [
+ "baseet_core",
+ "rfd",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+]
+
+[[package]]
 name = "bit-set"
 version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3327,36 +3357,6 @@ name = "ryu"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
-
-[[package]]
-name = "sahl_core"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "pdf-writer",
- "resvg",
- "rusqlite",
- "rust_xlsxwriter",
- "rustybuzz",
- "serde",
- "serde_json",
- "svg2pdf",
- "ttf-parser",
- "usvg",
- "zip",
-]
-
-[[package]]
-name = "sahl_desktop"
-version = "0.6.32"
-dependencies = [
- "rfd",
- "sahl_core",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
-]
 
 [[package]]
 name = "same-file"

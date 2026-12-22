@@ -9,7 +9,7 @@
 
 - `manifest.json` (اختياري بس مفضّل):
   ```json
-  { "version": "1.2.0", "files": ["sahl_desktop.exe", "ui/index.html"] }
+  { "version": "1.2.0", "files": ["baseet_desktop.exe", "ui/index.html"] }
   ```
   لو مش موجود، البرنامج بياخد كل الملفات اللي في الحزمة.
 - الملفات نفسها بمساراتها النسبية جوه مجلد البرنامج (زي `ui/index.html`).
@@ -20,7 +20,7 @@
 ## إزاي تتعمل الحزمة
 
 بعد ما تبني النسخة (على ويندوز: `cargo build --release` جوه `src-tauri`)، خد مجلد
-البرنامج الناتج (اللي فيه `sahl_desktop.exe` ومجلد الواجهة) واعمل:
+البرنامج الناتج (اللي فيه `baseet_desktop.exe` ومجلد الواجهة) واعمل:
 
 ```
 python3 tools/pack_update.py <مجلد البرنامج> <الإصدار> [ملف الخروج]
@@ -29,7 +29,7 @@ python3 tools/pack_update.py <مجلد البرنامج> <الإصدار> [مل�
 مثال:
 
 ```
-python3 tools/pack_update.py target/release 1.2.0 sahl-1.2.0.zip
+python3 tools/pack_update.py target/release 1.2.0 baseet-1.2.0.zip
 ```
 
 السكربت بيستثني: قاعدة البيانات (`*.db`)، ملف الإعدادات، النسخ الاحتياطية

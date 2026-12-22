@@ -3,9 +3,9 @@
 use std::fs;
 use std::path::PathBuf;
 
-use sahl_core::db::{load_db, open_db, save_db};
-use sahl_core::model::{Db, Named};
-use sahl_core::paths::{migrate_db_dir_at, DB_DIR, DB_FILE, MATCHING_DB_FILE};
+use baseet_core::db::{load_db, open_db, save_db};
+use baseet_core::model::{Db, Named};
+use baseet_core::paths::{migrate_db_dir_at, DB_DIR, DB_FILE, MATCHING_DB_FILE};
 
 fn tmp(name: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("sahl_dbfolder_{}_{}", name, std::process::id()));
@@ -117,7 +117,7 @@ fn legacy_settings_password_moves_to_db_and_file_is_trimmed() {
     let matching = root.join("matching.db");
     let conn = open_db(db_path.to_str().unwrap()).unwrap();
 
-    let report = sahl_core::settings::migrate_settings_into_db_at(&conn, &settings, &matching).unwrap();
+    let report = baseet_core::settings::migrate_settings_into_db_at(&conn, &settings, &matching).unwrap();
     assert!(report.auth_moved, "كلمة المرور لازم تتنقل للقاعدة");
     assert!(report.json_cleaned, "ملف الإعدادات لازم يتنضف");
     assert!(settings.exists(), "ملف الإعدادات بيفضل موجود");
@@ -125,7 +125,7 @@ fn legacy_settings_password_moves_to_db_and_file_is_trimmed() {
     assert!(!left.contains("admin_hash"), "كلمة المرور لسه مكتوبة في الملف: {}", left);
 
     // وكلمة المرور وصلت فعلًا
-    let auth = sahl_core::db::load_auth(&conn).unwrap();
+    let auth = baseet_core::db::load_auth(&conn).unwrap();
     assert_eq!(auth.admin_hash, "h");
 }
 

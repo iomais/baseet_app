@@ -1,7 +1,7 @@
 // اختبار: سند القبض وسند الصرف — أثرهما على الخزينة ورصيد الحساب وكشفي الحساب والخزينة
-use sahl_core::accounts::{account_statement, view};
-use sahl_core::model::{Db, Invoice, Line, Named, Person};
-use sahl_core::treasury::{delete_tx, next_voucher_no, save_voucher, statement_data};
+use baseet_core::accounts::{account_statement, view};
+use baseet_core::model::{Db, Invoice, Line, Named, Person};
+use baseet_core::treasury::{delete_tx, next_voucher_no, save_voucher, statement_data};
 
 fn named(id: u32, name: &str) -> Named {
     Named {
@@ -132,7 +132,7 @@ fn payment_voucher_takes_from_treasury_and_settles_supplier() {
 
 // ====================== التخصيص على الفواتير ======================
 
-use sahl_core::treasury::{allocated_for, open_invoices};
+use baseet_core::treasury::{allocated_for, open_invoices};
 
 fn db_with_two_invoices() -> Db {
     let mut db = db_with_customer();

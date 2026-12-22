@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "سهل",
-  "version": "0.6.38",
-  "identifier": "com.iomais.sahl",
+  "productName": "بسيط",
+  "version": "0.6.39",
+  "identifier": "com.iomais.baseet",
   "build": {
     "frontendDist": "ui"
   },

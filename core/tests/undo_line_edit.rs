@@ -4,9 +4,9 @@
 
 use std::fs;
 
-use sahl_core::invoice::{InvoiceSave, InvoiceSaveLine};
-use sahl_core::paths;
-use sahl_core::store::Store;
+use baseet_core::invoice::{InvoiceSave, InvoiceSaveLine};
+use baseet_core::paths;
+use baseet_core::store::Store;
 
 #[test]
 fn deleting_a_line_in_edit_mode_can_be_undone() {

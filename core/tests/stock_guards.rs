@@ -1,7 +1,7 @@
 // اختبار: منع المخزون السالب (الخزينة مش داخلة هنا — مسموح لها بالسالب).
-use sahl_core::invoice::{check_sale_stock, save_checks};
-use sahl_core::lists::save_item;
-use sahl_core::model::{Db, Invoice, Line, Named};
+use baseet_core::invoice::{check_sale_stock, save_checks};
+use baseet_core::lists::save_item;
+use baseet_core::model::{Db, Invoice, Line, Named};
 
 fn named(id: u32, name: &str, service: bool, opening: f64) -> Named {
     Named {
@@ -80,8 +80,8 @@ fn service_item_with_negative_stock_cannot_become_stock_item() {
 // ملخص شاشة المخزون بينبّه على الأصناف اللي رصيدها سالب
 #[test]
 fn stock_summary_warns_about_negative_balances() {
-    use sahl_core::stock::stock_view;
-    use sahl_core::text::parse_date;
+    use baseet_core::stock::stock_view;
+    use baseet_core::text::parse_date;
 
     let mut db = Db::default();
     db.items.push(named(1, "تاجر أ", false, 0.0));

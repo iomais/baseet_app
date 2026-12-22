@@ -2,9 +2,9 @@
 use std::fs;
 use std::path::PathBuf;
 
-use sahl_core::db::{load_db, open_db, save_db, save_db_pending};
-use sahl_core::invoice::{InvSession, InvoiceSave, InvoiceSaveLine};
-use sahl_core::model::{Db, Invoice, Line, Named};
+use baseet_core::db::{load_db, open_db, save_db, save_db_pending};
+use baseet_core::invoice::{InvSession, InvoiceSave, InvoiceSaveLine};
+use baseet_core::model::{Db, Invoice, Line, Named};
 
 fn tmp(name: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("sahl_pend_{}_{}", name, std::process::id()));

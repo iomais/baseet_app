@@ -1,4 +1,4 @@
-// استيراد من برنامج matching (ملف hesabat_data.json) إلى فاتورة شراء في سهل.
+// استيراد من برنامج matching (ملف hesabat_data.json) إلى فاتورة شراء في بسيط.
 //
 // matching بيرصد سطور التاجر (خراف/معز/أبقار/خدمات) في ملف JSON. هنا بنقرا الملف،
 // بنطلّع أيامه الجديدة بس (اليوم اللي اتستورد قبل كده بيتجاهل بالكامل)، ونعرضها للتعديل،
@@ -484,7 +484,7 @@ pub struct OpeningBalanceRow {
     pub label: String,
     pub qty: f64,
     pub qty_text: String,
-    // الصنف موجود في سهل خلاص؟
+    // الصنف موجود في بسيط خلاص؟
     pub existing: bool,
     // "file" = الكمية محسوبة من الملف، "manual" = المستخدم بيكتبها بنفسه
     pub source: String,
@@ -910,7 +910,7 @@ pub struct ImportPreview {
     pub ignored_slaughter: usize,
     // سطور فاضية (لا يوجد ماشية ولا مبلغ) اتخطّت
     pub skipped_rows: usize,
-    // أصناف هتتضاف لأنها مش موجودة في سهل
+    // أصناف هتتضاف لأنها مش موجودة في بسيط
     pub new_items: Vec<String>,
     // الرصيد الافتتاحي اللي هيتسجل على الأصناف (من سطور الترحيل)
     pub opening: Vec<OpeningRow>,

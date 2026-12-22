@@ -3,23 +3,24 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 // قاعدة البيانات الأساسية (SQLite).
-pub const DB_FILE: &str = "sahl.db";
+pub const DB_FILE: &str = "baseet.db";
 
-// الأسماء القديمة (اتغيّرت لـ sahl.db / sahl_matching.db): بتتنقل للأسماء الجديدة أول تشغيل
-pub const LEGACY_DB_FILE: &str = "sahl_v2.db";
+// أسماء القاعدة القديمة: بتتنقل للاسم الجديد أول تشغيل، والقديم بيتحفظ في نسخة أمان
+// جوه backups/before-rename-<وقت> قبل ما يتشال.
+pub const LEGACY_DB_FILES: [&str; 2] = ["sahl.db", "sahl_v2.db"];
 
 // ذاكرة استيراد matching في قاعدة بيانات لوحدها (برضه جوه مجلد database)
-pub const MATCHING_DB_FILE: &str = "sahl_matching.db";
-pub const LEGACY_MATCHING_DB_FILE: &str = "sahl_v2_matching.db";
+pub const MATCHING_DB_FILE: &str = "baseet_matching.db";
+pub const LEGACY_MATCHING_DB_FILES: [&str; 2] = ["sahl_matching.db", "sahl_v2_matching.db"];
 
 // كل ملفات قواعد البيانات جوه المجلد ده جنب ملف التشغيل
 pub const DB_DIR: &str = "database";
 
 // إعدادات البرنامج (ملف JSON صغير جنب ملف التشغيل)
-pub const SETTINGS_FILE: &str = "sahl_settings.json";
+pub const SETTINGS_FILE: &str = "baseet_settings.json";
 
-// ملف الإعدادات القديم: بيتقرا مرة واحدة عند الفتح عشان يتنقل اللي فيه، وبعدها بيتشال
-pub const LEGACY_SETTINGS_FILE: &str = "sahl_v2_settings.json";
+// ملفات الإعدادات القديمة: بتتقري مرة واحدة عند الفتح عشان يتنقل اللي فيها، وبعدها بتتشال
+pub const LEGACY_SETTINGS_FILES: [&str; 2] = ["sahl_settings.json", "sahl_v2_settings.json"];
 
 // مجلد النسخ اليومية جنب ملف التشغيل
 pub const BACKUP_DIR: &str = "backups";
@@ -66,8 +67,20 @@ pub fn settings_path() -> PathBuf {
     app_dir().join(SETTINGS_FILE)
 }
 
+// ملف الإعدادات القديم: أول واحد موجود من الأسماء القديمة (الأحدث الأول)
 pub fn legacy_settings_path() -> PathBuf {
-    app_dir().join(LEGACY_SETTINGS_FILE)
+    let dir = app_dir();
+    LEGACY_SETTINGS_FILES
+        .iter()
+        .map(|n| dir.join(n))
+        .find(|p| p.is_file())
+        .unwrap_or_else(|| dir.join(LEGACY_SETTINGS_FILES[0]))
+}
+
+// ملفات الإعدادات القديمة الموجودة فعلاً (للترحيل)
+pub fn legacy_settings_files() -> Vec<PathBuf> {
+    let dir = app_dir();
+    LEGACY_SETTINGS_FILES.iter().map(|n| dir.join(n)).filter(|p| p.is_file()).collect()
 }
 
 fn side(p: &Path, suffix: &str) -> PathBuf {
@@ -98,17 +111,29 @@ pub fn migrate_db_dir_at(base: &Path) -> DbPaths {
     let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S").to_string();
     let new_db = dir.join(DB_FILE);
     let new_match = dir.join(MATCHING_DB_FILE);
-    let dir_legacy_db = dir.join(LEGACY_DB_FILE);
-    let dir_legacy_match = dir.join(LEGACY_MATCHING_DB_FILE);
-    let root_db = base.join(DB_FILE);
-    let root_legacy_db = base.join(LEGACY_DB_FILE);
-    let root_match = base.join(MATCHING_DB_FILE);
-    let root_legacy_match = base.join(LEGACY_MATCHING_DB_FILE);
+
+    // (الاسم القديم جوه database، الاسم الجديد)
+    let dir_db_pairs: Vec<(PathBuf, PathBuf)> =
+        LEGACY_DB_FILES.iter().map(|n| (dir.join(n), new_db.clone())).collect();
+    let dir_match_pairs: Vec<(PathBuf, PathBuf)> =
+        LEGACY_MATCHING_DB_FILES.iter().map(|n| (dir.join(n), new_match.clone())).collect();
+
+    // كل الأسماء المحتملة في جذر البرنامج (الجديد الأول)
+    let root_db_names: Vec<PathBuf> = std::iter::once(base.join(DB_FILE))
+        .chain(LEGACY_DB_FILES.iter().map(|n| base.join(n)))
+        .collect();
+    let root_match_names: Vec<PathBuf> = std::iter::once(base.join(MATCHING_DB_FILE))
+        .chain(LEGACY_MATCHING_DB_FILES.iter().map(|n| base.join(n)))
+        .collect();
 
     // مش قادرين نعمل المجلد؟ بنكمّل من الجذر زي الأول
     if let Err(e) = fs::create_dir_all(&dir) {
-        let db = if root_db.is_file() { root_db } else { root_legacy_db };
-        let matching = if root_match.is_file() { root_match } else { root_legacy_match };
+        let db = root_db_names.iter().find(|p| p.is_file()).cloned().unwrap_or_else(|| root_db_names[0].clone());
+        let matching = root_match_names
+            .iter()
+            .find(|p| p.is_file())
+            .cloned()
+            .unwrap_or_else(|| root_match_names[0].clone());
         return DbPaths {
             dir: base.to_path_buf(),
             db,
@@ -118,8 +143,8 @@ pub fn migrate_db_dir_at(base: &Path) -> DbPaths {
         };
     }
 
-    // 1) الأسماء القديمة اللي جوه database بتتحول للأسماء الجديدة
-    for (old, new) in [(&dir_legacy_db, &new_db), (&dir_legacy_match, &new_match)] {
+    // 1) الأسماء القديمة اللي جوه database بتتحول للاسم الجديد (واحد بس بيتنقل، والباقي بيتحفظ باسم بتاريخ)
+    for (old, new) in dir_db_pairs.iter().chain(dir_match_pairs.iter()) {
         if !old.is_file() {
             continue;
         }
@@ -135,12 +160,12 @@ pub fn migrate_db_dir_at(base: &Path) -> DbPaths {
             continue;
         }
         if let Err(e) = safe_move_set(base, old, new, &stamp) {
-            // فشل التغيير: بنكمّل بالأسماء القديمة اللي في المجلد
-            let matching = if dir_legacy_match.is_file() {
-                dir_legacy_match.clone()
-            } else {
-                new_match.clone()
-            };
+            // فشل الترحيل: بنكمّل بالأسماء القديمة اللي في المجلد
+            let matching = dir_match_pairs
+                .iter()
+                .find(|(o, _)| o.is_file())
+                .map(|(o, _)| o.clone())
+                .unwrap_or_else(|| new_match.clone());
             return DbPaths {
                 dir,
                 db: old.clone(),
@@ -153,7 +178,7 @@ pub fn migrate_db_dir_at(base: &Path) -> DbPaths {
 
     // 2) القاعدة الجديدة موجودة خلاص: أي نسخة سايبة في الجذر بتتغيّر تسميتها (مش بتتمسح)
     if new_db.is_file() {
-        for old in [&root_db, &root_legacy_db, &root_match, &root_legacy_match] {
+        for old in root_db_names.iter().chain(root_match_names.iter()) {
             if old.is_file() {
                 let _ = fs::rename(old, old_name(old, &stamp));
             }
@@ -173,10 +198,10 @@ pub fn migrate_db_dir_at(base: &Path) -> DbPaths {
         };
     }
 
-    // 3) مفيش قاعدة في المجلد: ننقلها من الجذر (بالاسم القديم أو الجديد)
-    let src_db = if root_db.is_file() { root_db } else { root_legacy_db };
-    let src_match = if root_match.is_file() { root_match } else { root_legacy_match };
-    if !src_db.is_file() {
+    // 3) مفيش قاعدة في المجلد: ننقلها من الجذر (بالاسم الجديد أو أي اسم قديم)
+    let src_db = root_db_names.iter().find(|p| p.is_file()).cloned();
+    let src_match = root_match_names.iter().find(|p| p.is_file()).cloned();
+    let Some(src_db) = src_db else {
         // تثبيت جديد
         return DbPaths {
             dir,
@@ -185,19 +210,19 @@ pub fn migrate_db_dir_at(base: &Path) -> DbPaths {
             moved: false,
             warning: String::new(),
         };
-    }
+    };
     if let Err(e) = safe_move_set(base, &src_db, &new_db, &stamp) {
         return DbPaths {
             dir: base.to_path_buf(),
             db: src_db,
-            matching: src_match,
+            matching: src_match.unwrap_or(new_match),
             moved: false,
             warning: e,
         };
     }
     let mut warning = String::new();
-    if src_match.is_file() {
-        if let Err(e) = safe_move_set(base, &src_match, &new_match, &stamp) {
+    if let Some(sm) = src_match {
+        if let Err(e) = safe_move_set(base, &sm, &new_match, &stamp) {
             warning = e;
         }
     }
@@ -275,5 +300,5 @@ pub fn backup_dir() -> PathBuf {
 
 // نسخة يومية واحدة لكل يوم
 pub fn daily_backup_name(day: &str) -> String {
-    format!("sahl-{}.db", day)
+    format!("baseet-{}.db", day)
 }

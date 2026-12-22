@@ -4,11 +4,11 @@
 use std::fs;
 use std::path::PathBuf;
 
-use sahl_core::auth::{hash_password, verify_password};
-use sahl_core::db::{load_auth, open_db, save_auth, save_db};
-use sahl_core::matching_db;
-use sahl_core::model::Db;
-use sahl_core::settings::{
+use baseet_core::auth::{hash_password, verify_password};
+use baseet_core::db::{load_auth, open_db, save_auth, save_db};
+use baseet_core::matching_db;
+use baseet_core::model::Db;
+use baseet_core::settings::{
     load_settings_file_at, migrate_settings_into_db_at, save_settings_file_at, Auth, MatchingImport,
     SeenDay, Settings,
 };
@@ -19,7 +19,7 @@ fn tmp_dir(tag: &str) -> PathBuf {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or(0);
-    p.push(format!("sahl-test-{}-{}-{}", tag, std::process::id(), n));
+    p.push(format!("baseet-test-{}-{}-{}", tag, std::process::id(), n));
     fs::create_dir_all(&p).expect("مجلد الاختبار");
     p
 }
@@ -379,7 +379,7 @@ fn documented_python_hash_is_accepted() {
 // (بنستخدم مجلد ملف الاختبار نفسه، لأن Store::open بياخد مجلد ملف التشغيل.)
 #[test]
 fn store_open_keeps_an_existing_password_working() {
-    use sahl_core::model::Named;
+    use baseet_core::model::Named;
 
     let dir = std::env::current_exe()
         .expect("مسار الاختبار")
@@ -389,7 +389,9 @@ fn store_open_keeps_an_existing_password_working() {
     let settings = dir.join("sahl_v2_settings.json");
     let db = dir.join("sahl_v2.db");
     let matching = dir.join("sahl_v2_matching.db");
-    for p in [&settings, &db, &matching] {
+    // ملف الإعدادات الجديد كمان: أي بقايا من تشغيل سابق تمنع الترحيل
+    let new_settings = dir.join("baseet_settings.json");
+    for p in [&settings, &db, &matching, &new_settings] {
         let _ = fs::remove_file(p);
     }
 
@@ -413,7 +415,7 @@ fn store_open_keeps_an_existing_password_working() {
         save_db(&conn, &d).expect("حفظ البيانات");
     }
 
-    let store = sahl_core::store::Store::open().expect("البرنامج بيفتح");
+    let store = baseet_core::store::Store::open().expect("البرنامج بيفتح");
     // الدخول بكلمة المرور القديمة زي ما هي
     store
         .auth_login("admin", "abc123")
@@ -424,21 +426,22 @@ fn store_open_keeps_an_existing_password_working() {
     assert!(st.has_data, "البيانات لسه موجودة");
 
     // ذاكرة الاستيراد في ملفها المستقل جوه مجلد database (البرنامج بينقلها أول فتح)، والبرنامج شايفها
-    let matching_now = sahl_core::paths::matching_db_path();
+    let matching_now = baseet_core::paths::matching_db_path();
     let mi = matching_db::load_file(&matching_now)
         .expect("قراءة الملف")
         .expect("التتبّع اتنقل");
     assert_eq!(mi.seen, vec!["buy|2026-09-22", "sale|2026-09-22"]);
     assert!(store.matching.is_some());
 
-    // وملف الإعدادات بقى مسارات بس
-    let text = fs::read_to_string(&settings).expect("ملف الإعدادات");
+    // وملف الإعدادات اتنقل للاسم الجديد وبقى مسارات بس
+    let text = fs::read_to_string(&new_settings).expect("ملف الإعدادات الجديد");
     assert!(!text.contains("hash"), "مفيش بصمة في الملف: {}", text);
     assert!(!text.contains("seen"), "مفيش تتبّع في الملف: {}", text);
+    assert!(!settings.exists(), "ملف الإعدادات القديم اتنقل للاسم الجديد");
 
     drop(store);
-    let _ = fs::remove_dir_all(sahl_core::paths::db_paths().dir.clone());
-    for p in [&settings, &db, &matching] {
+    let _ = fs::remove_dir_all(baseet_core::paths::db_paths().dir.clone());
+    for p in [&settings, &db, &matching, &new_settings] {
         let _ = fs::remove_file(p);
     }
 }

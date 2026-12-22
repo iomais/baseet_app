@@ -28,26 +28,29 @@ pub struct Settings {
 // ترحيل الملف القديم للملف الجديد: بيتنقل المسارين، وبعدها الملف القديم بيتشال.
 // (كلمة المرور وتتبّع matching بيهمّهم migrate_settings_into_db، وبيتنفذوا قبله.)
 pub fn migrate_legacy_settings_file() -> Option<String> {
-    let old = crate::paths::legacy_settings_path();
     let new = settings_path();
-    if new.exists() || !old.is_file() {
+    if new.exists() {
         return None;
     }
-    let legacy: LegacySettings = fs::read_to_string(&old)
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or_default();
-    let s = Settings {
-        export_dir: legacy.export_dir,
-        import_dir: legacy.import_dir,
-    };
-    match save_settings_file_at(&new, &s) {
-        Ok(()) => {
-            let _ = fs::remove_file(&old);
-            None
-        }
-        Err(e) => Some(format!("تعذّر إنشاء ملف الإعدادات الجديد: {}", e)),
+    // أي ملف إعدادات قديم (sahl_settings.json أو sahl_v2_settings.json): بيتنقل للجديد مرة واحدة
+    for old in crate::paths::legacy_settings_files() {
+        let legacy: LegacySettings = fs::read_to_string(&old)
+            .ok()
+            .and_then(|t| serde_json::from_str(&t).ok())
+            .unwrap_or_default();
+        let s = Settings {
+            export_dir: legacy.export_dir,
+            import_dir: legacy.import_dir,
+        };
+        return match save_settings_file_at(&new, &s) {
+            Ok(()) => {
+                let _ = fs::remove_file(&old);
+                None
+            }
+            Err(e) => Some(format!("تعذّر إنشاء ملف الإعدادات الجديد: {}", e)),
+        };
     }
+    None
 }
 
 // كلمة مرور كل حساب: بصمة + علامة إنها اتعيّنت.

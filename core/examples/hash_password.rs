@@ -1,4 +1,4 @@
-// بصمة كلمة مرور بالشكل اللي البرنامج بيستخدمه، تتحط في جدول auth في قاعدة البيانات (database/sahl.db).
+// بصمة كلمة مرور بالشكل اللي البرنامج بيستخدمه، تتحط في جدول auth في قاعدة البيانات (database/baseet.db).
 // الاستخدام: cargo run --example hash_password -- abc123
 // (الشرح الكامل في docs/password-reset.md)
 
@@ -7,9 +7,9 @@ fn main() {
         eprintln!("الاستخدام: hash_password <كلمة المرور>");
         std::process::exit(2);
     };
-    if let Err(e) = sahl_core::auth::check_password(&pw) {
+    if let Err(e) = baseet_core::auth::check_password(&pw) {
         eprintln!("{}", e);
         std::process::exit(2);
     }
-    println!("{}", sahl_core::auth::hash_password(&pw));
+    println!("{}", baseet_core::auth::hash_password(&pw));
 }

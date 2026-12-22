@@ -1,8 +1,8 @@
 // اختبارات الاستيراد من matching: الملاحظات، التجميع، عدم التكرار، ومطابقة الإجمالي.
 
-use sahl_core::matching::*;
-use sahl_core::settings::SeenDay;
-use sahl_core::model::{Db, Invoice, Line, Named};
+use baseet_core::matching::*;
+use baseet_core::settings::SeenDay;
+use baseet_core::model::{Db, Invoice, Line, Named};
 
 fn item(id: u32, name: &str, service: bool) -> Named {
     Named {
@@ -127,7 +127,7 @@ fn stock_counts_opening_balance() {
         draft: false,
     });
     // 10 افتتاحي + 5 شراء - 8 بيع = 7
-    assert_eq!(sahl_core::invoice::stock(&db, 1), 7.0);
+    assert_eq!(baseet_core::invoice::stock(&db, 1), 7.0);
 }
 
 #[test]
@@ -411,7 +411,7 @@ fn real_file_total_matches_matching() {
         p.skipped_rows,
         count,
         p.total_text,
-        sahl_core::text::fmt_money(total)
+        baseet_core::text::fmt_money(total)
     );
     assert!((total - p.total).abs() < 0.005, "الإجمالي مش مطابق: {} ≠ {}", total, p.total);
     assert!(p.total > 0.0);
@@ -625,9 +625,9 @@ fn treasury_opening_shows_in_the_statement() {
     let mut db = Db::default();
     db.treasuries.push(item(1, "درج النقدية", false));
     db.treasuries[0].opening = 5000.0;
-    let from = sahl_core::text::parse_date("2026-12-01").unwrap();
-    let to = sahl_core::text::parse_date("2026-12-31").unwrap();
-    let rows = sahl_core::treasury::statement_data(&db, 1, from, to);
+    let from = baseet_core::text::parse_date("2026-12-01").unwrap();
+    let to = baseet_core::text::parse_date("2026-12-31").unwrap();
+    let rows = baseet_core::treasury::statement_data(&db, 1, from, to);
     assert_eq!(rows[0].movement, "رصيد سابق");
     assert_eq!(rows[0].balance, Some(5000.0));
     // الرصيد السابق مش وارد ولا منصرف — بيتعرض كرصيد بس
@@ -644,7 +644,7 @@ fn transfer_names_follow_direction() {
     db.treasuries.push(item(1, "درج النقدية", false));
     db.treasuries.push(item(2, "خزينة البنك", false));
     db.treasuries.push(item(3, "خزينة تانية", false));
-    db.transactions.push(sahl_core::model::TreasuryTx {
+    db.transactions.push(baseet_core::model::TreasuryTx {
         no: 1,
         date: "2026-12-03".to_string(),
         from: Some(2),
@@ -652,7 +652,7 @@ fn transfer_names_follow_direction() {
         amount: 500.0,
         notes: String::new(),
     });
-    db.transactions.push(sahl_core::model::TreasuryTx {
+    db.transactions.push(baseet_core::model::TreasuryTx {
         no: 2,
         date: "2026-12-04".to_string(),
         from: Some(1),
@@ -660,15 +660,15 @@ fn transfer_names_follow_direction() {
         amount: 300.0,
         notes: String::new(),
     });
-    assert_eq!(sahl_core::treasury::transfer_in_label(&db, 2, 1), "سحب");
-    assert_eq!(sahl_core::treasury::transfer_in_label(&db, 1, 2), "إيداع");
-    assert_eq!(sahl_core::treasury::transfer_out_label(&db, 1, 3), "تحويل");
-    assert_eq!(sahl_core::treasury::transfer_out_label(&db, 2, 3), "تحويل");
+    assert_eq!(baseet_core::treasury::transfer_in_label(&db, 2, 1), "سحب");
+    assert_eq!(baseet_core::treasury::transfer_in_label(&db, 1, 2), "إيداع");
+    assert_eq!(baseet_core::treasury::transfer_out_label(&db, 1, 3), "تحويل");
+    assert_eq!(baseet_core::treasury::transfer_out_label(&db, 2, 3), "تحويل");
 
     // في كشف درج النقدية: البنك → الدرج وارد باسم «سحب»، والدرج → البنك منصرف باسم «إيداع»
-    let from = sahl_core::text::parse_date("2026-12-01").unwrap();
-    let to = sahl_core::text::parse_date("2026-12-31").unwrap();
-    let rows = sahl_core::treasury::statement_data(&db, 1, from, to);
+    let from = baseet_core::text::parse_date("2026-12-01").unwrap();
+    let to = baseet_core::text::parse_date("2026-12-31").unwrap();
+    let rows = baseet_core::treasury::statement_data(&db, 1, from, to);
     let withdraw = rows.iter().find(|r| r.movement == "سحب").expect("سطر السحب");
     assert_eq!(withdraw.income, Some(500.0));
     // الطرف اللي الفلوس بتخرج منه اسمه «تحويل» دايمًا، والمستقبِل هو اللي بياخد «سحب»/«إيداع»
@@ -683,9 +683,9 @@ fn treasury_opening_row_takes_the_import_day() {
     db.treasuries.push(item(1, "درج النقدية", false));
     db.treasuries[0].opening = 5000.0;
     db.opening_date = Some("2026-12-15".to_string());
-    let from = sahl_core::text::parse_date("2026-12-01").unwrap();
-    let to = sahl_core::text::parse_date("2026-12-31").unwrap();
-    let rows = sahl_core::treasury::statement_data(&db, 1, from, to);
+    let from = baseet_core::text::parse_date("2026-12-01").unwrap();
+    let to = baseet_core::text::parse_date("2026-12-31").unwrap();
+    let rows = baseet_core::treasury::statement_data(&db, 1, from, to);
     assert_eq!(rows[0].movement, "رصيد سابق");
     assert_eq!(rows[0].date, "2026-12-15");
     assert_eq!(rows[0].balance, Some(5000.0));
@@ -804,7 +804,7 @@ fn service_item_is_only_the_existing_services_item() {
 // الحساب الرئيسي بقى بالتعليم مش بالاسم: المعلّم عليه بيكسب، ولو مفيش تعليم نرجع بالاسم
 #[test]
 fn main_account_is_marked_not_named() {
-    use sahl_core::invoice::default_account;
+    use baseet_core::invoice::default_account;
     let mut db = Db::default();
     db.accounts.push(item(1, "الموردون", false));
     db.accounts.push(item(2, "الرئيس", false));

@@ -1,4 +1,4 @@
-// إزالة «سهل»: ملف منفصل (sahl_uninstall.exe) بيتحط جوه مجلد التثبيت وقت التثبيت،
+// إزالة «بسيط»: ملف منفصل (baseet_uninstall.exe) بيتحط جوه مجلد التثبيت وقت التثبيت،
 // وهو اللي بيشاور عليه «البرامج والميزات». نافذة واحدة بستايل المثبت:
 // بتسأل عن البيانات الأول (الافتراضي: الإبقاء عليها)، وبعدين تشيل البرنامج.
 // لو مش شغالة من النسخة المثبتة بترفض وبتقول السبب.
@@ -24,7 +24,7 @@ fn current_paths() -> Result<(std::path::PathBuf, std::path::PathBuf), String> {
 fn uninstaller_info() -> UninstallerInfo {
     match current_paths() {
         Ok((dir, exe)) => UninstallerInfo {
-            installed: sahl_core::install::is_installed_in(&exe),
+            installed: baseet_core::install::is_installed_in(&exe),
             dir: dir.display().to_string(),
         },
         Err(_) => UninstallerInfo {
@@ -39,10 +39,10 @@ fn uninstaller_info() -> UninstallerInfo {
 #[tauri::command]
 fn uninstall_run(keep_data: bool) -> Result<(), String> {
     let (dir, exe) = current_paths()?;
-    if !sahl_core::install::is_installed_in(&exe) {
+    if !baseet_core::install::is_installed_in(&exe) {
         return Err("الإزالة تتم من النسخة المثبَّتة فقط.".into());
     }
-    sahl_core::install::remove_program(&dir, &exe, keep_data)
+    baseet_core::install::remove_program(&dir, &exe, keep_data)
 }
 
 #[tauri::command]
