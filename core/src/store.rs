@@ -17,6 +17,9 @@ use crate::paths::db_path;
 
 // ملف نسخة بداية الجلسة جوه مجلد قاعدة البيانات (بيتشال مع نهاية الجلسة)
 const SESSION_SNAPSHOT: &str = "session-start.db";
+// نسخة ذاكرة الاستيراد وقت الدخول: الترجيع لازم يرجّعها كمان،
+// وإلا الأيام اللي اتستوردت في الجلسة تفضل متعلّمة «مستوردة».
+const SESSION_MATCHING: &str = "session-start-matching.db";
 use crate::settings::{load_settings, NameAccount, NameItem, NamePerson, NamesFile, Settings};
 
 pub struct Store {
@@ -39,6 +42,7 @@ pub struct Store {
     backup_failed_day: std::cell::RefCell<Option<String>>,
     // نسخة قاعدة البيانات وقت تسجيل الدخول (بداية الجلسة) — «لا» في نافذة الإغلاق بترجّعها
     session_snapshot: Option<std::path::PathBuf>,
+    session_matching: Option<std::path::PathBuf>,
     // حصل أي حفظ في الجلسة دي؟ (حتى لو الفواتير اتحفظت)
     session_work: std::cell::Cell<bool>,
 }
@@ -295,6 +299,7 @@ impl Store {
             backup_error: std::cell::RefCell::new(None),
             backup_failed_day: std::cell::RefCell::new(None),
             session_snapshot: None,
+            session_matching: None,
             session_work: std::cell::Cell::new(false),
         };
         // أول ما البرنامج يفتح: نسخة اليوم (لو لسه مفيش نسخة النهارده)
@@ -319,6 +324,14 @@ impl Store {
         self.conn
             .execute(&format!("VACUUM INTO '{}'", p), [])
             .map_err(|e| format!("تعذّر تصدير القاعدة: {}", e))?;
+        Ok(())
+    }
+
+    // تصدير من زرار الإعدادات بس: هو اللي بيعتبر «تم التصدير» قبل التهيئة.
+    // نسخة الجلسة ونسخة الأمان قبل الاستيراد بيستخدموا db_export العادي،
+    // عشان ما يفتحوش شرط «صدّر قبل التهيئة» من غير ما المستخدم يصدّر حاجة.
+    pub fn db_export_for_reset(&mut self, path: &std::path::Path) -> Result<(), String> {
+        self.db_export(path)?;
         self.reset_db_done = true;
         Ok(())
     }
@@ -338,10 +351,14 @@ impl Store {
         db.migrate();
         drop(src);
 
-        // نسخة أمان من القاعدة الحالية قبل ما نستبدلها (لو فشلت بنكمل، الحالية على القرص زي ما هي)
-        let safety = self.safety_copy_before_import();
+        // نسخة أمان من القاعدة الحالية قبل ما نستبدلها. لو فشلت، الاستيراد بيقف:
+        // استبدال الدفتر من غير نسخة رجوع خطر أكبر من إن العملية تتأجل.
+        let safety = self.safety_copy_before_import()?;
 
         self.db = db;
+        // قايمة التراجع بتاعة البيانات القديمة: لو فضلت، أول «تراجع» بعد الاستيراد
+        // بيرجّع القاعدة اللي كانت قبل الاستيراد ويمسح اللي اتنقل.
+        self.undo.clear();
         // جلسة الفواتير من الأول: مسودة شراء ومسودة بيع وظبط الافتراضيات
         let today = chrono::Local::now().format("%Y-%m-%d").to_string();
         self.sess = InvSession::open(&mut self.db, &today);
@@ -354,23 +371,23 @@ impl Store {
         if memory.is_some() {
             msg.push_str("، وذاكرة الاستيراد من matching اتنسخت معاه");
         }
-        if let Some(name) = safety {
-            msg.push_str(&format!("، ونسخة أمان قبل الاستيراد: {}", name));
-        }
+        msg.push_str(&format!("، ونسخة أمان قبل الاستيراد: {}", safety));
         Ok(msg)
     }
 
     // نسخة من القاعدة الحالية جوه مجلد النسخ باسم before-import-<التاريخ>_<الوقت>.
     // بترجع اسم الملف بس (سطر الحالة قصير)، وأي فشل مش بيمنع الاستيراد.
-    fn safety_copy_before_import(&mut self) -> Option<String> {
+    fn safety_copy_before_import(&mut self) -> Result<String, String> {
         let dir = crate::paths::backup_dir();
-        if std::fs::create_dir_all(&dir).is_err() {
-            return None;
-        }
-        let stamp = chrono::Local::now().format("%Y-%m-%d_%H%M").to_string();
-        let name = format!("before-import-{}.db", stamp);
-        let path = dir.join(&name);
-        self.db_export(&path).ok().map(|_| name)
+        std::fs::create_dir_all(&dir)
+            .map_err(|e| format!("تعذّر تجهيز مجلد النسخ الاحتياطية:\n{}\n\n{}", dir.display(), e))?;
+        // الاسم فريد بالثانية، ولو حصل استيرادين في نفس الثانية بنزيد رقم
+        // عشان نسخة أمان ما تتكتبش فوق اللي قبلها
+        let stamp = chrono::Local::now().format("%Y-%m-%d_%H%M%S").to_string();
+        let path = crate::backup::unique_safety_path(&dir, "before-import", &stamp);
+        self.db_export(&path)
+            .map_err(|e| format!("تعذّر عمل نسخة أمان قبل الاستيراد:\n\n{}", e))?;
+        Ok(path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default())
     }
 
     // ذاكرة matching اللي جنب الملف المختار (بالاسم الجديد أو أي اسم قديم، أو أي ملف آخره _matching.db).
@@ -414,6 +431,15 @@ impl Store {
         let _ = std::fs::remove_file(&path);
         self.db_export(&path)?;
         self.session_snapshot = Some(path);
+        // ذاكرة الاستيراد كمان: ملفها جنب القاعدة، وبناخد منها نسخة وقت الدخول
+        let mpath = dir.join(SESSION_MATCHING);
+        let _ = std::fs::remove_file(&mpath);
+        let live = crate::paths::matching_db_path();
+        self.session_matching = if live.is_file() {
+            std::fs::copy(&live, &mpath).ok().map(|_| mpath)
+        } else {
+            None
+        };
         self.session_work.set(false);
         Ok(())
     }
@@ -432,12 +458,29 @@ impl Store {
             return Err("نسخة بداية الجلسة مش موجودة".into());
         }
         self.db_import(&snap)?;
+        // ذاكرة الاستيراد ترجع زي ما كانت وقت الدخول (وإلا أيام الجلسة تفضل «مستوردة»)
+        let target = crate::paths::matching_db_path();
+        match self.session_matching.clone() {
+            Some(m) if m.is_file() => {
+                std::fs::copy(&m, &target)
+                    .map_err(|e| format!("تعذّر إرجاع ذاكرة الاستيراد: {}", e))?;
+                self.matching = crate::matching_db::load_file(&target)?;
+            }
+            _ => {
+                // مكانت في ذاكرة استيراد وقت الدخول: بنشيل اللي اتعمل في الجلسة
+                let _ = crate::matching_db::clear_file(&target);
+                self.matching = Default::default();
+            }
+        }
         self.session_work.set(false);
         Ok(())
     }
 
     pub fn end_session(&mut self) {
         if let Some(p) = self.session_snapshot.take() {
+            let _ = std::fs::remove_file(p);
+        }
+        if let Some(p) = self.session_matching.take() {
             let _ = std::fs::remove_file(p);
         }
         self.session_work.set(false);
@@ -602,6 +645,7 @@ impl Store {
         account: &str,
         current: &str,
         password: &str,
+        is_admin: bool,
     ) -> Result<(), String> {
         let mut a = self.auth_now()?;
         let is_viewer = account == "viewer";
@@ -613,6 +657,11 @@ impl Store {
         if has_pw && (a.admin_hash.is_empty() || !crate::auth::verify_password(&a.admin_hash, current))
         {
             return Err("كلمة المرور الحالية غير صحيحة".to_string());
+        }
+        // مفيش كلمة مرور للمدير أصلًا: مفيش حاجة نتحقق بيها، فالتغيير لازم يكون
+        // من جوه جلسة المدير. من غير الشرط ده أي حد على شاشة الدخول يقدر يعيّن كلمة مرور.
+        if a.admin_hash.is_empty() && !is_admin {
+            return Err(crate::auth::DENIED_NO_LOGIN.to_string());
         }
         if password.is_empty() {
             if is_viewer {

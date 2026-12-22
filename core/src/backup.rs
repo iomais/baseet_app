@@ -66,6 +66,24 @@ pub fn daily(conn: &rusqlite::Connection, dir: &Path, day: &str) -> Result<Optio
     Ok(Some(path))
 }
 
+// مسار فريد لنسخة الأمان: الاسم بالثانية، ولو موجود بالفعل بنزيد -2 و-3…
+// عشان استيرادين ورا بعض ما يكتبوش فوق بعض.
+pub fn unique_safety_path(dir: &Path, prefix: &str, stamp: &str) -> std::path::PathBuf {
+    let mut n = 1u32;
+    loop {
+        let name = if n == 1 {
+            format!("{}-{}.db", prefix, stamp)
+        } else {
+            format!("{}-{}-{}.db", prefix, stamp, n)
+        };
+        let p = dir.join(name);
+        if !p.exists() {
+            return p;
+        }
+        n += 1;
+    }
+}
+
 // اسم الملف: (نسخة أمان؟، اليوم، الوقت)
 fn parse_name(file: &str) -> Option<(bool, String, String)> {
     let stem = file.strip_suffix(".db")?;
@@ -76,7 +94,13 @@ fn parse_name(file: &str) -> Option<(bool, String, String)> {
     };
     match rest.split_once('_') {
         Some((day, time)) => {
-            if day.len() == 10 && time.len() == 4 && time.chars().all(|c| c.is_ascii_digit()) {
+            // الوقت ٤ خانات (ساعة:دقيقة) أو ٦ (ساعة:دقيقة:ثانية) لنُسخ الأمان الجديدة،
+            // ولو الاسم عليه رقم زيادة من التكرار (-2) بنشيله قبل القراءة
+            let time = time.split('-').next().unwrap_or(time);
+            if day.len() == 10
+                && (time.len() == 4 || time.len() == 6)
+                && time.chars().all(|c| c.is_ascii_digit())
+            {
                 Some((safety, day.to_string(), format!("{}:{}", &time[0..2], &time[2..4])))
             } else {
                 None

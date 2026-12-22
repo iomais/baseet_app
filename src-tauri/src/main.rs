@@ -630,6 +630,8 @@ fn export_account_xlsx(
 #[tauri::command]
 fn db_export(state: State<AppState>) -> Result<String, String> {
     require_admin(&state)?;
+    // التصدير من الإعدادات هو اللي بيفتح شرط «صدّر قبل التهيئة»
+    let _ = &state;
     let Some(path) = with_dir(
         rfd::FileDialog::new()
             .set_title("تصدير قاعدة البيانات")
@@ -643,7 +645,7 @@ fn db_export(state: State<AppState>) -> Result<String, String> {
     };
     remember_dir(true, &path);
     let mut s = lock(&state)?;
-    s.db_export(&path)?;
+    s.db_export_for_reset(&path)?;
     Ok("تم التصدير".to_string())
 }
 
@@ -879,7 +881,8 @@ fn auth_set_password(
     current: String,
     password: String,
 ) -> Result<(), String> {
-    lock(&state)?.auth_set_password(&account, &current, &password)
+    let is_admin = current_role(&state) == Some(Role::Admin);
+    lock(&state)?.auth_set_password(&account, &current, &password, is_admin)
 }
 
 // زرار «إظهار الكيبورد»: بيفتح كيبورد ويندوز اللي على الشاشة

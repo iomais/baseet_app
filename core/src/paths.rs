@@ -28,6 +28,13 @@ pub const BACKUP_DIR: &str = "backups";
 // مجلد البرنامج = مجلد ملف التشغيل نفسه. المسارات مبنية عليه، مش على مجلد التشغيل،
 // عشان اختصار على سطح المكتب بـ"بدء التشغيل" مختلف ما يفتحش دفتر تاني فاضي.
 pub fn app_dir() -> PathBuf {
+    // للاختبارات بس: مجلد تطبيق مؤقت بدل مجلد ملف التشغيل
+    if let Some(v) = std::env::var_os("BASEET_APP_DIR") {
+        let p = PathBuf::from(v);
+        if !p.as_os_str().is_empty() {
+            return p;
+        }
+    }
     std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(|d| d.to_path_buf()))
