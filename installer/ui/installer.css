@@ -128,8 +128,9 @@ html, body {
   opacity: 1;
 }
 
-/* وقت ما الأيقونة المسحوبة تبقى فوق المجلد: تخف شوية عشان فتح المجلد والورقة يبانوا تحتها */
-.install-appicon.install-ghost.over-target { opacity: .5; }
+/* وقت ما الأيقونة المسحوبة تبقى فوق المجلد: تختفي خالص (هي نسخة من اللي في الإيد)
+   عشان فتح المجلد والورقة يبانوا هما، وترجع تظهر أول ما المؤشر يبعد */
+.install-appicon.install-ghost.over-target { opacity: 0; }
 
 /* فولدر «التطبيقات»: صورة واحدة مقفولة، وبس بتكبر شوية لما الأيقونة تقرّب منه */
 .install-folder {
@@ -165,7 +166,7 @@ html, body {
 .install-folder #front { transform: translateY(0); }
 /* الورقة وقت الفتح: الـ SVG بيرفعها 48 وحدة بس (حوالي 8px عند 84px) وده مش بيبان
    وقت السحب لأن الأيقونة المسحوبة بتغطي المجلد، فبنرفعها أكتر شوية (80 وحدة) */
-#install-apps.hot #document { transform: translateY(-80px); }
+#install-apps.hot #document { transform: translateY(-170px); }
 #install-apps.hot #front { transform: translateY(28px); }
 
 /* خط أسماء الأيقونتين بس (بسيط / التطبيقات) */
