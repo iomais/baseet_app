@@ -29,10 +29,16 @@ struct InstallerInfo {
     size: u64,
 }
 
+// إصدار الحزمة اللي جوه المثبت. لو المانيفست مش موجود (حزمة قديمة) بنرجع لإصدار المثبت نفسه.
+fn payload_version(app: &tauri::AppHandle) -> String {
+    baseet_core::install::payload_version(PAYLOAD)
+        .unwrap_or_else(|| app.package_info().version.to_string())
+}
+
 #[tauri::command]
 fn installer_info(app: tauri::AppHandle) -> InstallerInfo {
     InstallerInfo {
-        version: app.package_info().version.to_string(),
+        version: payload_version(&app),
         target: baseet_core::install::target_dir()
             .map(|p| p.display().to_string())
             .unwrap_or_default(),
@@ -43,13 +49,13 @@ fn installer_info(app: tauri::AppHandle) -> InstallerInfo {
 // حالة التثبيت قبل أي كتابة: تثبيت أول مرة / تحديث / نفس النسخة / أحدث متثبتة
 #[tauri::command]
 fn install_check(app: tauri::AppHandle) -> baseet_core::install::InstallDecision {
-    baseet_core::install::check_install(&app.package_info().version.to_string())
+    baseet_core::install::check_install(&payload_version(&app))
 }
 
 #[tauri::command]
 fn install_run(app: tauri::AppHandle) -> Result<baseet_core::install::InstallReport, String> {
     let target = baseet_core::install::target_dir().ok_or("تعذّر العثور على مجلد البرامج على الجهاز")?;
-    let version = app.package_info().version.to_string();
+    let version = payload_version(&app);
     let mut progress = |pct: u8, step: &str| {
         LAST_PCT.store(pct, Ordering::Relaxed);
         let _ = app.emit(

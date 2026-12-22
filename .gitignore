@@ -2,3 +2,6 @@
 /core/target
 /src-tauri/target
 /tools/sahl_passwords/target
+
+# ملفات بايثون المؤقتة
+__pycache__/

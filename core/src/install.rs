@@ -99,6 +99,23 @@ fn registry_version() -> Option<String> {
     None
 }
 
+// إصدار البرنامج اللي جوه حزمة المثبت: بيتقرا من manifest.json اللي جوه الحزمة،
+// عشان المثبت يقارن ويُسجّل نفس إصدار البرنامج اللي هو شايله بالظبط.
+pub fn payload_version(payload: &[u8]) -> Option<String> {
+    use std::io::Read;
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(payload)).ok()?;
+    let mut entry = zip.by_name("manifest.json").ok()?;
+    let mut text = String::new();
+    entry.read_to_string(&mut text).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&text).ok()?;
+    let s = v.get("version")?.as_str()?.trim().to_string();
+    if s.is_empty() {
+        None
+    } else {
+        Some(s)
+    }
+}
+
 pub fn installed_version() -> Option<String> {
     let v = registry_version()?;
     let v = v.trim().to_string();

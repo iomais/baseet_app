@@ -5,7 +5,8 @@
 
 - بيبني ملف الإزالة (uninstaller) أول حاجة.
 - بيجمع: baseet_desktop.exe + ملفات الواجهة + baseet_uninstall.exe + manifest.json.
-- بيقرا الإصدار من src-tauri/Cargo.toml، وبيتأكد إن إصدارات المثبت والإزالة زي بعض.
+- بيحسب رقم الإصدار الجديد (0.6.<عدد الكوميتات>) وبيحطه في ملفات الإعداد،
+  وبيتأكد إن البرنامج والمثبت والإزالة شايلين نفس الرقم.
 - المخرج: installer/payload.zip
 """
 
@@ -23,6 +24,9 @@ import os
 import re
 import subprocess
 import zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import set_build_version  # noqa: E402  (نفس المجلد)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_CARGO = os.path.join(ROOT, "src-tauri", "Cargo.toml")
@@ -46,6 +50,10 @@ def version_of(path):
 
 
 def main():
+    # رقم البناء بيتحسب هنا وبينكتب في ملفات الإعداد التلاتة، فالمثبت الجديد
+    # دايمًا أعلى من المتثبت — من غير أي رقم يتكتب بإيد
+    build_ver = set_build_version.apply()
+
     app_ver = version_of(APP_CARGO)
     inst_ver = version_of(INST_CARGO)
     uninst_ver = version_of(UNINST_CARGO)
@@ -55,6 +63,13 @@ def main():
     if app_ver != inst_ver or app_ver != uninst_ver:
         print("الإصدارات مش متطابقة: البرنامج %s / المثبت %s / الإزالة %s" % (app_ver, inst_ver, uninst_ver))
         return 1
+
+    # الإعدادات التلاتة لازم تشيل رقم البناء نفسه، وإلا المثبت هيقارن برقم غلط
+    for conf in set_build_version.CONFIGS:
+        got = set_build_version.conf_version(conf)
+        if got != build_ver:
+            print("إصدار %s هو %s مش %s" % (os.path.relpath(conf, ROOT), got, build_ver))
+            return 1
     if not os.path.isfile(APP_EXE):
         print("ملف التشغيل المبني مش موجود: %s" % APP_EXE)
         return 1
@@ -82,7 +97,7 @@ def main():
         print("مفيش ملفات واجهة في: %s" % UI_DIR)
         return 1
 
-    manifest = {"version": app_ver, "files": [rel for _, rel in entries]}
+    manifest = {"version": build_ver, "files": [rel for _, rel in entries]}
     if os.path.exists(OUT):
         os.remove(OUT)
     with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
@@ -91,7 +106,7 @@ def main():
         z.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False))
 
     size = os.path.getsize(OUT)
-    print("payload: %s — %.1f ميجا — %d ملف — الإصدار %s" % (OUT, size / 1048576.0, len(entries) + 1, app_ver))
+    print("payload: %s — %.1f ميجا — %d ملف — الإصدار %s" % (OUT, size / 1048576.0, len(entries) + 1, build_ver))
     return 0
 
 
