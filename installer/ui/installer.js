@@ -61,10 +61,7 @@ function wireDrag() {
   icon.addEventListener('pointermove', (e) => {
     if (!active) return;
     moveGhost(e.clientX, e.clientY);
-    const over = overFolder(e.clientX, e.clientY);
-    folder.classList.toggle('hot', over);
-    // الأيقونة المسحوبة تخف فوق المجلد، وإلا بتغطي فتح المجلد والورقة اللي بتطلع
-    if (ghost) ghost.classList.toggle('over-target', over);
+    folder.classList.toggle('hot', overFolder(e.clientX, e.clientY));
   });
 
   icon.addEventListener('pointerup', (e) => {
