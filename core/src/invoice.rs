@@ -793,6 +793,29 @@ impl InvSession {
         Ok(())
     }
 
+    // «تفريغ الحقول»: في فاتورة جديدة بنفضي السطور ونرجّع الترويسة للافتراضي.
+    // الفاتورة المحفوظة مالهاش تفريغ — اللي بيشيلها هو «حذف الفاتورة».
+    pub fn clear(&mut self, db: &mut Db) {
+        let saved = db
+            .invoices
+            .get(self.cur)
+            .map(|i| i.saved && !i.draft)
+            .unwrap_or(true);
+        if saved {
+            return;
+        }
+        self.discard(db);
+        let date = self.session_date.clone();
+        if let Some(inv) = db.invoices.get_mut(self.cur) {
+            inv.lines.clear();
+            inv.notes.clear();
+            inv.credit = false;
+            inv.date = date;
+        }
+        self.undo.clear();
+        fix_defaults(db, self.cur);
+    }
+
     pub fn switch_kind(&mut self, db: &mut Db, kind: u8) {
         self.discard(db);
         let kind = if kind == 1 { 1u8 } else { 0u8 };

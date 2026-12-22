@@ -155,7 +155,7 @@ fn cash_salary_shows_as_balanced_line() {
     assert_eq!(st.rows.len(), 2);
     assert_eq!(st.rows[0].movement, "رصيد افتتاحي");
     assert_eq!(st.rows[0].balance, "0");
-    assert_eq!(st.rows[1].movement, "فاتورة شراء رقم 20 (نقدي — استحقاق ودفع)");
+    assert_eq!(st.rows[1].movement, "فاتورة شراء رقم 20");
     assert_eq!(st.rows[1].debit, "3,000");
     assert_eq!(st.rows[1].credit, "3,000");
     assert_eq!(st.rows[1].balance, "0");
@@ -203,8 +203,12 @@ fn all_accounts_statement_combines_every_sub() {
     assert_eq!(all.opening_text, "-300");
     // الحركات: سطرين لكل فاتورة + سطر الافتتاحي
     let moves: Vec<&str> = all.rows.iter().map(|r| r.movement.as_str()).collect();
-    assert!(moves.iter().any(|m| m.contains("تاجر أ")), "اسم الحساب في البيان");
-    assert!(moves.iter().any(|m| m.contains("تاجر ب")), "اسم الحساب في البيان");
+    // البيان بقى «فاتورة شراء رقم X» بس — اسم الحساب انتقل لعمود «الحساب»
+    assert!(moves.iter().all(|m| !m.contains("تاجر")), "مفيش اسم حساب في البيان");
+    let who: Vec<&str> = all.rows.iter().map(|r| r.account.as_str()).collect();
+    assert!(who.iter().any(|m| m.contains("تاجر أ")), "اسم الحساب في عمود الحساب");
+    assert!(who.iter().any(|m| m.contains("تاجر ب")), "اسم الحساب في عمود الحساب");
+    assert!(all.multi, "الكشف فيه أكتر من حساب");
     // الرصيد = -300 + (-1000) + (-300) = -1600 (له)، لأن فواتير الشراء الآجلة دائن
     assert_eq!(all.balance, -1600.0);
 

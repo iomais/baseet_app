@@ -64,7 +64,7 @@ function renderAccounts() {
   acLoad();
 }
 
-// تاجات الحسابات الفرعية بشكل TagChip: + في غير المختار، × في المختار، والاسم في وسط التاج
+// تاجات الحسابات: تاج «الكل» + تاج لكل فرع، والضغط على التاج يفلتر الكشف
 function renderChips() {
   const wrap = el('acc-chips');
   wrap.textContent = '';
@@ -75,35 +75,57 @@ function renderChips() {
     acState.cur = { acc: 0, sub: 0 };
     return;
   }
-  wrap.hidden = false;
   const subs = acSubs();
-  el('acc-chips-empty').hidden = subs.length > 0;
+  // حساب رئيسي مالوش فروع: مفيش تاجات، والكشف بيعرض حركاته هو
+  if (!subs.length) {
+    wrap.hidden = true;
+    el('acc-chips-empty').hidden = true;
+    acState.cur = { acc: acState.main, sub: 0 };
+    return;
+  }
+  wrap.hidden = false;
+  el('acc-chips-empty').hidden = true;
 
-  const valid = acState.cur && subs.some((r) => r.sub === acState.cur.sub);
-  if (subs.length && !valid) acState.cur = { acc: subs[0].acc, sub: subs[0].sub };
-  if (!subs.length) acState.cur = null;
+  // الحساب المفتوح لازم يكون تابع للحساب الرئيسي المختار؛ غير كده نرجع لـ«الكل»
+  const validSub = acState.cur && acState.cur.acc === acState.main && subs.some((r) => r.sub === acState.cur.sub);
+  const onAll = !validSub;
+  acState.cur = { acc: acState.main, sub: validSub ? acState.cur.sub : 0 };
 
-  subs.forEach((r) => {
-    const on = acState.cur && acState.cur.sub === r.sub;
+  const addChip = (label, on, title, pick) => {
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.className = 'tag-chip' + (on ? ' on' : '');
-    chip.title = on ? 'الحساب المفتوح حاليًا' : 'اضغط لعرض كشف الحساب';
+    chip.title = title;
     const name = document.createElement('span');
     name.className = 'tag-name';
-    name.textContent = r.sub_name;
+    name.textContent = label;
     const sign = document.createElement('span');
     sign.className = 'sign';
     sign.innerHTML = chipSignSvg(on);
     chip.appendChild(name);
     chip.appendChild(sign);
     chip.addEventListener('click', () => {
-      if (acState.cur && acState.cur.sub === r.sub) return;
-      acState.cur = { acc: r.acc, sub: r.sub };
+      if (on) return;
+      pick();
       renderChips();
       acLoad();
     });
     wrap.appendChild(chip);
+  };
+
+  addChip('الكل', onAll, 'الحساب الرئيسي مع كل فروعه', () => {
+    acState.cur = { acc: acState.main, sub: 0 };
+  });
+  subs.forEach((r) => {
+    const on = acState.cur.sub === r.sub;
+    addChip(
+      r.sub_name,
+      on,
+      on ? 'الحساب المفتوح حاليًا' : 'اضغط لعرض كشف الحساب',
+      () => {
+        acState.cur = { acc: r.acc, sub: r.sub };
+      }
+    );
   });
 }
 
@@ -145,10 +167,10 @@ function renderAccountStmt(dto) {
   setDateField('acc-from', dto.from);
   setDateField('acc-to', dto.to);
   el('acc-stmt-title').textContent = 'كشف حساب: ' + dto.title;
-  // السداد والتحصيل بيحصلوا على حساب فرعي واحد، فمش متاحين في «كل الحسابات»
-  const onAll = !!(acState.cur && acState.cur.acc === 0);
-  el('acc-pay').disabled = onAll;
-  el('acc-collect').disabled = onAll;
+  // السداد والتحصيل بيحصلوا على حساب فرعي واحد، فمش متاحين في «كل الحسابات» ولا على حساب رئيسي لوحده
+  const onOne = !!(acState.cur && acState.cur.acc !== 0 && acState.cur.sub !== 0);
+  el('acc-pay').disabled = !onOne;
+  el('acc-collect').disabled = !onOne;
 
   const body = el('acc-stmt-rows');
   body.textContent = '';
@@ -156,16 +178,20 @@ function renderAccountStmt(dto) {
     const tr = document.createElement('tr');
     const isOpening = r.inv === -1 && r.tx === -1;
     if (isOpening) tr.className = 'opening';
-    const cells = [r.date, r.movement, r.debit, r.credit, r.balance];
-    cells.forEach((value, i) => {
+    const cells = [
+      { v: r.date, cls: 'c-date' },
+      { v: r.movement, cls: 'c-item', role: 'mov' },
+      { v: r.account, cls: 'c-acc2', role: 'acc' },
+      { v: r.treasury, cls: 'c-tre' },
+      { v: r.notes, cls: 'c-note' },
+      { v: r.debit, cls: 'c-num' },
+      { v: r.credit, cls: 'c-num' },
+      { v: r.balance, cls: 'c-num' + (r.neg ? ' neg' : '') },
+    ];
+    cells.forEach((c) => {
       const td = document.createElement('td');
-      td.textContent = value || '';
-      if (i === 0) td.className = 'c-date';
-      else if (i === 1) td.className = 'c-item';
-      else {
-        td.className = 'c-num';
-        if (i === 4 && r.neg) td.className = 'c-num neg';
-      }
+      td.textContent = c.v || '';
+      td.className = c.cls;
       td.classList.add('pickable');
       td.addEventListener('click', () => {
         body.querySelectorAll('td.picked').forEach((x) => x.classList.remove('picked'));
@@ -173,17 +199,21 @@ function renderAccountStmt(dto) {
         td.classList.add('picked');
         tr.classList.add('sel-row');
       });
+      // نقرتان على خلية «الحساب» تفتح كشف الحساب ده لوحده
+      if (c.role === 'acc' && r.acc) {
+        td.classList.add('acc-link');
+        td.title = 'نقرتان تفتحان كشف الحساب';
+        td.addEventListener('dblclick', () => acOpenAccount(r.acc, r.sub || 0));
+      } else if (r.tx !== -1) {
+        td.title = 'نقرة تحدد الخانة • نقرتان تفتحان الحركة';
+        td.addEventListener('dblclick', () => openTxRow(r.tx));
+      } else if (typeof r.inv === 'number' && r.inv >= 0) {
+        td.title = 'نقرة تحدد الخانة • نقرتان تفتحان الفاتورة';
+        td.addEventListener('dblclick', () => openInvoiceAt(r.inv));
+      }
       tr.appendChild(td);
     });
-    if (r.tx !== -1) {
-      tr.classList.add('clickable');
-      tr.title = 'نقرة تحدد الخانة • نقرتان تفتحان الحركة';
-      tr.addEventListener('dblclick', () => openTxRow(r.tx));
-    } else if (typeof r.inv === 'number' && r.inv >= 0) {
-      tr.classList.add('clickable');
-      tr.title = 'نقرة تحدد الخانة • نقرتان تفتحان الفاتورة';
-      tr.addEventListener('dblclick', () => openInvoiceAt(r.inv));
-    }
+    if (r.tx !== -1 || (typeof r.inv === 'number' && r.inv >= 0)) tr.classList.add('clickable');
     body.appendChild(tr);
   });
 
@@ -193,6 +223,17 @@ function renderAccountStmt(dto) {
   const total = el('acc-stmt-total');
   total.textContent = dto.balance_text;
   total.className = 'total-value ' + (dto.side === 'له' ? 'neg' : dto.side === 'عليه' ? 'pos' : '');
+}
+
+// فتح كشف حساب من عمود «الحساب»: نفس اللي بيحصل لما الكومبو يتغيّر للحساب ده
+function acOpenAccount(acc, sub) {
+  if (!acc) return;
+  acState.main = acc;
+  acState.cur = { acc, sub: sub || 0 };
+  const sel = el('acc-main');
+  if (sel) sel.value = String(acc);
+  renderChips();
+  acLoad();
 }
 
 // سداد: من الخزينة للحساب (إحنا بندفع له) أو من الحساب للخزينة (بنحصّل منه)

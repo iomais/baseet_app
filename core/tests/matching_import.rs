@@ -659,10 +659,10 @@ fn transfer_names_follow_direction() {
         amount: 300.0,
         notes: String::new(),
     });
-    assert_eq!(sahl_core::treasury::transfer_label(&db, 2, 1), "سحب");
-    assert_eq!(sahl_core::treasury::transfer_label(&db, 1, 2), "إيداع");
-    assert_eq!(sahl_core::treasury::transfer_label(&db, 1, 3), "تحويل");
-    assert_eq!(sahl_core::treasury::transfer_label(&db, 2, 3), "تحويل");
+    assert_eq!(sahl_core::treasury::transfer_in_label(&db, 2, 1), "سحب");
+    assert_eq!(sahl_core::treasury::transfer_in_label(&db, 1, 2), "إيداع");
+    assert_eq!(sahl_core::treasury::transfer_out_label(&db, 1, 3), "تحويل");
+    assert_eq!(sahl_core::treasury::transfer_out_label(&db, 2, 3), "تحويل");
 
     // في كشف درج النقدية: البنك → الدرج وارد باسم «سحب»، والدرج → البنك منصرف باسم «إيداع»
     let from = sahl_core::text::parse_date("2026-12-01").unwrap();

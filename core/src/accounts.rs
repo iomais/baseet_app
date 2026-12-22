@@ -175,6 +175,15 @@ pub struct AccountStmtRow {
     pub serial: usize,
     pub date: String,
     pub movement: String,
+    // هوية السطر: الحساب الرئيسي والفرعي (sub = 0 يعني الحساب الرئيسي نفسه)
+    pub acc: u32,
+    pub sub: u32,
+    // عمود «الحساب» في الشاشة (فاضي لما الكشف يبقى على حساب واحد)
+    pub account: String,
+    // عمود «الخزينة»
+    pub treasury: String,
+    // عمود «الملاحظات»
+    pub notes: String,
     pub debit: String,
     pub credit: String,
     pub balance: String,
@@ -198,6 +207,8 @@ pub struct AccountStmt {
     pub debit_total_text: String,
     pub credit_total: f64,
     pub credit_total_text: String,
+    // أكتر من حساب في الكشف؟ (وضع «كل الحسابات» أو حساب رئيسي مع فروعه)
+    pub multi: bool,
 }
 
 struct Ev {
@@ -205,6 +216,11 @@ struct Ev {
     order: u8,
     no: u32,
     movement: String,
+    acc: u32,
+    sub: u32,
+    account: String,
+    treasury: String,
+    notes: String,
     debit: f64,
     credit: f64,
     inv: i32,
@@ -225,112 +241,157 @@ fn counterpart_text(db: &Db, ep: Ep) -> String {
     }
 }
 
+fn treasury_label(db: &Db, id: Option<u32>) -> String {
+    crate::lists::name_of(&db.treasuries, id)
+}
+
+// رصيد افتتاحي للحساب الرئيسي نفسه (sub = 0)
+fn root_opening(db: &Db, acc: u32) -> f64 {
+    db.accounts
+        .iter()
+        .find(|a| a.id == acc)
+        .map(|a| a.opening)
+        .unwrap_or(0.0)
+}
+
 pub fn account_statement(db: &Db, acc: u32, sub: u32, from: &str, to: &str) -> Result<AccountStmt, String> {
     let f = parse_date(from).ok_or("تاريخ البداية غير صحيح")?;
     let t = parse_date(to).ok_or("تاريخ النهاية غير صحيح")?;
     // acc = 0 و sub = 0 معناها كشف كل الحسابات مع بعض (الافتراضي لما تفتح الشاشة)
     let all = acc == 0 && sub == 0;
+    // (حساب رئيسي، حساب فرعي) و sub = 0 معناها الحساب الرئيسي نفسه
     let mut targets: Vec<(u32, u32)> = Vec::new();
     if all {
         for a in &db.accounts {
+            targets.push((a.id, 0));
+            for s in &a.subs {
+                targets.push((a.id, s.id));
+            }
+        }
+    } else if sub == 0 {
+        // حساب رئيسي مختار: بيظهر هو نفسه + كل فروعه
+        if let Some(a) = db.accounts.iter().find(|a| a.id == acc) {
+            targets.push((a.id, 0));
             for s in &a.subs {
                 targets.push((a.id, s.id));
             }
         }
     } else {
+        // حساب فرعي واحد
         targets.push((acc, sub));
     }
+    let multi = targets.len() > 1;
     let mut evs: Vec<Ev> = Vec::new();
 
     for (ta, ts) in &targets {
-    let ep = Ep::Per(*ta, *ts);
-    // في كشف «كل الحسابات» بنحط اسم الحساب في أول البيان عشان تعرف السطر لأي حساب
-    let who = if all { account_text(&db.accounts, Some(*ta), Some(*ts)) } else { String::new() };
-    let mv = |m: String| if all { format!("{} — {}", who, m) } else { m };
+        let ep = Ep::Per(*ta, *ts);
+        let who = account_text(&db.accounts, Some(*ta), if *ts == 0 { None } else { Some(*ts) });
 
-    for (pos, inv) in db.invoices.iter().enumerate() {
-        if !inv.saved {
-            continue;
-        }
-        if inv.account != Some(*ta) || inv.sub != Some(*ts) {
-            continue;
-        }
-        let Some(d) = parse_date(&inv.date) else { continue };
-        let total: f64 = inv.lines.iter().map(|l| l.qty * l.price).sum();
-        let sale = inv.kind == 1;
-        let kind = if sale { "بيع" } else { "شراء" };
-        // الفاتورة الآجلة بتزيد الرصيد (بيع = عليه، شراء = له).
-        // الفاتورة النقدية مدفوعة خلاص فمش بتغيّر الرصيد، بس بتظهر في الكشف
-        // كسطر متوازن: دائن (الاستحقاق) ومدين (الدفع النقدي) بنفس المبلغ.
-        let (debit, credit, movement) = if inv.credit {
-            if sale {
-                (total, 0.0, format!("فاتورة {} رقم {} (آجل)", kind, inv.no))
-            } else {
-                (0.0, total, format!("فاتورة {} رقم {} (آجل)", kind, inv.no))
+        for (pos, inv) in db.invoices.iter().enumerate() {
+            if !inv.saved {
+                continue;
             }
-        } else {
-            (
-                total,
-                total,
-                format!("فاتورة {} رقم {} (نقدي — استحقاق ودفع)", kind, inv.no),
-            )
-        };
-        // لو السند اتخصّص على الفاتورة، بنكتب السداد جنب سطر الفاتورة
-        let settle = crate::treasury::settlement_text(db, inv.no);
-        let movement = if settle.is_empty() {
-            movement
-        } else {
-            format!("{} — {}", movement, settle)
-        };
-        evs.push(Ev {
-            date: d,
-            order: if sale { 1 } else { 2 },
-            no: inv.no,
-            movement: mv(movement),
-            debit,
-            credit,
-            inv: pos as i32,
-            tx: -1,
-        });
-    }
-
-    for tx in &db.person_tx {
-        let Some(d) = parse_date(&tx.date) else { continue };
-        let (fe, te) = (tx.from_ep(), tx.to_ep());
-        // سند صرف/قبض بيظهر في كشف الحساب بمصدره ورقمه
-        let voucher = crate::treasury::voucher_label(tx);
-        if te == ep {
+            if inv.account != Some(*ta) {
+                continue;
+            }
+            let want_sub = if *ts == 0 { None } else { Some(*ts) };
+            if inv.sub != want_sub {
+                continue;
+            }
+            let Some(d) = parse_date(&inv.date) else { continue };
+            let total: f64 = inv.lines.iter().map(|l| l.qty * l.price).sum();
+            let sale = inv.kind == 1;
+            let kind = if sale { "بيع" } else { "شراء" };
+            // البيان في شاشة الحسابات: «فاتورة شراء رقم X» بس — من غير اسم حساب
+            // ومن غير «نقدي/آجل». الفاتورة النقدية بتظهر كسطر متوازن (مدين = دائن).
+            let (debit, credit) = if inv.credit {
+                if sale {
+                    (total, 0.0)
+                } else {
+                    (0.0, total)
+                }
+            } else {
+                (total, total)
+            };
+            let mut movement = format!("فاتورة {} رقم {}", kind, inv.no);
+            // لو السند اتخصّص على الفاتورة، بنكتب السداد جنب سطر الفاتورة
+            let settle = crate::treasury::settlement_text(db, inv.no);
+            if !settle.is_empty() {
+                movement = format!("{} — {}", movement, settle);
+            }
             evs.push(Ev {
                 date: d,
-                order: 3,
-                no: tx.no,
-                movement: mv(match &voucher {
-                    Some(v) => format!("{} — من {}", v, counterpart_text(db, fe)),
-                    None => format!("سداد للحساب — من {}", counterpart_text(db, fe)),
-                }),
-                debit: tx.amount,
-                credit: 0.0,
-                inv: -1,
-                tx: tx.no as i32,
+                order: if sale { 1 } else { 2 },
+                no: inv.no,
+                movement,
+                acc: *ta,
+                sub: *ts,
+                account: who.clone(),
+                treasury: treasury_label(db, inv.treasury),
+                notes: inv.notes.clone(),
+                debit,
+                credit,
+                inv: pos as i32,
+                tx: -1,
             });
         }
-        if fe == ep {
-            evs.push(Ev {
-                date: d,
-                order: 3,
-                no: tx.no,
-                movement: mv(match &voucher {
-                    Some(v) => format!("{} — إلى {}", v, counterpart_text(db, te)),
-                    None => format!("تحصيل من الحساب — إلى {}", counterpart_text(db, te)),
-                }),
-                debit: 0.0,
-                credit: tx.amount,
-                inv: -1,
-                tx: tx.no as i32,
-            });
-        }
-    }
 
+        // السندات بتتخصّص على حساب فرعي دايمًا، فمفيش سندات على الحساب الرئيسي نفسه
+        if *ts == 0 {
+            continue;
+        }
+
+        for tx in &db.person_tx {
+            let Some(d) = parse_date(&tx.date) else { continue };
+            let (fe, te) = (tx.from_ep(), tx.to_ep());
+            let voucher = crate::treasury::voucher_label(tx);
+            if te == ep {
+                evs.push(Ev {
+                    date: d,
+                    order: 3,
+                    no: tx.no,
+                    movement: match &voucher {
+                        Some(v) => format!("{} — من {}", v, counterpart_text(db, fe)),
+                        None => format!("سداد للحساب — من {}", counterpart_text(db, fe)),
+                    },
+                    acc: *ta,
+                    sub: *ts,
+                    account: who.clone(),
+                    treasury: match fe {
+                        Ep::Tr(x) => treasury_label(db, Some(x)),
+                        Ep::Per(_, _) => String::new(),
+                    },
+                    notes: tx.notes.clone(),
+                    debit: tx.amount,
+                    credit: 0.0,
+                    inv: -1,
+                    tx: tx.no as i32,
+                });
+            }
+            if fe == ep {
+                evs.push(Ev {
+                    date: d,
+                    order: 3,
+                    no: tx.no,
+                    movement: match &voucher {
+                        Some(v) => format!("{} — إلى {}", v, counterpart_text(db, te)),
+                        None => format!("تحصيل من الحساب — إلى {}", counterpart_text(db, te)),
+                    },
+                    acc: *ta,
+                    sub: *ts,
+                    account: who.clone(),
+                    treasury: match te {
+                        Ep::Tr(x) => treasury_label(db, Some(x)),
+                        Ep::Per(_, _) => String::new(),
+                    },
+                    notes: tx.notes.clone(),
+                    debit: 0.0,
+                    credit: tx.amount,
+                    inv: -1,
+                    tx: tx.no as i32,
+                });
+            }
+        }
     }
 
     evs.sort_by(|a, b| {
@@ -340,7 +401,10 @@ pub fn account_statement(db: &Db, acc: u32, sub: u32, from: &str, to: &str) -> R
             .then(a.no.cmp(&b.no))
     });
 
-    let opening: f64 = targets.iter().map(|(a, s)| sub_opening(db, *a, *s)).sum();
+    let opening: f64 = targets
+        .iter()
+        .map(|(a, s)| if *s == 0 { root_opening(db, *a) } else { sub_opening(db, *a, *s) })
+        .sum();
     let before: f64 = evs
         .iter()
         .filter(|e| e.date < f)
@@ -352,6 +416,11 @@ pub fn account_statement(db: &Db, acc: u32, sub: u32, from: &str, to: &str) -> R
         serial: 0,
         date: fmt_date(&f.to_string()),
         movement: "رصيد افتتاحي".to_string(),
+        acc: 0,
+        sub: 0,
+        account: String::new(),
+        treasury: String::new(),
+        notes: String::new(),
         debit: if balance > 0.005 { fmt_money(balance) } else { String::new() },
         credit: if balance < -0.005 { fmt_money(-balance) } else { String::new() },
         balance: fmt_money(balance.abs()),
@@ -370,6 +439,11 @@ pub fn account_statement(db: &Db, acc: u32, sub: u32, from: &str, to: &str) -> R
             serial,
             date: fmt_date(&e.date.to_string()),
             movement: e.movement.clone(),
+            acc: e.acc,
+            sub: e.sub,
+            account: if multi { e.account.clone() } else { String::new() },
+            treasury: e.treasury.clone(),
+            notes: e.notes.clone(),
             debit: money(e.debit),
             credit: money(e.credit),
             balance: fmt_money(balance.abs()),
@@ -380,12 +454,16 @@ pub fn account_statement(db: &Db, acc: u32, sub: u32, from: &str, to: &str) -> R
         serial += 1;
     }
 
+    let title = if all {
+        "كل الحسابات".to_string()
+    } else if sub == 0 {
+        account_text(&db.accounts, Some(acc), None)
+    } else {
+        account_text(&db.accounts, Some(acc), Some(sub))
+    };
+
     Ok(AccountStmt {
-        title: if all {
-            "كل الحسابات".to_string()
-        } else {
-            account_text(&db.accounts, Some(acc), Some(sub))
-        },
+        title,
         from: f.to_string(),
         to: t.to_string(),
         opening_text: fmt_money(opening),
@@ -397,6 +475,7 @@ pub fn account_statement(db: &Db, acc: u32, sub: u32, from: &str, to: &str) -> R
         debit_total_text: fmt_money(sum_debit.abs()),
         credit_total: sum_credit,
         credit_total_text: fmt_money(sum_credit.abs()),
+        multi,
     })
 }
 

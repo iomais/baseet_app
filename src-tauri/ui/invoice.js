@@ -316,6 +316,10 @@ function updateSaveState() {
   pill.textContent = dirty ? 'غير محفوظة' : 'محفوظة';
   pill.classList.toggle('is-dirty', !!dirty);
   el('inv-save').disabled = v.lines.length === 0 || subRequired() || (v.saved && !dirty);
+  // في فاتورة جديدة الزرار الشمال «تفريغ الحقول»، وفي المحفوظة «حذف الفاتورة»
+  const clearBtn = el('inv-clear');
+  if (clearBtn) clearBtn.hidden = !!v.saved;
+  el('inv-delete').hidden = !v.saved;
 }
 
 // ====================== إضافة صنف ======================
@@ -452,6 +456,18 @@ async function invSave() {
   try {
     renderInvoice(await invoke('inv_save', { invoice }));
     setStatus('تم حفظ الفاتورة');
+  } catch (e) {
+    showError(e);
+  }
+}
+
+// «تفريغ الحقول»: بيفضي السطور والملاحظات ويرجّع الترويسة للافتراضي (فاتورة جديدة بس)
+async function invClear() {
+  const v = invState.view;
+  if (!v || v.saved) return;
+  try {
+    renderInvoice(await invoke('inv_clear'));
+    setStatus('تم تفريغ الحقول');
   } catch (e) {
     showError(e);
   }
@@ -728,6 +744,7 @@ el('inv-notes').addEventListener('keydown', (e) => {
 el('add-line').addEventListener('click', addLine);
 el('inv-save').addEventListener('click', invSave);
 el('inv-delete').addEventListener('click', invDelete);
+el('inv-clear').addEventListener('click', invClear);
 document.querySelectorAll('.inv-nav [data-go]').forEach((b) => {
   b.addEventListener('click', () => invGo(Number(b.dataset.go)));
 });

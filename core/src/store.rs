@@ -977,6 +977,12 @@ impl Store {
         Ok(self.sess.view(&self.db))
     }
 
+    pub fn inv_clear(&mut self) -> Result<InvoiceView, String> {
+        self.sess.clear(&mut self.db);
+        self.persist()?;
+        Ok(self.sess.view(&self.db))
+    }
+
     pub fn inv_switch_kind(&mut self, kind: u8) -> Result<InvoiceView, String> {
         self.sess.switch_kind(&mut self.db, kind);
         self.persist()?;
