@@ -594,7 +594,7 @@ html, body { font-size: 13.5px; background: var(--bg); }
 }
 .brand { display: none; }
 
-.tabs { margin-inline-start: auto; gap: 2px; align-items: stretch; }
+.tabs { margin-inline-start: auto; gap: 2px; align-items: stretch; position: relative; }
 .tab {
   border-radius: 0;
   padding: 12px 12px 9px;
@@ -602,10 +602,23 @@ html, body { font-size: 13.5px; background: var(--bg); }
   color: #3d3d38;
   border-bottom: 3px solid transparent;
   background: transparent;
+  position: relative;
 }
 .tab:hover:not(:disabled):not(.active) { background: transparent; color: var(--green); }
 .tab.active,
-.tab.active:hover { background: transparent; color: var(--green-dark); font-weight: 700; border-bottom-color: var(--green); }
+.tab.active:hover { background: transparent; color: var(--green-dark); font-weight: 700; border-bottom-color: transparent; }
+/* الخط الأخضر اللي بيتزحلق تحت التاب المفتوح */
+.tab-ink {
+  position: absolute;
+  bottom: 0;
+  height: 3px;
+  background: var(--green);
+  border-radius: 2px;
+  transition: left .26s cubic-bezier(.4, 0, .2, 1), width .26s cubic-bezier(.4, 0, .2, 1);
+  pointer-events: none;
+}
+/* المؤشر الأخضر واحد بس: بيتحرك مع الماوس ويرجع للتاب المفتوح */
+.tab-ink.is-hidden { opacity: 0; }
 .tab:focus-visible { outline: 2px solid var(--green); outline-offset: -4px; }
 
 .hdr-tools { gap: 2px; align-items: center; }

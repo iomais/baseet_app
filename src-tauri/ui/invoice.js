@@ -546,6 +546,8 @@ async function showTab(n) {
   document.querySelectorAll('.tab').forEach((b) => {
     if (b.dataset.tab !== undefined) b.classList.toggle('active', b.dataset.tab === String(n));
   });
+  // الخط الأخضر بيتزحلق للتاب الجديد بدل ما يقفز
+  if (typeof syncTabInk === 'function') syncTabInk(true);
   el('columns').hidden = n !== 0;
   el('view-invoice').hidden = !isInvoice;
   el('view-treasury').hidden = n !== 2;

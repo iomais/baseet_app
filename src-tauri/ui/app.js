@@ -86,6 +86,41 @@ function dmyToIso(v) {
   if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return '';
   return y + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0');
 }
+// المؤشر الأخضر تحت التابات: بيتحرك بنعومة للتاب اللي الماوس عليه،
+// ويرجع لمكان التاب المفتوح لما الماوس يسيب التابات
+function tabInkTo(tab, animate) {
+  const bar = tab && tab.closest('.tabs');
+  if (!bar) return;
+  const ink = bar.querySelector('.tab-ink');
+  if (!ink) return;
+  const b = bar.getBoundingClientRect();
+  const r = tab.getBoundingClientRect();
+  if (!animate) ink.style.transition = 'none';
+  ink.style.width = r.width + 'px';
+  ink.style.left = r.left - b.left + 'px';
+  if (!animate) {
+    // نثبت القيمة الجديدة قبل ما نرجّع الحركة
+    void ink.offsetWidth;
+    ink.style.transition = '';
+  }
+}
+
+function syncTabInk(animate) {
+  const active = document.querySelector('.tabs .tab.active');
+  if (active) tabInkTo(active, animate);
+}
+
+// الماوس وهو بيلف على التابات: المؤشر بيتزحلق معاه
+function bindTabInk() {
+  document.querySelectorAll('.tabs').forEach((bar) => {
+    bar.addEventListener('mouseover', (e) => {
+      const t = e.target.closest ? e.target.closest('.tab') : null;
+      if (t && !t.disabled) tabInkTo(t, true);
+    });
+    bar.addEventListener('mouseleave', () => syncTabInk(true));
+  });
+}
+
 function isoToDmy(iso) {
   const p = String(iso || '').split('-');
   return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : '';
@@ -1236,3 +1271,15 @@ async function loadAppVersion() {
   return APP_VERSION;
 }
 loadAppVersion();
+
+// الخط الأخضر: أول ما الشاشة تفتح، وعند أي تغيير في حجم النافذة
+window.addEventListener('load', () => {
+  if (typeof syncTabInk === 'function') syncTabInk(false);
+  if (typeof bindTabInk === 'function') bindTabInk();
+});
+window.addEventListener('resize', () => {
+  if (typeof tabInkTo !== 'function') return;
+  // لو الماوس على تاب وقت تغيير الحجم، المؤشر يفضل عليه؛ غير كده يرجع للتاب المفتوح
+  const hovered = document.querySelector('.tabs .tab:hover');
+  tabInkTo(hovered || document.querySelector('.tabs .tab.active'), false);
+});
