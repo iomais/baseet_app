@@ -1,6 +1,6 @@
 [package]
 name = "baseet_installer"
-version = "0.6.42"
+version = "0.6.43"
 edition = "2021"
 description = "مثبت بسيط — نافذة السحب والإفلات اللي بتثبت البرنامج"
 

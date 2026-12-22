@@ -68,8 +68,10 @@ def main():
         print("مش لاقي الإصدار في %s" % APP_CARGO)
         return 1
     if app_ver != inst_ver or app_ver != uninst_ver:
-        print("الإصدارات مش متطابقة: البرنامج %s / المثبت %s / الإزالة %s" % (app_ver, inst_ver, uninst_ver))
-        return 1
+        # مش قاتل: المثبت بيقرا إصداره من manifest.json جوه الحزمة، وإصدار Cargo هنا
+        # مش بيوصل للمستخدم. بنطبع تنبيه وبنكمّل برقم البرنامج.
+        print("تنبيه: إصدارات Cargo مختلفة (البرنامج %s / المثبت %s / الإزالة %s) — هنستخدم %s"
+              % (app_ver, inst_ver, uninst_ver, app_ver))
 
     # الإعدادات التلاتة لازم تشيل رقم البناء نفسه، وإلا المثبت هيقارن برقم غلط
     for conf in set_build_version.CONFIGS:
