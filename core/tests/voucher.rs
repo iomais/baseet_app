@@ -204,3 +204,33 @@ fn statement_shows_settlement_on_invoice_row() {
     let row = st.rows.iter().find(|r| r.movement.contains("فاتورة بيع")).expect("سطر الفاتورة");
     assert!(row.movement.contains("سداد 700 من سند قبض رقم 1"), "{}", row.movement);
 }
+
+// الفاتورة النقدية مش بتتقبل تخصيص سند عليها: فلوسها اتخصمت من الخزينة وقت الحفظ،
+// والتخصيص كان بيحسبها مرتين ويطلّع رصيد العميل دائن غلط.
+#[test]
+fn cash_invoice_cannot_be_allocated_to_a_voucher() {
+    let mut db = db_with_customer();
+    // نفس الفاتورة بس نقدية (مدفوعة من درج النقدية وقت الحفظ)
+    db.invoices[0].credit = false;
+    db.invoices[0].treasury = Some(1);
+
+    // مش بتظهر في «الفواتير المفتوحة» جوه السند
+    assert!(open_invoices(&db, 1, 11, 1).is_empty(), "الفاتورة النقدية مش مفتوحة");
+
+    // ومحاولة تخصيصها مرفوضة برسالة واضحة، ومفيش أي حركة اتسجلت
+    let err = save_voucher(&mut db, None, 1, "2026-12-05", 1, 11, 1, "400", "", &[(1, "400".into())])
+        .unwrap_err();
+    assert!(err.contains("نقدية"), "{}", err);
+    assert!(db.person_tx.is_empty(), "مفيش سند اتحفظ");
+
+    // الخزينة: الفلوس متحسبتش مرتين — سطر الفاتورة النقدية بس
+    let from = chrono::NaiveDate::from_ymd_opt(2026, 12, 1).unwrap();
+    let to = chrono::NaiveDate::from_ymd_opt(2026, 12, 31).unwrap();
+    let rows = statement_data(&db, 1, from, to);
+    let income: f64 = rows.iter().filter_map(|r| r.income).sum();
+    assert_eq!(income, 1000.0, "وارد الخزينة = الفاتورة النقدية مرة واحدة");
+    assert_eq!(rows.last().unwrap().balance, Some(1000.0));
+
+    // ورصيد العميل ما اتغيّرش بالسند المرفوض
+    assert_eq!(view(&db).rows[0].balance, 0.0);
+}

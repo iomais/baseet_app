@@ -774,6 +774,11 @@ pub fn open_invoices(db: &Db, acc: u32, sub: u32, vkind: u8) -> Vec<OpenInvoice>
         if !inv.saved || inv.kind != want_kind {
             continue;
         }
+        // الفاتورة النقدية اتخصمت من الخزينة وقت الحفظ، فمفيش عليها «متبقي»
+        // يتخصّص لسند؛ لو ظهرت في القايمة هنا الفلوس بتتحسب مرتين.
+        if !inv.credit {
+            continue;
+        }
         if inv.account != Some(acc) || inv.sub != Some(sub) {
             continue;
         }
@@ -886,6 +891,14 @@ pub fn save_voucher(
         let a = parse_num(txt).unwrap_or(0.0);
         if a <= 0.0 {
             continue;
+        }
+        // الفاتورة النقدية مالهاش تخصيص: الفلوس اتخصمت من الخزينة وقت الحفظ،
+        // وتخصيص سند عليها بيحسبها مرتين ويطلّع رصيد العميل غلط.
+        let is_cash = db.invoices.iter().any(|i| {
+            i.no == *ino && i.saved && i.kind == want_kind && i.account == Some(acc) && i.sub == Some(sub) && !i.credit
+        });
+        if is_cash {
+            return Err(format!("الفاتورة رقم {} نقدية — السند بيتخصّص على الفواتير الآجلة بس", ino));
         }
         let Some(inv) = db.invoices.iter().find(|i| {
             i.no == *ino && i.saved && i.kind == want_kind && i.account == Some(acc) && i.sub == Some(sub)
