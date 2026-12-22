@@ -723,7 +723,10 @@ html, body { font-size: 13.5px; background: var(--bg); }
 }
 /* شيبا الفاتورة (الوضع + الحفظ): أقصى يمين الشريط السفلي.
    الظهور والاختفاء بتلاشي بس (٠٫٢ ثانية، ease-out، من غير أي حركة)،
-   والمساحة محجوزة في الحالتين عشان باقي الشريط ما يتحركش ولا بكسل. */
+   والمساحة محجوزة في الحالتين عشان باقي الشريط ما يتحركش ولا بكسل.
+   --chips-w = عرض الشيبين + الفاصل: رسالة الحالة ما بتدخلش فيها أبدًا (بتتقص بنقط). */
+.statusbar { --chips-w: 194px; }
+body.viewer .statusbar { --chips-w: 0px; }
 .status-chips {
   display: flex;
   align-items: center;
@@ -746,7 +749,8 @@ html, body { font-size: 13.5px; background: var(--bg); }
   text-overflow: ellipsis;
   text-align: start;
   min-width: 0;
-  max-width: 72%;
+  /* مساحة الشيبين محجوزة: النص بيتقص بنقط قبل ما يوصلهم، مهما كانت الوصلة طويلة */
+  max-width: calc(100% - var(--chips-w));
 }
 
 /* ---------- أزرار عامة ---------- */
@@ -1054,11 +1058,14 @@ html, body { font-size: 13.5px; background: var(--bg); }
 
 /* أزرار النسخ الاحتياطي: في شريط الحالة على الشمال */
 .statusbar { position: relative; }
+/* أزرار النسخ الاحتياطي في الشريط السفلي: في مسار الشريط نفسه (مش فوقه)
+   عشان رسالة الحالة الطويلة تتقص قبلها ومفيش نص يركب على نص */
 .hdr-tools.bottom {
-  position: absolute;
-  left: 8px;
-  top: 50%;
-  transform: translateY(-50%);
+  position: static;
+  transform: none;
+  margin-inline-start: auto;
+  align-self: center;
+  flex: 0 0 auto;
 }
 .hdr-tools.bottom .btn-ghost {
   background: transparent;
