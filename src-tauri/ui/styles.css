@@ -372,6 +372,8 @@ body.ptr-dragging, body.ptr-dragging * { cursor: grabbing !important; user-selec
 .inv-nav [data-go], .inv-nav #inv-goto { width: 34px; min-width: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 .inv-nav [data-go] .ico-nav, .inv-nav #inv-goto .ico-nav { height: 15px; width: auto; display: block; }
 .inv-nav [data-go] .ico-nav.flip, .inv-nav #inv-goto .ico-nav.flip { transform: scaleX(-1); }
+/* زر العدسة: أكبر من الأسهم (19px) وسماكته 2.9 في الـviewBox = 2.38px على الشاشة (تعويض بصري لأن الدايرة بتتقري أرفع من الخط المستقيم) */
+.inv-nav #inv-goto .ico-nav { height: 19px; transform: translateY(-0.25px); }
 .pill {
   font-size: 12px;
   padding: 3px 9px;
