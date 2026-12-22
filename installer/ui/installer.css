@@ -117,6 +117,7 @@ html, body {
   transition: transform .12s ease, opacity .12s ease;
 }
 .install-appicon.lifted { opacity: .35; }
+
 .install-appicon.install-ghost {
   position: fixed;
   z-index: 60;
@@ -127,6 +128,9 @@ html, body {
   opacity: 1;
 }
 
+/* وقت ما الأيقونة المسحوبة تبقى فوق المجلد: تخف شوية عشان فتح المجلد والورقة يبانوا تحتها */
+.install-appicon.install-ghost.over-target { opacity: .5; }
+
 /* فولدر «التطبيقات»: صورة واحدة مقفولة، وبس بتكبر شوية لما الأيقونة تقرّب منه */
 .install-folder {
   position: relative;
@@ -134,36 +138,33 @@ html, body {
   height: 84px;
   transition: transform .12s ease;
 }
-.install-folder img {
+.install-folder .folder-img {
   position: absolute;
   left: 0;
   top: 50%;
   width: 84px;
-  height: 67.7px;
-  margin-top: -33.85px;
+  height: 84px;
+  margin-top: -42px;
+  overflow: visible; /* الورقة والوش بينزلوا لتحت وقت الفتح، ما يتقصوش */
   user-select: none;
   -webkit-user-drag: none;
 }
 
-/* مجلد «التطبيقات» بقى يتفتح بالدبل كليك: مؤشر يد، وخلفية فاتحة وقت الوقوف
-   زي خلفية الترس (نفس اللون #efeee5، مرسومة حوالين المجلد من غير ما تحرّكه)، وتكبير خفيف 1.03 */
+/* مجلد «التطبيقات» (SVG): يتفتح بالدبل كليك، فالمؤشر بيد.
+   وقت الوقوف العادي بيكبر بس (1.06)، ووقت السحب فوقه بيفتح ويطلّع الورقة. */
 #install-apps { cursor: pointer; }
-.install-folder::before {
-  content: '';
-  position: absolute;
-  inset: -9px;
-  border-radius: 12px;
-  background: transparent;
-  pointer-events: none;
-  transition: background .12s ease;
-}
-#install-apps:hover .install-folder::before,
-#install-apps:focus-visible .install-folder::before { background: #efeee5; }
-#install-apps:hover .install-folder { transform: scale(1.03); }
-
-/* وقت السحب فوق المجلد التكبير يفضل 1.06 (بعد قاعدة الوقوف عشان تكسب) */
+#install-apps:hover .install-folder { transform: scale(1.06); }
 .install-slot.hot .install-folder,
 #install-apps.hot .install-folder { transform: scale(1.06); }
+
+/* حركة الفتح جوه الـ SVG نفسه: قواعد الـ hover الداخلية اتشالت،
+   والفتح بقى مربوط بكلاس السحب (hot) اللي بيتشال أول ما المؤشر يبعد */
+.install-folder #document,
+.install-folder #front { transition: transform .55s cubic-bezier(.35, 0, .2, 1); }
+.install-folder #document { transform: translateY(48px); }
+.install-folder #front { transform: translateY(0); }
+#install-apps.hot #document { transform: translateY(0); }
+#install-apps.hot #front { transform: translateY(28px); }
 
 /* خط أسماء الأيقونتين بس (بسيط / التطبيقات) */
 @font-face {

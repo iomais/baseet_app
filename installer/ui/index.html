@@ -26,7 +26,69 @@
 
         <div class="install-slot" id="install-apps" tabindex="0">
           <div class="install-folder">
-            <img class="folder-img" src="apps-folder.png" alt="" draggable="false">
+            <svg class="folder-img" viewBox="55 95 406 325" role="img" aria-labelledby="title desc" xmlns="http://www.w3.org/2000/svg">
+              <title id="title">Green Folder — Opening Animation</title>
+              <desc id="desc">Glossy green three-dimensional folder icon that opens on hover to reveal a white document.</desc>
+              <defs>
+                <linearGradient id="tile" x1="0" y1="0" x2="0.15" y2="1">
+                  <stop offset="0" stop-color="#fff"/><stop offset=".72" stop-color="#fff"/><stop offset="1" stop-color="#f8f9fb"/>
+                </linearGradient>
+                <linearGradient id="backGreen" x1=".15" y1="0" x2=".78" y2="1">
+                  <stop offset="0" stop-color="#31a279"/><stop offset=".22" stop-color="#2b8f6a"/><stop offset=".62" stop-color="#288362"/><stop offset="1" stop-color="#1e644a"/>
+                </linearGradient>
+                <linearGradient id="backSide" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#298663"/><stop offset=".5" stop-color="#237456"/><stop offset="1" stop-color="#1a543f"/>
+                </linearGradient>
+                <linearGradient id="frontGreen" x1=".15" y1="0" x2=".8" y2="1">
+                  <stop offset="0" stop-color="#32a57b"/><stop offset=".12" stop-color="#2b8f6a"/><stop offset=".45" stop-color="#298865"/><stop offset=".82" stop-color="#267f5e"/><stop offset="1" stop-color="#216c50"/>
+                </linearGradient>
+                <linearGradient id="frontFace" x1=".12" y1="0" x2=".84" y2="1">
+                  <stop offset="0" stop-color="#309f76"/><stop offset=".18" stop-color="#2a8c68"/><stop offset=".56" stop-color="#288462"/><stop offset="1" stop-color="#257a5b"/>
+                </linearGradient>
+                <linearGradient id="frontGloss" x1="0" y1="0" x2=".18" y2="1">
+                  <stop offset="0" stop-color="#fff" stop-opacity=".66"/><stop offset=".18" stop-color="#beebdb" stop-opacity=".23"/><stop offset=".52" stop-color="#fff" stop-opacity="0"/>
+                </linearGradient>
+                <linearGradient id="paper" x1="0" y1="0" x2=".12" y2="1">
+                  <stop offset="0" stop-color="#fff"/><stop offset=".78" stop-color="#fbfcff"/><stop offset="1" stop-color="#e8edf4"/>
+                </linearGradient>
+                <linearGradient id="paperFold" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#dce4ed"/><stop offset="1" stop-color="#fff"/>
+                </linearGradient>
+                <linearGradient id="shine" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".45" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+                </linearGradient>
+                <filter id="tileShadow" x="-15%" y="-15%" width="130%" height="140%"><feGaussianBlur in="SourceAlpha" stdDeviation="5"/><feOffset dy="5"/><feComponentTransfer><feFuncA type="linear" slope=".16"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+                <filter id="folderShadow" x="-25%" y="-25%" width="150%" height="165%"><feGaussianBlur in="SourceAlpha" stdDeviation="8"/><feOffset dy="8"/><feComponentTransfer><feFuncA type="linear" slope=".34"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+                <filter id="paperShadow" x="-25%" y="-25%" width="150%" height="160%"><feGaussianBlur in="SourceAlpha" stdDeviation="3"/><feOffset dy="3"/><feComponentTransfer><feFuncA type="linear" slope=".24"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+                <clipPath id="tileClip"><rect x="8" y="8" width="496" height="496" rx="91"/></clipPath>
+              </defs>
+              <g clip-path="url(#tileClip)">
+                <!-- Folder rear shell and raised tab -->
+                <path d="M65 151 Q65 103 108 103 H171 Q191 103 205 119 L222 139 Q231 149 249 149 H405 Q451 149 451 194 V344 Q451 391 405 391 H111 Q65 391 65 345 Z" fill="url(#backSide)" filter="url(#folderShadow)"/>
+                <path d="M65 155 Q65 102 108 102 H171 Q191 102 205 119 L222 139 Q231 149 249 149 H404 Q449 149 449 194 V333 Q449 375 408 375 H109 Q65 375 65 332 Z" fill="url(#backGreen)" stroke="#267c5c" stroke-width="3"/>
+                <path d="M69 151 Q70 108 109 108 H170 Q190 108 202 123 L218 141 Q230 154 249 154 H403" fill="none" stroke="#77d6b3" stroke-width="5" stroke-linecap="round" opacity=".8"/>
+                <path d="M74 158 Q77 119 111 115 H169 Q188 115 199 129" fill="none" stroke="#fff" stroke-width="2" opacity=".45"/>
+            
+                <!-- Document rises as the folder opens -->
+                <g id="document" filter="url(#paperShadow)">
+                  <path d="M111 168 Q111 151 130 151 H385 Q409 151 409 175 V305 H111 Z" fill="url(#paper)" stroke="#e4eaf2" stroke-width="2"/>
+                  <path d="M373 151 H385 Q409 151 409 175 V188 H390 Q373 188 373 171 Z" fill="url(#paperFold)"/>
+                  <path d="M374 152 V173 Q374 186 389 186 H408" fill="none" stroke="#d5dee8" stroke-width="2" opacity=".9"/>
+                  <path d="M131 160 H359" stroke="#fff" stroke-width="3" opacity=".9"/>
+                </g>
+            
+                <!-- Front flap: settles down during opening, then returns -->
+                <g id="front" filter="url(#folderShadow)">
+                  <path d="M66 207 Q66 164 108 164 H405 Q450 164 450 207 V360 Q450 410 400 410 H115 Q66 410 66 360 Z" fill="url(#frontGreen)" stroke="#237456" stroke-width="3"/>
+                  <path d="M69 211 Q69 169 110 169 H403 Q446 169 447 207" fill="none" stroke="#9ce1c7" stroke-width="5" stroke-linecap="round" opacity=".86"/>
+                  <path d="M72 218 Q73 175 112 175 H402 Q441 175 442 210 V344 Q442 400 397 400 H119 Q73 400 73 355 Z" fill="url(#frontFace)"/>
+                  <path d="M74 217 Q75 178 113 178 H400 Q438 178 440 213 V263 Q363 249 258 260 Q157 270 74 260 Z" fill="url(#frontGloss)" opacity=".9"/>
+                  <path d="M83 192 Q98 178 124 178 H395" fill="none" stroke="#fff" stroke-width="2" opacity=".38"/>
+                  <path d="M80 370 Q84 399 119 402 H397 Q438 402 443 365" fill="none" stroke="#1c5b44" stroke-width="4" opacity=".45"/>
+                  <path d="M83 211 Q83 188 105 183" fill="none" stroke="#fff" stroke-width="2" opacity=".36"/>
+                </g>
+              </g>
+            </svg>
           </div>
           <span class="install-name">التطبيقات</span>
         </div>
