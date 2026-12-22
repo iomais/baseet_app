@@ -834,7 +834,12 @@ fn auth_state(state: State<AppState>) -> Result<baseet_core::store::AuthStateDto
 
 #[tauri::command]
 fn auth_setup(state: State<AppState>, password: String) -> Result<(), String> {
-    lock(&state)?.auth_setup(&password)
+    lock(&state)?.auth_setup(&password)?;
+    // أول تشغيل: اللي عيّن كلمة المرور هو المدير، فالجلسة بتبقى جلسة مدير على طول
+    if let Ok(mut slot) = state.1.lock() {
+        *slot = Some(Role::Admin);
+    }
+    Ok(())
 }
 
 // بيرجع نوع الحساب اللي دخل: admin أو viewer

@@ -372,7 +372,9 @@ function renderSetup(withData) {
     }
     try {
       await tauriInvoke('auth_setup', { password: a.value });
-      await enterApp('admin');
+      // بعد ما كلمة المرور اتعيّنت، الدخول بيتم بالحساب المدير عشان الجلسة تتسجّل في البرنامج
+      const role = await tauriInvoke('auth_login', { account: 'admin', password: a.value });
+      await enterApp(role);
     } catch (e) {
       loginError(typeof e === 'string' ? e : (e && e.message) || 'تعذّر حفظ كلمة المرور');
     }
