@@ -40,18 +40,43 @@ let ICON_DATA_URL = '';
 const ICON_FALLBACK =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
-async function loadDragIcon() {
+// صورة السحب بتتعمل بمقاس الأيقونة اللي في النافذة بالظبط (× كثافة الشاشة)، لأن
+// ويندوز بياخد مقاس الصورة بالبكسل كما هي — لو بعتنا الـPNG الأصلي (128) والأيقونة 84
+// على الشاشة، الصورة اللي بتمشي مع المؤشر بتبان أكبر من الأيقونة.
+let RAW_ICON_URL = '';
+
+async function buildDragIcon() {
   try {
     const res = await fetch('app-icon.png');
     const blob = await res.blob();
-    ICON_DATA_URL = await new Promise((resolve, reject) => {
+    RAW_ICON_URL = await new Promise((resolve, reject) => {
       const fr = new FileReader();
       fr.onload = () => resolve(String(fr.result));
       fr.onerror = reject;
       fr.readAsDataURL(blob);
     });
+    const icon = el('install-icon');
+    const rect = icon ? icon.getBoundingClientRect() : null;
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.max(1, Math.round(((rect && rect.width) || 84) * dpr));
+    const h = Math.max(1, Math.round(((rect && rect.height) || 84) * dpr));
+    const img = new Image();
+    img.src = RAW_ICON_URL;
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('canvas');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, w, h);
+    ICON_DATA_URL = canvas.toDataURL('image/png');
   } catch (e) {
-    ICON_DATA_URL = '';
+    ICON_DATA_URL = RAW_ICON_URL;
   }
 }
 
@@ -239,7 +264,7 @@ el('btn-close-same').addEventListener('click', () => invoke('close_app'));
 el('btn-close-older').addEventListener('click', () => invoke('close_app'));
 
 wireWindowButtons();
-loadDragIcon();
+buildDragIcon();
 wireDrag();
 checkInstalled();
 
