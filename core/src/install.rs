@@ -293,6 +293,10 @@ fn copy_tree(
         if !md.is_file() {
             continue;
         }
+        // ملف قفل التشغيل مش بيانات: ما يتنقلش مع التثبيت
+        if entry.file_name().to_string_lossy() == crate::single::DATA_LOCK_FILE {
+            continue;
+        }
         fs::copy(&from, &to).map_err(|e| format!("تعذّر نسخ {}: {}", from.display(), e))?;
         let after = fs::metadata(&to).map(|m| m.len()).unwrap_or(0);
         if after != md.len() {

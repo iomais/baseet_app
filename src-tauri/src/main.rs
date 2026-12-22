@@ -1047,6 +1047,19 @@ fn main() {
             return;
         }
     };
+    // الطبقة التانية: قفل حصري على ملف جوه مجلد البيانات نفسه، قبل فتح القاعدة
+    let _data_lock = match baseet_core::single::lock_data_dir(&baseet_core::paths::db_paths().dir) {
+        Some(lock) => lock,
+        None => {
+            rfd::MessageDialog::new()
+                .set_level(rfd::MessageLevel::Info)
+                .set_title("بسيط")
+                .set_description(baseet_core::single::BUSY_MESSAGE)
+                .set_buttons(rfd::MessageButtons::Ok)
+                .show();
+            return;
+        }
+    };
     let store = match Store::open() {
         Ok(s) => s,
         Err(e) => {
