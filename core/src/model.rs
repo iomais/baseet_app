@@ -97,7 +97,7 @@ pub struct PersonTx {
 }
 
 // تخصيص جزء من السند على فاتورة معيّنة
-#[derive(Serialize, Deserialize, Clone, Default, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Default, PartialEq, Debug)]
 pub struct Alloc {
     // رقم الفاتورة
     pub no: u32,

@@ -43,6 +43,11 @@ pub fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
              to_acc INTEGER NOT NULL, to_sub INTEGER NOT NULL, amount REAL NOT NULL, notes TEXT NOT NULL DEFAULT '',
              from_tr INTEGER, to_tr INTEGER,
              vkind INTEGER NOT NULL DEFAULT 0, vno INTEGER NOT NULL DEFAULT 0);
+         -- تخصيص السند على فواتير مفتوحة: صف لكل (سند، فاتورة).
+         -- من غير الجدول ده كان التخصيص بيضيع مع إعادة فتح البرنامج، والفاتورة ترجع مفتوحة.
+         CREATE TABLE IF NOT EXISTS person_tx_allocs (
+             tx_no INTEGER NOT NULL, pos INTEGER NOT NULL, inv_no INTEGER NOT NULL,
+             amount REAL NOT NULL, PRIMARY KEY (tx_no, pos));
          -- كلمات مرور الحسابين: صف لكل دور، والصفين بيتعملوا هنا عشان أي أداة
          -- خارجية تلاقيهم على طول. صيغة البصمة في auth.rs، والشرح في docs/password-reset.md.
          --   role    = admin (كل حاجة) أو viewer (قراءة فقط)
@@ -114,7 +119,7 @@ pub fn save_db_pending(
     let tx = conn.unchecked_transaction()?;
     for t in [
         "meta", "items", "accounts", "sub_accounts", "treasuries", "invoices", "invoice_lines", "treasury_tx",
-        "persons", "person_tx",
+        "persons", "person_tx", "person_tx_allocs",
     ] {
         tx.execute(&format!("DELETE FROM {}", t), [])?;
     }
@@ -185,8 +190,12 @@ pub fn save_db_pending(
             "INSERT INTO person_tx (no, date, from_acc, from_sub, to_acc, to_sub, amount, notes, from_tr, to_tr, vkind, vno)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
         )?;
+        let mut spta = tx.prepare("INSERT INTO person_tx_allocs (tx_no, pos, inv_no, amount) VALUES (?1, ?2, ?3, ?4)")?;
         for t in &db.person_tx {
             spt.execute(params![t.no, t.date, t.from_acc, t.from_sub, t.to_acc, t.to_sub, t.amount, t.notes, t.from_tr, t.to_tr, t.vkind, t.vno])?;
+            for (q, a) in t.allocs.iter().enumerate() {
+                spta.execute(params![t.no, q as i64, a.no, a.amount])?;
+            }
         }
     }
     tx.commit()
@@ -194,6 +203,12 @@ pub fn save_db_pending(
 
 pub fn row_named(r: &rusqlite::Row<'_>) -> rusqlite::Result<Named> {
     Ok(Named { id: r.get(0)?, name: r.get(1)?, service: false, last_price: None, subs: vec![], person: None, opening: 0.0 })
+}
+
+// هل الجدول موجود؟ (لقواعد قديمة وملفات نسخ قديمة)
+fn has_table(conn: &Connection, table: &str) -> bool {
+    conn.query_row("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1", params![table], |_| Ok(()))
+        .is_ok()
 }
 
 // هل الجدول فيه العمود ده؟ (لقواعد قديمة وملفات نسخ قديمة)
@@ -323,8 +338,12 @@ pub fn load_db(conn: &Connection) -> rusqlite::Result<Db> {
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;
+    // قراءة الجدول لازم تفشل بخطأ ظاهر لو حصلت مشكلة: قائمة فاضية هنا معناها
+    // إن أول حفظ بعدها يمسح جدول الأشخاص كله من القرص.
     db.persons = conn
         .prepare("SELECT id, name, employee, supplier, customer FROM persons ORDER BY pos")
+        // قاعدة قديمة جدًا: الأعمدة التلاتة (موظف/مورد/عميل) كانت في مكان تاني
+        .or_else(|_| conn.prepare("SELECT id, name, 0, 0, 0 FROM persons ORDER BY pos"))
         .and_then(|mut st| -> rusqlite::Result<Vec<Person>> {
             let v = st
                 .query_map([], |r| {
@@ -332,8 +351,7 @@ pub fn load_db(conn: &Connection) -> rusqlite::Result<Db> {
                 })?
                 .collect::<Result<Vec<_>, _>>();
             v
-        })
-        .unwrap_or_default();
+        })?;
     db.person_tx = conn
         .prepare("SELECT no, date, from_acc, from_sub, to_acc, to_sub, amount, notes, from_tr, to_tr, vkind, vno FROM person_tx ORDER BY no")
         // ملفات قديمة (قبل تحويل الخزينة ↔ الشخص) مفيهاش عمودي from_tr وto_tr
@@ -361,8 +379,17 @@ pub fn load_db(conn: &Connection) -> rusqlite::Result<Db> {
                 })?
                 .collect::<Result<Vec<_>, _>>();
             v
-        })
-        .unwrap_or_default();
+        })?;
+    // تخصيص السندات على الفواتير: قاعدة قديمة (قبل ما التخصيص يتخزن) مالهاش الجدول ده،
+    // فبنعتبر التخصيص فاضي فيها بدل ما نرفض فتحها.
+    if has_table(conn, "person_tx_allocs") {
+        let mut sa = conn.prepare("SELECT inv_no, amount FROM person_tx_allocs WHERE tx_no = ?1 ORDER BY pos")?;
+        for t in &mut db.person_tx {
+            t.allocs = sa
+                .query_map(params![t.no], |r| Ok(Alloc { no: r.get(0)?, amount: r.get(1)? }))?
+                .collect::<Result<Vec<_>, _>>()?;
+        }
+    }
     Ok(db)
 }
 
