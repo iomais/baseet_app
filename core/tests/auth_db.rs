@@ -352,6 +352,7 @@ fn settings_file_keeps_only_the_paths() {
     let s = Settings {
         export_dir: Some("D:\\تصدير".to_string()),
         import_dir: None,
+        theme: None,
     };
     save_settings_file_at(&f.settings, &s).unwrap();
     let back = load_settings_file_at(&f.settings);
