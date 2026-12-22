@@ -57,6 +57,10 @@ jobs:
 
       # اسم الحزمة لازم يكون لاتيني (dpkg بيرفض العربي)، والاسم الظاهر في النافذة
       # جوه index.html مش من هنا، فالعنوان العربي زي ما هو.
+      # الكاش بيرجّع مجلد bundle من بناء قديم، ووقتها الرفع بياخد ملفات قديمة كمان
+      - name: Clear old bundles
+        run: rm -rf src-tauri/target/release/bundle
+
       - name: Build app + bundles
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"
