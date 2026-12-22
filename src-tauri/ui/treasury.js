@@ -573,7 +573,5 @@ function showItemMoves(dto) {
   el('view-accounts').hidden = true;
   el('st-treasury').value = String(dto.tid);
   renderStatement(dto);
-  el('hint').textContent =
-    'هذه حركات الفواتير التي كوّنت الرقم • اضغط على أي سطر لفتح الفاتورة نفسها • «عرض» يعيدك إلى كشف الخزينة';
   setStatus('');
 }

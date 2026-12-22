@@ -32,11 +32,6 @@
       <button class="tab" data-tab="3">حركة المخزن</button>
       <span class="tab-ink" aria-hidden="true"></span>
     </nav>
-    <!-- شيبا الفاتورة (الوضع + الحفظ): بين آخر تبويب وأول أيقونة، وبيظهروا وقت شاشة الفاتورة بس -->
-    <div class="topbar-chips" id="topbar-chips" hidden>
-      <span class="mode-banner" id="mode-banner">وضع الإدخال</span>
-      <span id="inv-saved" class="pill">محفوظة</span>
-    </div>
     <span class="undo-wrap">
       <span class="viewer-mark" id="viewer-mark" hidden title="حساب عرض — للقراءة فقط">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="9.2" cy="7.4" r="3.1"/><path d="M3.6 19.2c0-3 2.5-5.1 5.6-5.1 1 0 1.9.2 2.6.6"/><path d="M14.4 16.9s1.4-2.2 3.9-2.2 3.9 2.2 3.9 2.2-1.4 2.2-3.9 2.2-3.9-2.2-3.9-2.2z"/><circle cx="18.3" cy="16.9" r="1.05"/></svg>
@@ -281,8 +276,12 @@
       <button class="btn-ghost sm" id="db-import">استعادة نسخة</button>
       <span class="ver" id="app-version"></span>
     </div>
+    <!-- شيبا الفاتورة (الوضع + الحفظ): أقصى يمين الشريط السفلي، وبيظهروا وقت شاشة الفاتورة بس -->
+    <div class="status-chips" id="status-chips">
+      <span class="mode-banner" id="mode-banner">وضع الإدخال</span>
+      <span id="inv-saved" class="pill">محفوظة</span>
+    </div>
     <span id="status" class="status"></span>
-    <span class="hint" id="hint">اسحب العنصر لتغيير ترتيبه أو إلى السلة لحذفه • اضغط على صنف أو حساب أو شخص لتعديله</span>
   </footer>
 
   <div class="trash" id="trash">

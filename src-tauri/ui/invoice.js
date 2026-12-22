@@ -533,8 +533,6 @@ async function openInvoiceAt(pos) {
     el('view-stock').hidden = true;
     el('view-recon').hidden = true;
     el('view-accounts').hidden = true;
-    el('hint').textContent =
-      'اضغط على أي صنف في الجدول لتعديل كميته أو سعره • الكود = ترتيب الصنف في تبويب الأصناف';
     setStatus('تم فتح الفاتورة رقم ' + v.no);
   } catch (e) {
     showError(e);
@@ -554,20 +552,6 @@ async function showTab(n) {
   el('view-stock').hidden = n !== 3;
   el('view-recon').hidden = n !== 5;
   el('view-accounts').hidden = n !== 6;
-  const viewerNow = typeof VIEWER !== 'undefined' && VIEWER;
-  el('hint').textContent = viewerNow
-    ? 'حساب عرض — الشاشات للقراءة فقط'
-    : isInvoice
-    ? 'اضغط على أي صنف في الجدول لتعديل كميته أو سعره • الكود = ترتيب الصنف في تبويب الأصناف'
-    : n === 2
-      ? 'اختر الخزينة والفترة • «كل الخزائن» يجمع حركات كل الخزائن المسجلة'
-      : n === 3
-        ? 'اختر الفترة: الرصيد السابق + المشتريات − المبيعات = الرصيد الحالي (من الفواتير المحفوظة)'
-        : n === 5
-          ? 'حدد الحسابات التي تدخل في المطابقة • اكتب البنوك والنقدية الفعلية • يجب أن يكون الصافي صفرًا'
-          : n === 6
-            ? 'اختر الحساب الرئيسي من القائمة • اضغط على وسم الحساب الفرعي لفتح كشفه • «سداد» و«تحصيل» يسجلان الحركة من وإلى الخزينة'
-            : 'اسحب العنصر لتغيير ترتيبه أو إلى السلة لحذفه • اضغط على صنف أو حساب أو شخص لتعديله';
   setStatus('');
   if (isInvoice) {
     await openInvoice(n === 4 ? 1 : 0);
@@ -800,12 +784,15 @@ function openGotoDialog() {
 }
 el('inv-goto').addEventListener('click', openGotoDialog);
 
-// ====================== شيبا الفاتورة في الشريط العلوي ======================
-// بيظهروا بس وقت ما شاشة الفاتورة مفتوحة، وبيختفوا في باقي التبويبات
-function syncTopChips() {
-  const chips = el('topbar-chips');
+// ====================== شيبا الفاتورة في الشريط السفلي ======================
+// بيظهروا بس وقت ما شاشة الفاتورة مفتوحة، وبيختفوا في باقي التبويبات (بتلاشي ٠٫٢ ثانية في CSS)
+function syncStatusChips() {
+  const chips = el('status-chips');
   const inv = el('view-invoice');
-  if (chips && inv) chips.hidden = inv.hidden;
+  if (!chips || !inv) return;
+  const on = !inv.hidden;
+  chips.classList.toggle('is-on', on);
+  chips.setAttribute('aria-hidden', on ? 'false' : 'true');
 }
-new MutationObserver(syncTopChips).observe(el('view-invoice'), { attributes: true, attributeFilter: ['hidden'] });
-syncTopChips();
+new MutationObserver(syncStatusChips).observe(el('view-invoice'), { attributes: true, attributeFilter: ['hidden'] });
+syncStatusChips();

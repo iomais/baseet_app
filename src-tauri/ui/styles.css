@@ -186,7 +186,6 @@ body.ptr-dragging, body.ptr-dragging * { cursor: grabbing !important; user-selec
 }
 .status { color: var(--green-dark); font-weight: 600; }
 .status.error { color: var(--danger); }
-.hint { color: var(--muted); margin-inline-start: auto; }
 
 /* سلة الحذف: دايرة كبيرة بأيقونة السلة بس، من غير أي نص.
    بتظهر بتلاشي في مكانها (من غير ما تطلع من تحت)، وحجمها وميلها بيتبعوا الماوس،
@@ -719,10 +718,23 @@ html, body { font-size: 13.5px; background: var(--bg); }
   min-height: 34px;
   font-size: 12.5px;
   padding: 6px 12px;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 14px;
 }
-.hint { margin-inline-start: 0; flex: 1; text-align: center; color: var(--muted); }
+/* شيبا الفاتورة (الوضع + الحفظ): أقصى يمين الشريط السفلي.
+   الظهور والاختفاء بتلاشي بس (٠٫٢ ثانية، ease-out، من غير أي حركة)،
+   والمساحة محجوزة في الحالتين عشان باقي الشريط ما يتحركش ولا بكسل. */
+.status-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  align-self: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s cubic-bezier(.4, 0, .2, 1);
+}
+.status-chips.is-on { opacity: 1; pointer-events: auto; }
 .status {
   flex: 0 1 auto;
   font-weight: 600;
@@ -735,13 +747,6 @@ html, body { font-size: 13.5px; background: var(--bg); }
   text-align: start;
   min-width: 0;
   max-width: 72%;
-}
-/* التلميح ما يتلزقش في رسالة الحالة: بيتقصّر بنقط هو كمان */
-.statusbar .hint {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* ---------- أزرار عامة ---------- */
@@ -1012,21 +1017,7 @@ html, body { font-size: 13.5px; background: var(--bg); }
 /* عنوان البطاقة في تبويب الأصناف: على اليمين مش في النص */
 .col-head { justify-content: flex-start; }
 
-/* الشريط العلوي: التبويبات على اليمين والترس لوحده على الشمال */
-/* شيبا الفاتورة في الشريط العلوي: بين آخر تبويب وأول أيقونة، متوسّطين رأسيًا */
-.topbar-chips {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  align-self: center;
-  margin-inline-start: 14px;
-  margin-inline-end: 0;
-}
-/* المساحة الفاضية كلها بعد الشيبين: زرار التراجع والترس بيفضلوا في أقصى الشمال
-   سواء الشيبين ظاهرين أو مخفيين (تبويب تاني) */
-.undo-wrap { margin-inline-start: auto; }
-.topbar-chips[hidden] { display: none; }
-.tabs { margin-inline-start: 0; margin-inline-end: 0; }
+.tabs { margin-inline-start: 0; margin-inline-end: auto; }
 .gear-wrap {
   display: inline-flex;
   align-self: center;
@@ -1900,7 +1891,7 @@ body.viewer #view-recon input { pointer-events: none; background: var(--surface-
 
 /* حساب العرض: شاشة الفاتورة للقراءة — ترويسة الفاتورة والملاحظات مش قابلة للتغيير،
    وشريط «وضع التعديل» مالوش لازمة وهو مش بيعمل حاجة */
-body.viewer .topbar-chips { display: none !important; }
+body.viewer .status-chips { display: none !important; }
 body.viewer #view-invoice .inv-fields select,
 body.viewer #view-invoice .inv-fields input,
 body.viewer #view-invoice .radios { pointer-events: none; }
