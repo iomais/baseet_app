@@ -1298,9 +1298,11 @@ html, body { font-size: 13.5px; background: var(--bg); }
 /* كشف الحساب: عمود «الحساب» + «الخزينة» + «الملاحظات» — كلهم بلون النص الأساسي */
 .inv-table th.c-acc2, .inv-table td.c-acc2 { width: 150px; font-size: 13px; }
 .inv-table th.c-tre, .inv-table td.c-tre { width: 140px; font-size: 13px; }
-.inv-table th.c-note, .inv-table td.c-note { width: 220px; font-size: 13px; text-align: right; }
-.inv-table td.c-acc2.acc-link { cursor: pointer; }
-.inv-table td.c-acc2.acc-link:hover { text-decoration: underline; }
+.inv-table th.c-note { width: 220px; font-size: 13px; text-align: center; }
+.inv-table td.c-note { width: 220px; font-size: 13px; text-align: right; }
+/* اسم الحساب قابل للضغط بالنقرتين، لكن من غير أي خط تحت الاسم (لا عادي ولا عند الوقوف) */
+.inv-table td.c-acc2.acc-link { cursor: pointer; text-decoration: none; }
+.inv-table td.c-acc2.acc-link:hover, .inv-table td.c-acc2.acc-link:active { text-decoration: none; }
 .acc-stmt-title { font-size: 15px; font-weight: 700; color: var(--green-dark); }
 .acc-stmt-tools { display: flex; gap: 8px; align-items: center; }
 .bal-cell { font-weight: 700; }
