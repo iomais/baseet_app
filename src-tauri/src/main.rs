@@ -785,12 +785,36 @@ fn auth_setup(state: State<AppState>, password: String) -> Result<(), String> {
 // بيرجع نوع الحساب اللي دخل: admin أو viewer
 #[tauri::command]
 fn auth_login(state: State<AppState>, account: String, password: String) -> Result<String, String> {
-    lock(&state)?.auth_login(&account, &password)?;
+    let mut s = lock(&state)?;
+    s.auth_login(&account, &password)?;
+    // بداية جلسة العمل: نسخة من القاعدة عشان «لا» في نافذة الإغلاق ترجّع كل اللي اتعمل
+    let _ = s.begin_session();
     Ok(if account == "viewer" {
         "viewer".to_string()
     } else {
         "admin".to_string()
     })
+}
+
+#[derive(serde::Serialize)]
+struct SessionStateDto {
+    work: bool,
+    pending: bool,
+}
+
+// حالة الجلسة: فيه شغل؟ فيه تعديلات لسه معلقة؟
+#[tauri::command]
+fn session_state(state: State<AppState>) -> Result<SessionStateDto, String> {
+    let (work, pending) = lock(&state)?.session_state();
+    Ok(SessionStateDto { work, pending })
+}
+
+// ترجيع كل اللي اتعمل في الجلسة (من بعد الدخول)
+#[tauri::command]
+fn session_rollback(state: State<AppState>) -> Result<String, String> {
+    let mut s = lock(&state)?;
+    s.rollback_session()?;
+    Ok("تم التراجع عن كل ما تم في هذه الجلسة".to_string())
 }
 
 #[tauri::command]
@@ -987,6 +1011,7 @@ fn main() {
             names_export, names_import, reset_state, db_reset, update_run,
             backup_status, export_account_xlsx, app_version,
             auth_state, auth_setup, auth_login, auth_set_password, open_keyboard, app_close,
+            session_state, session_rollback,
             settings_view
         ])
         .build(tauri::generate_context!());

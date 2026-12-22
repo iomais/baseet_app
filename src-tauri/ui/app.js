@@ -541,8 +541,8 @@ function hasEditsToAskAbout() {
   return typeof invoiceHasPendingEdits === 'function' && invoiceHasPendingEdits();
 }
 
-// دايلوج الإغلاق البسيط (مفيش تعديلات): سطر واحد وزرارين نعم / لا
-function confirmCloseSimple() {
+// دايلوج بسطر واحد وزرارين (نعم / لا) — للإغلاق البسيط ولتأكيد التراجع
+function confirmTwo(title, note, yesLabel, noLabel, yesDanger) {
   return new Promise((resolve) => {
     const layer = document.createElement('div');
     layer.className = 'backdrop confirm-layer';
@@ -551,27 +551,29 @@ function confirmCloseSimple() {
     const box = document.createElement('div');
     box.className = 'dialog';
     const h = document.createElement('h2');
-    h.textContent = 'إغلاق البرنامج';
-    const note = document.createElement('div');
-    note.className = 'dialog-note';
-    note.textContent = 'هل تود إغلاق البرنامج؟';
+    h.textContent = title;
+    const noteEl = document.createElement('div');
+    noteEl.className = 'dialog-note';
+    noteEl.textContent = note;
     const actions = document.createElement('div');
     actions.className = 'dialog-actions eq';
     const done = (yes) => {
       layer.remove();
       resolve(yes);
     };
-    // RTL: «نعم» على اليمين و«لا» على الشمال
+    // RTL: زر التأكيد على اليمين و«لا» على الشمال
     actions.append(
-      button('نعم', 'primary', () => done(true)),
-      button('لا', '', () => done(false))
+      button(yesLabel || 'نعم', yesDanger ? 'danger' : 'primary', () => done(true)),
+      button(noLabel || 'لا', '', () => done(false))
     );
-    box.append(h, note, actions);
+    box.append(h, noteEl, actions);
     makeWindowDraggable(box, h);
     layer.appendChild(box);
     document.body.appendChild(layer);
   });
 }
+
+const confirmCloseSimple = () => confirmTwo('إغلاق البرنامج', 'هل تود إغلاق البرنامج؟', 'نعم', 'لا', false);
 
 // مسار واحد لكل طلبات الإغلاق:
 // شاشة الدخول → إغلاق على طول · جوه البرنامج بدون تعديلات → نعم/لا · بتعديلات → التلات أزرار
@@ -580,7 +582,17 @@ async function handleCloseRequest() {
     invoke('app_close');
     return;
   }
-  if (!hasEditsToAskAbout()) {
+  // فيه شغل في الجلسة (حتى لو الفواتير اتحفظت) أو تعديلات معلقة؟
+  let st = { work: false, pending: false };
+  try {
+    st = (await invoke('session_state')) || st;
+  } catch (e) {
+    st = { work: hasEditsToAskAbout(), pending: false };
+  }
+  const hasWork = !!(st.work || st.pending || hasEditsToAskAbout());
+
+  // جلسة فاضية تمامًا: سؤال بسيط نعم / لا
+  if (!hasWork) {
     let yes = false;
     try {
       yes = await confirmCloseSimple();
@@ -590,13 +602,28 @@ async function handleCloseRequest() {
     if (yes) invoke('app_close');
     return;
   }
-  let answer = 'discard';
+
+  // فيه شغل: نعم = يحفظ ويخرج · إلغاء = يرجع · لا = يتراجع عن كل الجلسة (بتأكيد تاني)
+  let answer = 'cancel';
   try {
     answer = await confirmQuit();
   } catch (e) {
-    answer = 'discard';
+    answer = 'cancel';
   }
-  await quitNow(answer);
+  if (answer === 'cancel') return;
+  if (answer === 'save') {
+    await quitNow('save');
+    return;
+  }
+  // «لا»: ترجيع كل اللي اتعمل في الجلسة والخروج على طول (من غير أي دايلوج إضافي)
+  try {
+    await invoke('session_rollback');
+    await reloadAll();
+  } catch (e) {
+    showError(e);
+    return;
+  }
+  invoke('app_close');
 }
 
 // أي طلب إغلاق (زرار إغلاق جوه البرنامج)

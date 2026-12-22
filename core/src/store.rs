@@ -14,6 +14,9 @@ use crate::treasury::{
 use crate::lists::{self, kind_from_str};
 use crate::model::*;
 use crate::paths::db_path;
+
+// ملف نسخة بداية الجلسة جوه مجلد قاعدة البيانات (بيتشال مع نهاية الجلسة)
+const SESSION_SNAPSHOT: &str = "session-start.db";
 use crate::settings::{load_settings, NameAccount, NameItem, NamePerson, NamesFile, Settings};
 
 pub struct Store {
@@ -34,6 +37,10 @@ pub struct Store {
     backup_error: std::cell::RefCell<Option<String>>,
     // اليوم اللي فشلت فيه النسخة: مش بنحاول تاني نفس اليوم (محاولة واحدة في اليوم)
     backup_failed_day: std::cell::RefCell<Option<String>>,
+    // نسخة قاعدة البيانات وقت تسجيل الدخول (بداية الجلسة) — «لا» في نافذة الإغلاق بترجّعها
+    session_snapshot: Option<std::path::PathBuf>,
+    // حصل أي حفظ في الجلسة دي؟ (حتى لو الفواتير اتحفظت)
+    session_work: std::cell::Cell<bool>,
 }
 
 // حالة كلمات المرور عند فتح البرنامج
@@ -276,6 +283,8 @@ impl Store {
             backup_day: std::cell::RefCell::new(None),
             backup_error: std::cell::RefCell::new(None),
             backup_failed_day: std::cell::RefCell::new(None),
+            session_snapshot: None,
+            session_work: std::cell::Cell::new(false),
         };
         // أول ما البرنامج يفتح: نسخة اليوم (لو لسه مفيش نسخة النهارده)
         store.auto_backup();
@@ -385,7 +394,49 @@ impl Store {
         None
     }
 
+    // ====================== جلسة العمل (من الدخول للإغلاق) ======================
+    // بناخد نسخة من القاعدة أول ما يدخل، عشان «لا» في نافذة الإغلاق ترجّع كل اللي اتعمل في الجلسة.
+    pub fn begin_session(&mut self) -> Result<(), String> {
+        self.end_session();
+        let dir = crate::paths::db_paths().dir.clone();
+        let path = dir.join(SESSION_SNAPSHOT);
+        let _ = std::fs::remove_file(&path);
+        self.db_export(&path)?;
+        self.session_snapshot = Some(path);
+        self.session_work.set(false);
+        Ok(())
+    }
+
+    // (فيه شغل في الجلسة؟، فيه تعديلات معلقة على القرص؟)
+    pub fn session_state(&self) -> (bool, bool) {
+        (self.session_work.get(), !self.sess.pending_write().is_empty())
+    }
+
+    // ترجيع القاعدة لحالتها وقت الدخول (db_import بيعمل نسخة أمان قبل الاستبدال)
+    pub fn rollback_session(&mut self) -> Result<(), String> {
+        let Some(snap) = self.session_snapshot.clone() else {
+            return Err("مفيش نسخة بداية جلسة".into());
+        };
+        if !snap.is_file() {
+            return Err("نسخة بداية الجلسة مش موجودة".into());
+        }
+        self.db_import(&snap)?;
+        self.session_work.set(false);
+        Ok(())
+    }
+
+    pub fn end_session(&mut self) {
+        if let Some(p) = self.session_snapshot.take() {
+            let _ = std::fs::remove_file(p);
+        }
+        self.session_work.set(false);
+    }
+
     pub fn persist(&self) -> Result<(), String> {
+        // أي حفظ بعد بداية الجلسة = فيه شغل في الجلسة (حتى لو الفواتير اتحفظت)
+        if self.session_snapshot.is_some() {
+            self.session_work.set(true);
+        }
         // تعديلات شاشة الفاتورة بتفضل معلقة: بنكتب نسخة القرص لحد ما المستخدم يدوس «حفظ الفاتورة»
         let pending = self.sess.pending_write();
         save_db_pending(&self.conn, &self.db, &pending)
