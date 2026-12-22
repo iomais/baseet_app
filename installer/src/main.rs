@@ -140,7 +140,7 @@ fn install_status() -> u8 {
 }
 
 // نسخة محمولة: بنفك ملف التشغيل من الحزمة مرة واحدة لمجلد مؤقت، ونرجّع مساره.
-// الواجهة بتستخدمه في السحب الحقيقي (DownloadURL) فالمستخدم بيسحب الأيقونة على سطح
+// الواجهة بتستخدمه في السحب الحقيقي (DoDragDrop) فالمستخدم بيسحب الأيقونة على سطح
 // المكتب أو أي فولدر ويتنسخ ملف البرنامج زي ما هو، من غير تثبيت.
 #[tauri::command]
 fn portable_exe() -> Result<String, String> {
@@ -160,6 +160,8 @@ fn close_app(app: tauri::AppHandle) {
 
 fn main() {
     tauri::Builder::default()
+        // سحب الملف بره النافذة: الإضافة بتنادي DoDragDrop بنظام ويندوز نفسه
+        .plugin(tauri_plugin_drag::init())
         .invoke_handler(tauri::generate_handler![
             installer_info,
             install_check,

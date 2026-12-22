@@ -8,6 +8,15 @@ let busy = false;
 // وقت آخر مرة اتفتحت قائمة التطبيقات — عشان ضغطتين ورا بعض يفتحوا مرة واحدة
 let openedAt = 0;
 
+// رسالة تحت في نفس مكان رسالة التثبيت
+function setHint(text) {
+  const hint = el('install-hint');
+  if (!hint) return;
+  hint.hidden = false;
+  hint.classList.add('bad');
+  hint.textContent = text;
+}
+
 function setProgress(pct) {
   const n = Math.max(0, Math.min(100, Math.round(pct || 0)));
   const fill = el('install-bar-fill');
@@ -16,36 +25,76 @@ function setProgress(pct) {
   if (tag) tag.textContent = n + '%';
 }
 
+
+// مسار النسخة المحمولة (بيتفك من الحزمة مرة واحدة)
+let portablePathPromise = null;
+function portablePathOnce() {
+  if (!portablePathPromise) {
+    portablePathPromise = invoke('portable_exe').catch(() => '');
+  }
+  return portablePathPromise;
+}
+
+// صورة السحب اللي ويندوز بيعرضها مع المؤشر: أيقونة البرنامج نفسها (PNG base64)
+let ICON_DATA_URL = '';
+const ICON_FALLBACK =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+async function loadDragIcon() {
+  try {
+    const res = await fetch('app-icon.png');
+    const blob = await res.blob();
+    ICON_DATA_URL = await new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onload = () => resolve(String(fr.result));
+      fr.onerror = reject;
+      fr.readAsDataURL(blob);
+    });
+  } catch (e) {
+    ICON_DATA_URL = '';
+  }
+}
+
+// سحب الملف بره النافذة: أمر الإضافة، وبنسقط لنداء مباشر لو الدالة الجاهزة مش موجودة
+async function dragOut() {
+  const path = await portablePathOnce();
+  if (!path) return;
+  const image = ICON_DATA_URL || ICON_FALLBACK;
+  const tauri = window.__TAURI__ || {};
+  try {
+    if (tauri.drag && tauri.drag.startDrag) {
+      await tauri.drag.startDrag({ item: [path], icon: image, mode: 'copy' }, () => {});
+      return;
+    }
+    const core = tauri.core;
+    const ch = new core.Channel();
+    ch.onmessage = () => {};
+    await core.invoke('plugin:drag|start_drag', {
+      item: [path],
+      image: image,
+      options: { mode: 'copy' },
+      onEvent: ch,
+    });
+  } catch (err) {
+    setHint('مقدرناش نبدأ السحب — جرّب تفلت الأيقونة على المجلد أو اضغط Enter.');
+  }
+}
+
 function wireDrag() {
   const icon = el('install-icon');
   const folder = el('install-apps');
-  // مسار النسخة المحمولة: بيتفك من الحزمة مرة واحدة أول ما النافذة تفتح، لأن بيانات
-  // السحب لازم تتكتب في نفس لحظة dragstart (مفيش وقت لنداء async هناك)
-  let portablePath = '';
-  invoke('portable_exe')
-    .then((p) => { portablePath = p || ''; })
-    .catch(() => {});
+  // مسار النسخة المحمولة: بيتفك من الحزمة مرة واحدة أول ما النافذة تفتح
+  portablePathOnce();
 
-  // سحب حقيقي بنظام التشغيل: DownloadURL بيخلي WebView2 يسحب الملف نفسه (CF_HDROP)،
-  // فلو المستخدم سابه على سطح المكتب أو في أي فولدر بيتنسخ ملف البرنامج هناك.
-  // الرفع على المجلد جوه النافذة بيتعامل معاه drop تحت ويثبّت.
+  // سحب حقيقي بنظام التشغيل: WebView2 مش بيعمل ملف من DownloadURL (اتجرب على ويندوز
+  // ومفيش حاجة بتتنسخ)، فبنستخدم إضافة drag (CrabNebula) اللي بتنادي DoDragDrop
+  // بـCF_HDROP — يعني ويندوز نفسه هو اللي بينقل الملف لسطح المكتب أو أي فولدر.
+  // بنلغي سحب الويب خالص (preventDefault) عشان مفيش سحبين في نفس الوقت.
   icon.addEventListener('dragstart', (e) => {
-    if (busy) {
-      e.preventDefault();
-      return;
-    }
-    const dt = e.dataTransfer;
-    if (!dt) return;
-    dt.effectAllowed = 'copy';
-    dt.setData('text/plain', 'بسيط');
-    if (portablePath) {
-      try {
-        const url = window.__TAURI__.core.convertFileSrc(portablePath);
-        // اسم الملف في السحب = نفس اسم ملف التشغيل اللي المثبت بيحطه
-        dt.setData('DownloadURL', 'application/octet-stream:baseet_desktop.exe:' + url);
-      } catch (err) {}
-    }
+    e.preventDefault();
+    if (busy) return;
     icon.classList.add('lifted');
+    dragOut().finally(() => icon.classList.remove('lifted'));
   });
 
   icon.addEventListener('dragend', () => {
@@ -192,5 +241,6 @@ el('btn-close-same').addEventListener('click', () => invoke('close_app'));
 el('btn-close-older').addEventListener('click', () => invoke('close_app'));
 
 wireWindowButtons();
+loadDragIcon();
 wireDrag();
 checkInstalled();
