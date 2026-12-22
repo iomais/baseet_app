@@ -14,6 +14,7 @@ pub mod paths;
 pub mod recon;
 pub mod render;
 pub mod settings;
+pub mod single;
 pub mod store;
 pub mod stock;
 pub mod xlsx;

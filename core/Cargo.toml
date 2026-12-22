@@ -19,3 +19,7 @@ pdf-writer = "0.12"
 # قياس عرض النص بالخط المضمَّن نفسه (تشكيل عربي حقيقي)
 rustybuzz = "0.20"
 ttf-parser = "0.25"
+
+# قفل «نسخة واحدة»: mutex باسم ثابت في النظام
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Threading"] }

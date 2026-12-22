@@ -1032,6 +1032,21 @@ fn main() {
         run_uninstall();
         return;
     }
+    // نسخة واحدة بس: القفل بيتاخد قبل فتح قاعدة البيانات، فالنسخة التانية
+    // بتقفل على طول من غير ما تلمس الدفتر
+    // _instance بيتساب حي لحد آخر main: القفل بيتفك لما البرنامج يقفل
+    let _instance = match baseet_core::single::acquire() {
+        Some(lock) => lock,
+        None => {
+            rfd::MessageDialog::new()
+                .set_level(rfd::MessageLevel::Info)
+                .set_title("بسيط")
+                .set_description(baseet_core::single::BUSY_MESSAGE)
+                .set_buttons(rfd::MessageButtons::Ok)
+                .show();
+            return;
+        }
+    };
     let store = match Store::open() {
         Ok(s) => s,
         Err(e) => {
