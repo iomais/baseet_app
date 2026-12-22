@@ -144,7 +144,26 @@ html, body {
   user-select: none;
   -webkit-user-drag: none;
 }
-.install-slot.hot .install-folder { transform: scale(1.06); }
+
+/* مجلد «التطبيقات» بقى يتفتح بالدبل كليك: مؤشر يد، وخلفية فاتحة وقت الوقوف
+   زي خلفية الترس (نفس اللون #efeee5، مرسومة حوالين المجلد من غير ما تحرّكه)، وتكبير خفيف 1.03 */
+#install-apps { cursor: pointer; }
+.install-folder::before {
+  content: '';
+  position: absolute;
+  inset: -9px;
+  border-radius: 12px;
+  background: transparent;
+  pointer-events: none;
+  transition: background .12s ease;
+}
+#install-apps:hover .install-folder::before,
+#install-apps:focus-visible .install-folder::before { background: #efeee5; }
+#install-apps:hover .install-folder { transform: scale(1.03); }
+
+/* وقت السحب فوق المجلد التكبير يفضل 1.06 (بعد قاعدة الوقوف عشان تكسب) */
+.install-slot.hot .install-folder,
+#install-apps.hot .install-folder { transform: scale(1.06); }
 
 /* خط أسماء الأيقونتين بس (بسيط / التطبيقات) */
 @font-face {

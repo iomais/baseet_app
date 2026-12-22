@@ -79,6 +79,12 @@ function wireDrag() {
   folder.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !busy) startInstall();
   });
+
+  // دبل كليك على مجلد «التطبيقات»: بيفتح قائمة التطبيقات المثبتة في ويندوز
+  folder.addEventListener('dblclick', (e) => {
+    e.preventDefault();
+    invoke('open_installed_apps').catch(() => {});
+  });
 }
 
 async function startInstall() {

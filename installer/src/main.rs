@@ -71,6 +71,68 @@ fn install_run(app: tauri::AppHandle) -> Result<baseet_core::install::InstallRep
     Ok(rep)
 }
 
+// فتح روابط/برامج ويندوز من المثبت نفسه. ShellExecuteW بترجع رقم أكبر من 32 لو نجحت،
+// وده اللي بيخلينا نعرف إن الإعدادات مش موجودة ونرجع للبديل.
+#[cfg(windows)]
+mod shell {
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+
+    #[link(name = "shell32")]
+    extern "system" {
+        fn ShellExecuteW(
+            hwnd: *mut std::os::raw::c_void,
+            lp_operation: *const u16,
+            lp_file: *const u16,
+            lp_parameters: *const u16,
+            lp_directory: *const u16,
+            n_show_cmd: i32,
+        ) -> isize;
+    }
+
+    fn wide(s: &str) -> Vec<u16> {
+        OsStr::new(s).encode_wide().chain(std::iter::once(0)).collect()
+    }
+
+    pub fn open(file: &str, params: &str) -> bool {
+        let op = wide("open");
+        let f = wide(file);
+        let p = wide(params);
+        let params_ptr = if params.is_empty() { std::ptr::null() } else { p.as_ptr() };
+        let rc = unsafe {
+            ShellExecuteW(
+                std::ptr::null_mut(),
+                op.as_ptr(),
+                f.as_ptr(),
+                params_ptr,
+                std::ptr::null(),
+                1, // SW_SHOWNORMAL
+            )
+        };
+        rc > 32
+    }
+}
+
+#[cfg(not(windows))]
+mod shell {
+    pub fn open(_file: &str, _params: &str) -> bool {
+        false
+    }
+}
+
+// قائمة التطبيقات المثبتة: الإعدادات (التطبيقات > التطبيقات المثبتة) الأول،
+// ولو الجهاز مش فيه تطبيق الإعدادات أو رفض الفتح، «البرامج والميزات» الكلاسيكية.
+#[tauri::command]
+fn open_installed_apps() -> Result<(), String> {
+    if shell::open("ms-settings:appsfeatures", "") {
+        return Ok(());
+    }
+    if shell::open("control.exe", "appwiz.cpl") {
+        return Ok(());
+    }
+    Err("تعذّر فتح قائمة التطبيقات على الجهاز ده".to_string())
+}
+
 // نسبة التقدم الحالية (الواجهة بتسأل عنها كل جزء من الثانية)
 #[tauri::command]
 fn install_status() -> u8 {
@@ -89,6 +151,7 @@ fn main() {
             install_check,
             install_status,
             install_run,
+            open_installed_apps,
             close_app
         ])
         .run(tauri::generate_context!())
