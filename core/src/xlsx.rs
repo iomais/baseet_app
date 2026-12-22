@@ -842,6 +842,11 @@ pub(crate) struct AccountSections {
     pub main_name: Option<String>,
 }
 
+// حسابات «نثريات» (الحساب نفسه أو أي فرع تحته): الملاحظات بتتفضّى في تصدير الحصصة
+pub(crate) fn is_misc_account(account: &str) -> bool {
+    account.split('/').any(|part| part.trim() == "نثريات")
+}
+
 pub(crate) fn account_sections(db: &Db, f: NaiveDate, t: NaiveDate) -> AccountSections {
     let mut prep = |tid: Option<u32>| {
         let mut rows = match tid {
@@ -849,6 +854,12 @@ pub(crate) fn account_sections(db: &Db, f: NaiveDate, t: NaiveDate) -> AccountSe
             None => Vec::new(),
         };
         rows.retain(|r| r.movement.trim() != "بيع");
+        // حساب «نثريات»: ملاحظاته ما تطلعش في تصدير الحصصة — الخانة تفضل فاضية
+        for r in rows.iter_mut() {
+            if is_misc_account(&r.account) {
+                r.notes.clear();
+            }
+        }
         for (i, r) in rows.iter_mut().enumerate() {
             r.serial = i + 1;
         }
