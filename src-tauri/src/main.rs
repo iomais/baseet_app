@@ -938,11 +938,12 @@ fn remember_dir(export: bool, path: &std::path::Path) {
     }
 }
 
-// إعدادات الواجهة: آخر مجلد تصدير/استيراد
+// إعدادات الواجهة: آخر مجلد تصدير/استيراد + الوضع الليلي
 #[derive(serde::Serialize)]
 struct SettingsDto {
     export_dir: Option<String>,
     import_dir: Option<String>,
+    theme: Option<String>,
 }
 
 #[tauri::command]
@@ -951,7 +952,17 @@ fn settings_view() -> SettingsDto {
     SettingsDto {
         export_dir: s.export_dir,
         import_dir: s.import_dir,
+        theme: s.theme,
     }
+}
+
+// حفظ الوضع الليلي في ملف الإعدادات نفسه، عشان يفضل بعد ما البرنامج يتقفل
+#[tauri::command]
+fn theme_set(theme: String) -> Result<(), String> {
+    let t = if theme == "dark" { "dark" } else { "light" };
+    let mut s = baseet_core::settings::load_settings();
+    s.theme = Some(t.to_string());
+    baseet_core::settings::save_settings_file(&s)
 }
 
 // قفل نضيف لقاعدة البيانات قبل أي خروج: بيستنى صفر ثانية لو فيه عملية شغالة،
@@ -1103,7 +1114,8 @@ fn main() {
             backup_status, export_account_xlsx, app_version,
             auth_state, auth_setup, auth_login, auth_set_password, open_keyboard, app_close,
             session_state, session_rollback,
-            settings_view
+            settings_view,
+            theme_set
         ])
         .build(tauri::generate_context!());
 

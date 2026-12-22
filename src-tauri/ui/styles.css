@@ -57,7 +57,7 @@ body {
 .tab.active:hover { background: var(--green-dark); color: #fff; }
 .tab:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .tab.active { background: var(--green); color: #fff; font-weight: 700; }
-.tab:disabled { color: #b6b1a4; cursor: default; }
+.tab:disabled { color: var(--muted); cursor: default; }
 
 .page { flex: 1; padding: 16px; min-height: 0; }
 
@@ -109,8 +109,8 @@ body {
   cursor: pointer;
   user-select: none;
 }
-.row:nth-child(even) { background: #f6f5ef; }
-.row:hover { border-color: #cfd9d2; }
+.row:nth-child(even) { background: var(--surface-alt); }
+.row:hover { border-color: var(--soft-line); }
 .row.dragging { opacity: .45; }
 /* السحب بالمؤشر: مؤشر grab/grabbing وشبح بيتحرك مع الماوس */
 .row, .sub { cursor: grab; }
@@ -120,7 +120,7 @@ body.ptr-dragging, body.ptr-dragging * { cursor: grabbing !important; user-selec
   pointer-events: none;
   z-index: 9999;
   opacity: .95;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--green);
   border-radius: 5px;
   padding: 5px 8px;
@@ -201,7 +201,7 @@ body.ptr-dragging, body.ptr-dragging * { cursor: grabbing !important; user-selec
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #fff;
+  background: var(--surface);
   border: 2px solid var(--border);
   box-shadow: 0 6px 18px rgba(0, 0, 0, .10);
   color: var(--muted);
@@ -318,7 +318,7 @@ body.ptr-dragging, body.ptr-dragging * { cursor: grabbing !important; user-selec
 
 .dialog-actions .primary { background: var(--green); border-color: var(--green); color: #fff; font-weight: 700; }
 .dialog-actions .primary:hover { background: var(--green-dark); }
-.dialog-actions .danger { color: var(--danger); border-color: #e7c9c5; }
+.dialog-actions .danger { color: var(--danger); border-color: var(--danger-line); }
 .dialog-actions .danger:hover { background: var(--danger-soft); }
 
 /* ====================== التبويب الثاني: الفاتورة ====================== */
@@ -406,8 +406,8 @@ body.ptr-dragging, body.ptr-dragging * { cursor: grabbing !important; user-selec
 }
 .inv-table th.c-num, .inv-table td.c-num { text-align: left; width: 110px; }
 .inv-table th.c-item { width: auto; }
-.inv-table tbody tr { border-bottom: 1px solid #f0eee5; cursor: pointer; }
-.inv-table tbody tr:nth-child(even) { background: #faf9f4; }
+.inv-table tbody tr { border-bottom: 1px solid var(--halo); cursor: pointer; }
+.inv-table tbody tr:nth-child(even) { background: var(--surface-alt); }
 .inv-table tbody tr:hover { background: var(--green-soft); }
 .inv-table td { padding: 10px 12px; }
 .inv-table td.c-item { font-weight: 600; }
@@ -446,12 +446,12 @@ body.ptr-dragging, body.ptr-dragging * { cursor: grabbing !important; user-selec
 }
 .btn-primary { background: var(--green); color: #fff; font-weight: 700; }
 .btn-primary:hover:not(:disabled) { background: var(--green-dark); }
-.btn-primary:disabled { background: #cfd9d2; cursor: default; }
+.btn-primary:disabled { background: var(--soft-line); cursor: default; }
 .btn-ghost { background: var(--surface); border-color: var(--border); color: var(--ink); }
 .btn-ghost:hover:not(:disabled) { background: var(--surface-alt); }
-.btn-ghost:disabled { color: #b6b1a4; cursor: default; }
-.btn-danger { background: var(--danger-soft); color: var(--danger); border-color: #f0d3cf; }
-.btn-danger:hover { background: #f7ddd9; }
+.btn-ghost:disabled { color: var(--muted); cursor: default; }
+.btn-danger { background: var(--danger-soft); color: var(--danger); border-color: var(--danger-line); }
+.btn-danger:hover { background: var(--danger-soft); }
 .tall { padding: 9px 20px; }
 
 .dialog-note { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
@@ -463,13 +463,13 @@ body.ptr-dragging, body.ptr-dragging * { cursor: grabbing !important; user-selec
 .alloc-head .alloc-h { font-size: 12px; color: var(--muted); }
 .alloc-box { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
 .alloc-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.alloc-table thead th { background: var(--surface-alt); color: #4a4a45; font-weight: 600; padding: 7px 10px; text-align: right; }
+.alloc-table thead th { background: var(--surface-alt); color: var(--ink); font-weight: 600; padding: 7px 10px; text-align: right; }
 .alloc-table thead th.num { text-align: left; width: 96px; }
-.alloc-table tbody td { padding: 7px 10px; border-top: 1px solid #f0eee5; }
-.alloc-table tbody td.num { text-align: left; color: #4a4a45; }
+.alloc-table tbody td { padding: 7px 10px; border-top: 1px solid var(--halo); }
+.alloc-table tbody td.num { text-align: left; color: var(--ink); }
 .alloc-table input { width: 96px; font: inherit; font-size: 13px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-alt); color: var(--ink); text-align: left; }
-.alloc-table input.on { border-color: var(--green); background: #fff; box-shadow: 0 0 0 3px var(--green-soft); }
-.alloc-sum { display: flex; gap: 18px; font-size: 12.5px; color: #4a4a45; padding: 8px 10px; background: var(--surface-alt); border-top: 1px solid var(--border); }
+.alloc-table input.on { border-color: var(--green); background: var(--surface); box-shadow: 0 0 0 3px var(--green-soft); }
+.alloc-sum { display: flex; gap: 18px; font-size: 12.5px; color: var(--ink); padding: 8px 10px; background: var(--surface-alt); border-top: 1px solid var(--border); }
 .alloc-sum .rest { color: var(--green-dark); font-weight: 700; }
 .alloc-sum .over { color: var(--danger); font-weight: 700; }
 
@@ -514,7 +514,7 @@ body.ptr-dragging, body.ptr-dragging * { cursor: grabbing !important; user-selec
 .rc-item .rc-amount { width: 120px; direction: ltr; text-align: right; }
 .rc-item input { font: inherit; font-size: 14px; padding: 7px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-alt); color: var(--ink); }
 .rc-item input:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px var(--green-soft); }
-.rc-del { border: 1px solid #f0d3cf; background: var(--danger-soft); color: var(--danger); border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+.rc-del { border: 1px solid var(--danger-line); background: var(--danger-soft); color: var(--danger); border-radius: 8px; padding: 6px 10px; cursor: pointer; }
 .rc-add { align-self: flex-start; }
 .recon-total { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-radius: 10px; background: var(--bg); font-size: 14px; margin-top: 6px; }
 .recon-total b { font-size: 17px; direction: ltr; }
@@ -547,7 +547,7 @@ body.ptr-dragging, body.ptr-dragging * { cursor: grabbing !important; user-selec
   margin: 10px 0;
   font-size: 12.5px;
   line-height: 1.7;
-  color: var(--muted, #6b7a72);
+  color: var(--muted, var(--muted));
 }
 
 .dialog-actions button:disabled {
@@ -588,8 +588,57 @@ textarea,
   --green-dark: #0f5239;
   --green-soft: #e9f0ea;
   --danger: #b3261e;
+  --danger-soft: #fbe9e7;
   --radius: 6px;
+  /* ألوان مساعدة: كانت مكتوبة بالإيد في القواعد وبقت متغيرات عشان الوضع الليلي */
+  --halo: #efeee5;
+  --soft-line: #cfd9d2;
+  --warn-bg: #fbead0;
+  --warn-ink: #75550c;
+  --warn-line: #c2a583;
+  --danger-line: #f0d3cf;
+  --info-bg: #dce6f0;
+  --sel-line: #b7cde4;
 }
+
+/* ====================== الوضع الليلي ====================== */
+/* كل الأسطح والنصوص والحدود بتتغير من هنا؛ الألوان الثابتة اللي فاضلة
+   (أبيض على زر أخضر، تلميح غامق) مقصودة وتفضل زي ما هي في الحالتين. */
+html[data-theme="dark"] {
+  --bg: #14171b;
+  --surface: #1b1f24;
+  --surface-alt: #20252b;
+  --border: #2c333a;
+  --line: #262c32;
+  --ink: #e7e9ec;
+  --muted: #98a1a9;
+  --green: #57c795;
+  --green-dark: #3fae7f;
+  --green-soft: #1e2b26;
+  --danger: #ff7a70;
+  --danger-soft: #2a1d1c;
+  --halo: #262c32;
+  --soft-line: #2f3841;
+  --warn-bg: #2b2416;
+  --warn-ink: #e2b46a;
+  --warn-line: #4a3c22;
+  --danger-line: #4a2b28;
+  --info-bg: #1d2733;
+  --sel-line: #2f4a63;
+  /* عشان الشريط الجانبي (scrollbar) وخانات التاريخ والقوايم تبقى غامقة هي كمان */
+  color-scheme: dark;
+}
+
+/* شريط التمرير جوه الجداول الطويلة: غامق في الوضع الليلي بس */
+html[data-theme="dark"] ::-webkit-scrollbar { width: 12px; height: 12px; }
+html[data-theme="dark"] ::-webkit-scrollbar-track { background: var(--surface-alt); }
+html[data-theme="dark"] ::-webkit-scrollbar-thumb {
+  background: #3d474f;
+  border: 3px solid var(--surface-alt);
+  border-radius: 6px;
+}
+html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover { background: #4b5761; }
+html[data-theme="dark"] ::-webkit-scrollbar-corner { background: var(--surface-alt); }
 
 html, body { font-size: 13.5px; background: var(--bg); }
 
@@ -600,7 +649,7 @@ html, body { font-size: 13.5px; background: var(--bg); }
   --bar-h: 43px;
   --btn-h-ratio: 0.64;
   --btn-aspect: 1 / 1;
-  background: #fbfaf5;
+  background: var(--surface-alt);
   border-bottom: 1px solid var(--border);
   padding: 0 8px;
   gap: 8px;
@@ -614,7 +663,7 @@ html, body { font-size: 13.5px; background: var(--bg); }
   border-radius: 0;
   padding: 12px 12px 9px;
   font-size: 13.5px;
-  color: #3d3d38;
+  color: var(--ink);
   border-bottom: 3px solid transparent;
   background: transparent;
   position: relative;
@@ -640,14 +689,14 @@ html, body { font-size: 13.5px; background: var(--bg); }
 .hdr-tools .btn-ghost {
   background: transparent;
   border-color: transparent;
-  color: #4a4a45;
+  color: var(--ink);
   padding: 5px 8px;
   font-size: 12.5px;
   border-radius: 4px;
   height: 28px;
 }
-.hdr-tools .btn-ghost:hover { background: #efeee5; }
-.hdr-tools .gear { font-size: 17px; line-height: 1; padding: 2px 9px; color: #3a3a36; }
+.hdr-tools .btn-ghost:hover { background: var(--halo); }
+.hdr-tools .gear { font-size: 17px; line-height: 1; padding: 2px 9px; color: var(--ink); }
 /* سهم التراجع: المسار نفسه منقول حرفيًا من أيقونة برنامج التبرعات (donor_app):
    Icon(Icons.undo) — استخرجت الـoutline من نفس خط Material Icons اللي Flutter بيستخدمه
    (U+E166، unitsPerEm 512، حدود الحبر 43..479 × 171..363)، فمفيش أي إعادة رسم.
@@ -658,15 +707,15 @@ html, body { font-size: 13.5px; background: var(--bg); }
 .page { padding: 10px; }
 .columns { gap: 12px; }
 
-.col { border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+.col { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
 
 .col-head {
   justify-content: center;
-  background: #fff;
+  background: var(--surface);
   border-bottom: 1px solid var(--line);
   padding: 9px 12px;
 }
-.col-title { font-size: 14.5px; font-weight: 700; color: #23231f; }
+.col-title { font-size: 14.5px; font-weight: 700; color: var(--ink); }
 .col-count { display: none; }
 
 .addrow {
@@ -675,10 +724,10 @@ html, body { font-size: 13.5px; background: var(--bg); }
   border-bottom: 1px solid var(--line);
   padding: 8px;
   gap: 6px;
-  background: #fff;
+  background: var(--surface);
 }
 .addrow input {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 4px;
   height: 30px;
@@ -698,10 +747,10 @@ html, body { font-size: 13.5px; background: var(--bg); }
 }
 .addrow button:hover { background: var(--green-dark); }
 
-.col-body { order: 2; padding: 6px; gap: 4px; background: #fff; }
+.col-body { order: 2; padding: 6px; gap: 4px; background: var(--surface); }
 
 .row {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 4px;
   padding: 5px 8px;
@@ -709,17 +758,17 @@ html, body { font-size: 13.5px; background: var(--bg); }
   gap: 5px;
   font-size: 13.5px;
 }
-.row:nth-child(even) { background: #fff; }
-.row:hover { border-color: #bccfc3; }
+.row:nth-child(even) { background: var(--surface); }
+.row:hover { border-color: var(--soft-line); }
 .row .num { color: var(--muted); font-size: 12.5px; min-width: 12px; text-align: right; }
 .row .num::after { content: " -"; }
 .row .name { flex: 0 0 auto; }
-.row::after { content: "☰"; margin-inline-start: auto; color: #b6b1a1; font-size: 11px; line-height: 1; }
+.row::after { content: "☰"; margin-inline-start: auto; color: var(--muted); font-size: 11px; line-height: 1; }
 .row .badge { font-size: 11px; background: var(--green-soft); color: var(--green-dark); border-radius: 3px; }
 
 /* ---------- شريط الحالة ---------- */
 .statusbar {
-  background: #fbfaf5;
+  background: var(--surface-alt);
   border-top: 1px solid var(--border);
   min-height: 34px;
   font-size: 12.5px;
@@ -763,9 +812,9 @@ html, body { font-size: 13.5px; background: var(--bg); }
   height: 30px;
 }
 .btn-primary { background: var(--green); border-color: var(--green); font-weight: 600; }
-.btn-ghost { background: #fff; border-color: var(--border); color: #33332f; }
-.btn-ghost:hover:not(:disabled) { background: #f4f2e9; }
-.btn-danger { background: #fff; border-color: #d9a9a3; color: var(--danger); }
+.btn-ghost { background: var(--surface); border-color: var(--border); color: var(--ink); }
+.btn-ghost:hover:not(:disabled) { background: var(--surface-alt); }
+.btn-danger { background: var(--surface); border-color: var(--danger-line); color: var(--danger); }
 .btn-danger:hover { background: var(--danger-soft); }
 .tall { padding: 5px 18px; }
 
@@ -774,7 +823,7 @@ html, body { font-size: 13.5px; background: var(--bg); }
    في شريط التبويبات بين آخر تبويب وأول أيقونة (التراجع/الترس) */
 .mode-banner {
   background: var(--green-soft);
-  border: 1px solid #b9cfc0;
+  border: 1px solid var(--soft-line);
   color: var(--green-dark);
   font-weight: 700;
   font-size: 12px;
@@ -794,15 +843,15 @@ html, body { font-size: 13.5px; background: var(--bg); }
 /* شريط «وضع التعديل» بلون النسخة القديمة: كريمي بحد بني فاتح ونص بني غامق،
    و«وضع الإدخال» بيفضل زي ما هو بالأخضر */
 .mode-banner.is-edit {
-  background: #fbead0;
-  border-color: #c2a583;
-  color: #75550c;
+  background: var(--warn-bg);
+  border-color: var(--warn-line);
+  color: var(--warn-ink);
 }
 
 .invoice { gap: 10px; }
 
 .inv-head {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 10px 12px;
@@ -815,7 +864,7 @@ html, body { font-size: 13.5px; background: var(--bg); }
 .inv-nav { flex: 0 0 auto; gap: 6px; padding-bottom: 1px; }
 /* أزرار التنقّل: 10px من حرف الكارت الشمال زي ما رقم الفاتورة 10px من حرفه اليمين */
 #view-invoice .inv-nav { margin-inline-end: 10px; }
-.pos { font-size: 13px; color: #3d3d38; }
+.pos { font-size: 13px; color: var(--ink); }
 .pill { background: var(--green-soft); color: var(--green-dark); border-radius: 3px; font-size: 11.5px; padding: 2px 8px; }
 /* ليبل حالة الفاتورة: نفس مقاس شيب الوضع بالظبط (87×22) — النص بيتغيّر والمكان ثابت */
 #inv-saved {
@@ -832,21 +881,21 @@ html, body { font-size: 13.5px; background: var(--bg); }
   font-weight: 700;
   line-height: 1;
   padding: 0;
-  border: 1px solid #b9cfc0;
+  border: 1px solid var(--soft-line);
   border-radius: 4px;
   white-space: nowrap;
   overflow: hidden;
 }
 /* «غير محفوظة» بنفس لون شريط وضع التعديل */
 #inv-saved.is-dirty {
-  background: #fbead0;
-  color: #75550c;
-  border-color: #c2a583;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  border-color: var(--warn-line);
 }
 
 .fld span { font-size: 11.5px; color: var(--muted); }
 .fld input, .fld select {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 4px;
   height: 30px;
@@ -854,7 +903,7 @@ html, body { font-size: 13.5px; background: var(--bg); }
   padding: 3px 8px;
 }
 .fld input:focus, .fld select:focus { outline: none; border-color: var(--green); box-shadow: none; }
-.fld input[readonly] { background: #fff; color: var(--ink); }
+.fld input[readonly] { background: var(--surface); color: var(--ink); }
 
 /* رقم الفاتورة: رقم كبير بلون أخضر زي النسخة القديمة */
 /* مجموعة رقم الفاتورة (العنوان + الرقم) ضيقة وفي آخر يمين الترويسة، بينها وبين حرف الكارت 10px */
@@ -876,21 +925,21 @@ html, body { font-size: 13.5px; background: var(--bg); }
   max-width: 100%;
 }
 
-.inv-body { background: #fff; border: 1px solid var(--border); border-radius: 6px; }
+.inv-body { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
 .inv-table thead th {
   background: var(--green-soft);
-  color: #33513f;
+  color: var(--ink);
   font-weight: 700;
   font-size: 12.5px;
   padding: 8px 10px;
-  border-bottom: 1px solid #cfdcd3;
+  border-bottom: 1px solid var(--soft-line);
 }
 .inv-table tbody tr { border-bottom: 1px solid var(--line); }
 /* ارتفاع سطر شبكة الفاتورة: بيتحسب في JS عشان المساحة تخلص عند حد سطر (مش نص سطر) */
 /* وقت التمرير السطور بتقف على بدايتها بدل ما تتقصّ */
 #view-invoice .inv-body { scroll-snap-type: y proximity; }
 #view-invoice .inv-table tbody tr.line { scroll-snap-align: start; }
-.inv-table tbody tr:nth-child(even) { background: #fcfcf8; }
+.inv-table tbody tr:nth-child(even) { background: var(--surface-alt); }
 .inv-table tbody tr:hover { background: var(--green-soft); }
 /* سطور فاضية للعرض بس (زي الأكسيل) — نفس لون وحدود السطور الحقيقية بالظبط،
    وبتمنع أي تفاعل أو تلوين عند المرور عليها */
@@ -908,7 +957,7 @@ html, body { font-size: 13.5px; background: var(--bg); }
 .inv-add .btn-primary { align-self: flex-end; }
 
 .inv-foot {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 8px 12px;
@@ -919,24 +968,24 @@ html, body { font-size: 13.5px; background: var(--bg); }
 .inv-foot .total-label { order: 3; font-size: 13px; font-weight: 700; color: var(--green-dark); }
 .inv-foot .total-value { order: 3; font-size: 18px; font-weight: 800; color: var(--green-dark); }
 
-.inv-notes { background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; }
+.inv-notes { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; }
 .inv-notes .fld { width: 100%; min-width: 0; }
 .inv-notes input { width: 100%; height: 32px; }
 
 /* ---------- المركز المالي ---------- */
 .recon-head {
   background: var(--green-soft);
-  color: #33513f;
+  color: var(--ink);
   font-weight: 700;
-  border: 1px solid #cfdcd3;
+  border: 1px solid var(--soft-line);
   border-radius: 4px;
   padding: 6px 10px;
   font-size: 12.5px;
 }
-.recon-total { border-radius: 4px; background: #f4f2e9; }
+.recon-total { border-radius: 4px; background: var(--surface-alt); }
 .recon-line { border-radius: 4px; }
-.rc-sub { border-radius: 4px; border: 1px solid var(--line); background: #fff; }
-.rc-item input { border-radius: 4px; height: 30px; background: #fff; }
+.rc-sub { border-radius: 4px; border: 1px solid var(--line); background: var(--surface); }
+.rc-item input { border-radius: 4px; height: 30px; background: var(--surface); }
 
 /* ---------- ضبط دقيق بعد المراجعة البصرية ---------- */
 .columns { flex-direction: row-reverse; }
@@ -961,12 +1010,12 @@ html, body { font-size: 13.5px; background: var(--bg); }
 .recon-col::before {
   display: block;
   background: var(--green-soft);
-  border: 1px solid #cfdcd3;
+  border: 1px solid var(--soft-line);
   border-radius: 4px;
   padding: 7px 10px;
   text-align: center;
   font-weight: 700;
-  color: #33513f;
+  color: var(--ink);
   font-size: 13px;
 }
 .recon-col:nth-child(1)::before { content: "إجمالي المستحقات"; }
@@ -1053,7 +1102,7 @@ html, body { font-size: 13.5px; background: var(--bg); }
   background: transparent; pointer-events: none;
 }
 .topbar > .gear-wrap > .gear:hover::before, .topbar > .gear-wrap > .gear:active::before,
-#undo:hover:not(:disabled)::before, #undo:active:not(:disabled)::before { background: #efeee5; }
+#undo:hover:not(:disabled)::before, #undo:active:not(:disabled)::before { background: var(--halo); }
 .topbar > .gear-wrap > .gear svg, #undo svg { position: relative; z-index: 1; }
 /* الرمز ↶ حرف مش svg، فلازم يترفع فوق خلفية الوقوف زي ما الأيقونة اترفعت */
 #undo .undo-glyph { position: relative; z-index: 1; }
@@ -1072,19 +1121,19 @@ html, body { font-size: 13.5px; background: var(--bg); }
 .hdr-tools.bottom .btn-ghost {
   background: transparent;
   border-color: transparent;
-  color: #7a7568;
+  color: var(--muted);
   font-size: 12px;
   padding: 3px 6px;
   height: 24px;
 }
-.hdr-tools.bottom .btn-ghost:hover { background: #efeee5; color: #33332f; }
+.hdr-tools.bottom .btn-ghost:hover { background: var(--halo); color: var(--ink); }
 
 /* عدّاد الفواتير: على يمين أزرار التنقل زي المرجع */
 .inv-nav #inv-pos { order: -1; }
 
 /* ملخص الخزينة / المخزن: سطر فوق الجدول على اليمين */
 .view-summary { display: flex; justify-content: flex-start; padding: 0 4px; min-height: 0; }
-.view-summary .pos { font-size: 12.5px; color: #4a4a45; }
+.view-summary .pos { font-size: 12.5px; color: var(--ink); }
 
 /* سند قبض / سند صرف: زرارين فوق كشف الخزينة في سطر لوحدهم */
 .voucher-bar {
@@ -1117,18 +1166,18 @@ html, body { font-size: 13.5px; background: var(--bg); }
   gap: 8px;
   min-width: 0;
 }
-.recon-sum .fld span { order: 1; font-size: 13px; color: #4a4a45; }
+.recon-sum .fld span { order: 1; font-size: 13px; color: var(--ink); }
 .recon-sum .fld input { order: 2; width: 140px; height: 26px; text-align: left; direction: ltr; }
 .recon-line b { min-width: 90px; text-align: left; }
 
 /* زر «إضافة للبنك» يبقى زي باقي أزرار الشريط، واللون الأخضر لزر «عرض» بس زي المرجع */
 #view-treasury .inv-nav #tx-add {
-  background: #fff;
+  background: var(--surface);
   border-color: var(--border);
-  color: #33332f;
+  color: var(--ink);
   font-weight: 400;
 }
-#view-treasury .inv-nav #tx-add:hover { background: #f4f2e9; }
+#view-treasury .inv-nav #tx-add:hover { background: var(--surface-alt); }
 
 /* ================= الجولة الثالثة: هندسة أدق على صور Rust ================= */
 
@@ -1155,10 +1204,10 @@ html, body { font-size: 13.5px; background: var(--bg); }
 
 
 /* التحديد زي النسخة القديمة: السطر أزرق فاتح، والخانة اللي اتحددت مربع أزرق أغمق أصغر من السطر بحوال ٣ بكسل من كل ناحية */
-.inv-table tbody tr.sel-row td { background: #dce6f0; }
-.inv-table tbody tr.sel-row:hover td { background: #dce6f0; }
+.inv-table tbody tr.sel-row td { background: var(--info-bg); }
+.inv-table tbody tr.sel-row:hover td { background: var(--info-bg); }
 .inv-table tbody tr.sel-row td.picked {
-  background: #dce6f0;
+  background: var(--info-bg);
   position: relative;
   z-index: 0;
 }
@@ -1166,7 +1215,7 @@ html, body { font-size: 13.5px; background: var(--bg); }
   content: '';
   position: absolute;
   inset: 3px;
-  background: #b7cde4;
+  background: var(--sel-line);
   border-radius: 4px;
   z-index: -1;
 }
@@ -1222,7 +1271,7 @@ html, body { font-size: 13.5px; background: var(--bg); }
   padding: 4px 6px;
   border: 1px solid var(--border);
   border-radius: 4px;
-  background: #fff;
+  background: var(--surface);
   max-width: 150px;
 }
 .sub .badge {
@@ -1244,7 +1293,7 @@ html, body { font-size: 13.5px; background: var(--bg); }
   align-items: center;
   gap: 5px;
   font-size: 13px;
-  color: #33332f;
+  color: var(--ink);
   cursor: pointer;
 }
 .radios input[type="radio"] { accent-color: var(--green); width: 14px; height: 14px; }
@@ -1259,7 +1308,7 @@ html, body { font-size: 13.5px; background: var(--bg); }
   max-width: 260px;
   padding: 5px 8px;
   border-radius: 4px;
-  background: #33332f;
+  background: var(--ink);
   color: #fff;
   font-size: 11px;
   line-height: 1.5;
@@ -1276,7 +1325,7 @@ html, body { font-size: 13.5px; background: var(--bg); }
   opacity: 1;
   visibility: visible;
 }
-#inv-treasury:disabled { background: #f2efe6; color: var(--muted); }
+#inv-treasury:disabled { background: var(--surface-alt); color: var(--muted); }
 
 /* تاب الحسابات: كومبو الحساب الرئيسي + تاجات الحسابات الفرعية + كشف الحساب */
 #view-accounts { gap: 10px; }
@@ -1287,7 +1336,7 @@ html, body { font-size: 13.5px; background: var(--bg); }
   flex-wrap: wrap;
   align-content: flex-start;
   gap: 8px;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 10px 12px;
@@ -1304,7 +1353,7 @@ html, body { font-size: 13.5px; background: var(--bg); }
   padding: 0 18px;
   border: 1px solid var(--green);
   border-radius: 17px;
-  background: #fff;
+  background: var(--surface);
   color: var(--ink);
   font-family: inherit;
   font-size: 14px;
@@ -1365,7 +1414,7 @@ html, body { font-size: 13.5px; background: var(--bg); }
 .side-tag.side-debit { background: var(--green-soft); color: var(--green-dark); }
 
 /* حقول التاريخ النصية (يوم/شهر/سنة) */
-input.bad { border-color: #b03a2e; background: #fdf0ee; }
+input.bad { border-color: var(--danger); background: var(--danger-soft); }
 
 /* سطر ملخص أسفل جدول الخزينة: على الشمال */
 .stmt-foot {
@@ -1375,14 +1424,14 @@ input.bad { border-color: #b03a2e; background: #fdf0ee; }
   gap: 6px;
   padding: 8px 12px 10px;
   font-size: 12.5px;
-  color: #4a4a45;
+  color: var(--ink);
 }
-.stmt-foot bdi { font-weight: 700; color: #2f2f2b; }
-.stmt-foot bdi.neg { color: #b03a2e; }
+.stmt-foot bdi { font-weight: 700; color: var(--ink); }
+.stmt-foot bdi.neg { color: var(--danger); }
 
 /* تاجات الحساب الفرعي في الفاتورة (نفس شكل تاجات تبويب الحسابات) */
 .inv-sub-bar { display: flex; align-items: center; gap: 12px; padding: 10px 4px 0; }
-.inv-sub-lbl { font-size: 12.5px; color: #6b6a60; white-space: nowrap; }
+.inv-sub-lbl { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
 .inv-chips { flex: 1 1 auto; min-height: 46px; padding: 6px 10px; gap: 8px; }
 .inv-chips .tag-chip { height: 30px; padding: 0 14px; font-size: 13.5px; border-radius: 15px; }
 
@@ -1415,8 +1464,8 @@ input.bad { border-color: #b03a2e; background: #fdf0ee; }
   text-align: right; font-weight: 700; color: var(--muted); padding: 7px 8px;
   border-bottom: 1px solid var(--border); white-space: nowrap;
 }
-.imp-table td { padding: 3px 6px; border-bottom: 1px solid #f0eee5; }
-.imp-table tbody tr:nth-child(even) { background: #faf9f4; }
+.imp-table td { padding: 3px 6px; border-bottom: 1px solid var(--halo); }
+.imp-table tbody tr:nth-child(even) { background: var(--surface-alt); }
 .imp-table tr.off { opacity: .45; }
 .imp-table tr.carry { background: var(--bg); }
 .imp-table .c-on { width: 46px; text-align: center; }
@@ -1440,9 +1489,9 @@ input.bad { border-color: #b03a2e; background: #fdf0ee; }
 .imp-days { color: var(--muted); font-size: 12px; }
 .imp-warn {
   font-size: 12px;
-  color: #8a4b00;
-  background: #fdf3e2;
-  border: 1px solid #f0dcbb;
+  color: var(--warn-ink);
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-line);
   border-radius: 8px;
   padding: 6px 10px;
   margin-bottom: 8px;
@@ -1453,7 +1502,7 @@ input.bad { border-color: #b03a2e; background: #fdf0ee; }
 /* أيام قديمة اتغيّرت */
 .imp-table .imp-old { font-size: 12px; color: var(--muted); }
 .imp-table .imp-diff b { color: var(--green-dark); }
-.imp-table .imp-diff .imp-less { color: #8a4b00; font-size: 11px; }
+.imp-table .imp-diff .imp-less { color: var(--warn-ink); font-size: 11px; }
 /* شريط صنف الخدمات + الحساب الجديد تحت جدول بنود الخدمات */
 .imp-svc-foot {
   display: flex;
@@ -1596,6 +1645,42 @@ input.bad { border-color: #b03a2e; background: #fdf0ee; }
 }
 
 /* ====================== زر التراجع العام في المينو ====================== */
+/* زر الوضع الليلي: جنب التراجع، بنفس صندوق وأثر الترس والتراجع */
+.theme-wrap {
+  display: inline-flex;
+  align-self: center;
+  height: calc(var(--bar-h) * var(--btn-h-ratio));
+}
+#theme-toggle {
+  position: relative;
+  width: auto;
+  aspect-ratio: var(--btn-aspect);
+  height: 100%;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--muted);
+}
+#theme-toggle::before {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 5px;
+  background: transparent;
+  pointer-events: none;
+}
+#theme-toggle:hover::before,
+#theme-toggle:active::before { background: var(--halo); }
+#theme-toggle:hover { color: var(--green); }
+#theme-toggle svg { display: block; position: relative; z-index: 1; }
+#theme-toggle .ico-sun { display: none; }
+html[data-theme="dark"] #theme-toggle .ico-moon { display: none; }
+html[data-theme="dark"] #theme-toggle .ico-sun { display: block; }
+
 .undo-wrap {
   position: relative;
   display: inline-flex;
@@ -1687,21 +1772,21 @@ select,
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: #fff;
-  border: 1px solid #d8d3c4;
+  background: var(--surface);
+  border: 1px solid var(--soft-line);
   box-shadow: 0 5px 14px rgba(34, 49, 43, .20);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #6f6a5e;
+  color: var(--muted);
   padding: 0;
   cursor: pointer;
 }
-.login-x:hover { background: #fbeae7; border-color: #e7c4bd; color: var(--danger); }
+.login-x:hover { background: var(--danger-soft); border-color: var(--danger-line); color: var(--danger); }
 .login-brand { text-align: center; margin-bottom: 6px; }
 .login-logo { font-size: 34px; font-weight: 800; color: var(--green); letter-spacing: -.5px; }
 .login-sub { display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
-.login-rule { height: 1px; background: #f0eee5; margin: 18px -30px 20px; }
+.login-rule { height: 1px; background: var(--halo); margin: 18px -30px 20px; }
 .login-title { font-size: 16px; font-weight: 700; margin-bottom: 14px; text-align: center; }
 .login-title.bad { color: var(--danger); }
 .login-note { text-align: center; font-size: 12.5px; color: var(--muted); margin: 0 0 16px; }
@@ -1713,7 +1798,7 @@ select,
 .login-text { font-size: 13px; line-height: 1.75; color: var(--ink); margin: 0 0 12px; text-align: center; }
 .login-lock { text-align: center; color: var(--danger); margin: 2px 0 10px; }
 .login-fld { display: block; }
-.login-fld > span { display: block; font-size: 12px; color: #6f6a5e; margin-bottom: 6px; }
+.login-fld > span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
 .login-fld select {
   width: 100%;
   height: 42px;
@@ -1743,7 +1828,7 @@ select,
 .login-pw input:focus {
   outline: none;
   border-color: var(--green);
-  background: #fff;
+  background: var(--surface);
   box-shadow: 0 0 0 3px rgba(29, 107, 79, .12);
 }
 .login-fld.bad .login-pw input {
@@ -1803,16 +1888,16 @@ select,
   height: 44px;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: #fff;
-  color: #6f6a5e;
+  background: var(--surface);
+  color: var(--muted);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 0;
   cursor: pointer;
 }
-.login-iconbtn:hover { background: var(--bg); color: var(--ink); border-color: #cfd9d2; }
-.login-iconbtn:active { background: #eef3ef; }
+.login-iconbtn:hover { background: var(--bg); color: var(--ink); border-color: var(--soft-line); }
+.login-iconbtn:active { background: var(--green-soft); }
 
 /* كيبورد البرنامج اللي على الشاشة: بيظهر جوه البطاقة تحت الخانات.
    الفتح والقفل بحركة قصيرة (ease) من غير أي ارتداد. */
@@ -1837,7 +1922,7 @@ select,
   height: 30px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--surface);
   color: var(--ink);
   font: inherit;
   font-size: 13px;
@@ -1978,16 +2063,16 @@ body.viewer #columns .row::after { content: none; }
 /* ===== شاشة الاستيراد: سطر المعلومات، زر الخيارات، رقم الفاتورة والخزينة، شريط الملخص ===== */
 .imp-meta { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); background: var(--surface-alt); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; margin-bottom: 8px; }
 .imp-meta .imp-file { font-weight: 700; color: var(--ink); }
-.imp-meta .imp-counts { margin-inline-start: auto; color: #4a4a45; }
+.imp-meta .imp-counts { margin-inline-start: auto; color: var(--ink); }
 .imp-opts { position: relative; margin-bottom: 8px; }
 .imp-opts-btn { font: inherit; font-size: 13px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--ink); cursor: pointer; }
 .imp-opts-btn .chev { margin-inline-start: 6px; color: var(--muted); }
-.imp-opts-menu { position: absolute; z-index: 5; top: calc(100% + 4px); inset-inline-start: 0; background: #fff; border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.08); padding: 4px 0; min-width: 240px; }
+.imp-opts-menu { position: absolute; z-index: 5; top: calc(100% + 4px); inset-inline-start: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.08); padding: 4px 0; min-width: 240px; }
 .imp-opts-item { display: flex; justify-content: space-between; gap: 12px; padding: 6px 12px; font-size: 13px; }
 .imp-opts-item span { color: var(--muted); }
-.imp-table td input.imp-ino { width: 82px; text-align: center; font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 4px; background: #fff; }
+.imp-table td input.imp-ino { width: 82px; text-align: center; font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); }
 .imp-table td input.imp-ino:disabled { background: var(--surface-alt); color: var(--muted); }
-.imp-table td select.imp-tre-sel { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 4px; background: #fff; max-width: 132px; }
+.imp-table td select.imp-tre-sel { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); max-width: 132px; }
 .imp-sum { display: flex; align-items: baseline; gap: 14px; justify-content: flex-end; padding: 10px 12px; margin-top: 8px; background: var(--surface-alt); border: 1px solid var(--border); border-radius: 6px; font-size: 13px; }
 .imp-sum-total { font-size: 15px; font-weight: 800; }
 .imp-sum-diff.ok { color: var(--green-dark); font-weight: 700; }

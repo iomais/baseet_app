@@ -3,6 +3,18 @@
 <head>
   <meta charset="utf-8" />
   <title>برنامج المحاسبة</title>
+  <!-- الوضع الليلي بيتطبق قبل أول رسم: القيمة المحفوظة من آخر مرة (نسخة سريعة
+       من الإعدادات) عشان مفيش وميض فاتح، وبعد الفتح بتتظبط من ملف الإعدادات -->
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('baseet-theme');
+        document.documentElement.dataset.theme = t === 'dark' ? 'dark' : 'light';
+      } catch (e) {
+        document.documentElement.dataset.theme = 'light';
+      }
+    })();
+  </script>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body class="locked">
@@ -32,6 +44,10 @@
       <button class="tab" data-tab="3">حركة المخزن</button>
       <span class="tab-ink" aria-hidden="true"></span>
     </nav>
+    <span class="theme-wrap"><button class="btn-ghost sm theme" id="theme-toggle" type="button" title="الوضع الليلي" aria-label="الوضع الليلي">
+      <svg class="ico-moon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20.5 14.4A8.6 8.6 0 0 1 9.6 3.5a8.6 8.6 0 1 0 10.9 10.9z"/></svg>
+      <svg class="ico-sun" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4.1"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg>
+    </button></span>
     <span class="undo-wrap">
       <span class="viewer-mark" id="viewer-mark" hidden title="حساب عرض — للقراءة فقط">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="9.2" cy="7.4" r="3.1"/><path d="M3.6 19.2c0-3 2.5-5.1 5.6-5.1 1 0 1.9.2 2.6.6"/><path d="M14.4 16.9s1.4-2.2 3.9-2.2 3.9 2.2 3.9 2.2-1.4 2.2-3.9 2.2-3.9-2.2-3.9-2.2z"/><circle cx="18.3" cy="16.9" r="1.05"/></svg>
@@ -304,5 +320,6 @@
   <script src="matching.js"></script>
   <script src="settings.js"></script>
   <script src="auth.js"></script>
+  <script src="theme.js"></script>
 </body>
 </html>

@@ -23,6 +23,9 @@ pub struct Settings {
     pub export_dir: Option<String>,
     #[serde(default)]
     pub import_dir: Option<String>,
+    // الوضع الليلي/الفاتح: "dark" أو "light" — فاضي = فاتح
+    #[serde(default)]
+    pub theme: Option<String>,
 }
 
 // ترحيل الملف القديم للملف الجديد: بيتنقل المسارين، وبعدها الملف القديم بيتشال.
@@ -41,6 +44,7 @@ pub fn migrate_legacy_settings_file() -> Option<String> {
         let s = Settings {
             export_dir: legacy.export_dir,
             import_dir: legacy.import_dir,
+            theme: None,
         };
         return match save_settings_file_at(&new, &s) {
             Ok(()) => {
@@ -398,6 +402,7 @@ pub fn migrate_settings_into_db_at(
         let clean = Settings {
             export_dir: legacy.export_dir,
             import_dir: legacy.import_dir,
+            theme: None,
             };
         match save_settings_file_at(path, &clean) {
             Ok(()) => report.json_cleaned = true,
