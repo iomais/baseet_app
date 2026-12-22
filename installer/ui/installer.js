@@ -7,6 +7,9 @@ const el = (id) => document.getElementById(id);
 let busy = false;
 let ghost = null;
 let active = false;
+// وقت آخر سحب خلص، ووقت آخر مرة اتفتحت قائمة التطبيقات — للفصل بين الضغطة والسحب
+let dragEndedAt = 0;
+let openedAt = 0;
 
 function setProgress(pct) {
   const n = Math.max(0, Math.min(100, Math.round(pct || 0)));
@@ -31,6 +34,7 @@ function moveGhost(x, y) {
 
 function endDrag() {
   active = false;
+  dragEndedAt = Date.now();
   if (ghost) {
     ghost.remove();
     ghost = null;
@@ -80,9 +84,16 @@ function wireDrag() {
     if (e.key === 'Enter' && !busy) startInstall();
   });
 
-  // دبل كليك على مجلد «التطبيقات»: بيفتح قائمة التطبيقات المثبتة في ويندوز
-  folder.addEventListener('dblclick', (e) => {
+  // ضغطة واحدة على المجلد بتفتح قائمة التطبيقات المثبتة. الضغطة اللي بتبدأ سحب مش
+  // بتوصل للمجلد أصلًا (السحب بيبدأ من الأيقونة والـpointer capture بيحوّل أحداث
+  // المؤشر لها)، والسحب اللي بيتفلت على المجلد بيثبّت ومش بيفتح.
+  folder.addEventListener('click', (e) => {
+    if (busy) return; // التثبيت شغال
+    if (active) return; // سحب شغال دلوقتي
+    if (dragEndedAt && Date.now() - dragEndedAt < 350) return; // لسه مخلص سحب/إفلات
+    if (openedAt && Date.now() - openedAt < 800) return; // ضغطة مزدوجة ما تفتحش مرتين
     e.preventDefault();
+    openedAt = Date.now();
     invoke('open_installed_apps').catch(() => {});
   });
 }
