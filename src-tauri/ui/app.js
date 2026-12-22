@@ -529,8 +529,67 @@ async function quitNow(answer) {
   invoke('app_close');
 }
 
-// أي طلب إغلاق (زرار إغلاق جوه البرنامج) يمر من التأكيد
-async function requestClose() {
+// هل إحنا على شاشة الدخول؟ (مفيش أي تعديل ممكن يكون حصل عليها)
+function onLoginScreen() {
+  const login = el('login-screen');
+  return !!((login && !login.hidden) || document.body.classList.contains('locked'));
+}
+
+// هل في تعديلات فعلية تستاهل نسأل عنها؟
+function hasEditsToAskAbout() {
+  if (onLoginScreen()) return false;
+  return typeof invoiceHasPendingEdits === 'function' && invoiceHasPendingEdits();
+}
+
+// دايلوج الإغلاق البسيط (مفيش تعديلات): سطر واحد وزرارين نعم / لا
+function confirmCloseSimple() {
+  return new Promise((resolve) => {
+    const layer = document.createElement('div');
+    layer.className = 'backdrop confirm-layer';
+    if (!el('backdrop').hidden) layer.classList.add('over-dialog');
+
+    const box = document.createElement('div');
+    box.className = 'dialog';
+    const h = document.createElement('h2');
+    h.textContent = 'إغلاق البرنامج';
+    const note = document.createElement('div');
+    note.className = 'dialog-note';
+    note.textContent = 'هل تود إغلاق البرنامج؟';
+    const actions = document.createElement('div');
+    actions.className = 'dialog-actions eq';
+    const done = (yes) => {
+      layer.remove();
+      resolve(yes);
+    };
+    // RTL: «نعم» على اليمين و«لا» على الشمال
+    actions.append(
+      button('نعم', 'primary', () => done(true)),
+      button('لا', '', () => done(false))
+    );
+    box.append(h, note, actions);
+    makeWindowDraggable(box, h);
+    layer.appendChild(box);
+    document.body.appendChild(layer);
+  });
+}
+
+// مسار واحد لكل طلبات الإغلاق:
+// شاشة الدخول → إغلاق على طول · جوه البرنامج بدون تعديلات → نعم/لا · بتعديلات → التلات أزرار
+async function handleCloseRequest() {
+  if (onLoginScreen()) {
+    invoke('app_close');
+    return;
+  }
+  if (!hasEditsToAskAbout()) {
+    let yes = false;
+    try {
+      yes = await confirmCloseSimple();
+    } catch (e) {
+      yes = false;
+    }
+    if (yes) invoke('app_close');
+    return;
+  }
   let answer = 'discard';
   try {
     answer = await confirmQuit();
@@ -538,6 +597,11 @@ async function requestClose() {
     answer = 'discard';
   }
   await quitNow(answer);
+}
+
+// أي طلب إغلاق (زرار إغلاق جوه البرنامج)
+async function requestClose() {
+  await handleCloseRequest();
 }
 
 // قفل النافذة من فوق (X) أو Alt+F4 بيسأل الأول قبل ما يقفل
@@ -550,14 +614,8 @@ async function requestClose() {
     if (asking) return;
     asking = true;
     event.preventDefault();
-    let answer = 'discard';
-    try {
-      answer = await confirmQuit();
-    } catch (e) {
-      answer = 'discard';
-    }
     asking = false;
-    await quitNow(answer);
+    await handleCloseRequest();
   });
 })();
 
