@@ -267,15 +267,7 @@ impl Store {
             Db::default()
         };
         db.migrate();
-        // ترحيل ملف الإعدادات القديم: كلمة المرور لقاعدة البيانات (جدول auth)،
-        // وذاكرة استيراد matching لملفها المستقل. الخطوات جوه بترتيب آمن:
-        // كتابة ← تحقق بالقراءة ← وبعد كده بس مسح الملف.
-        // لو فشلت الكتابة، بنقفل البرنامج برسالة واضحة بدل ما يفتح ومفيش كلمة مرور.
-        let _migration = crate::settings::migrate_settings_into_db(&conn)
-            .map_err(|e| format!("تعذّر نقل كلمة المرور إلى قاعدة البيانات:\n\n{}", e))?;
         let matching = crate::matching_db::load_file(&crate::paths::matching_db_path())?;
-        // ملف الإعدادات القديم: المسارين بيتنقلوا للملف الجديد (baseet_settings.json) والقديم بيتشال
-        let _settings_warning = crate::settings::migrate_legacy_settings_file();
         let settings = load_settings();
         // أول تشغيل: نكتب الملف بالقيم الافتراضية عشان يبقى موجود
         if !crate::paths::settings_path().exists() {
@@ -390,14 +382,12 @@ impl Store {
         Ok(path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default())
     }
 
-    // ذاكرة matching اللي جنب الملف المختار (بالاسم الجديد أو أي اسم قديم، أو أي ملف آخره _matching.db).
+    // ذاكرة matching اللي جنب الملف المختار: بالاسم الحالي، أو أي ملف آخره _matching.db.
     // بعد النسخ بنعيد تحميلها، وإلا شاشة الاستيراد هتفضل شايفة كل الأيام جديدة لحد ما البرنامج يتقفل ويفتح.
     fn adopt_matching_memory(&mut self, picked: &std::path::Path) -> Option<std::path::PathBuf> {
         let dir = picked.parent()?;
         let target = crate::paths::matching_db_path();
-        let mut names: Vec<String> = vec![crate::paths::MATCHING_DB_FILE.to_string()];
-        names.extend(crate::paths::LEGACY_MATCHING_DB_FILES.iter().map(|n| n.to_string()));
-        let mut found = names.iter().map(|n| dir.join(n)).find(|p| p.is_file());
+        let mut found = Some(dir.join(crate::paths::MATCHING_DB_FILE)).filter(|p| p.is_file());
         if found.is_none() {
             found = std::fs::read_dir(dir).ok().and_then(|it| {
                 it.flatten().map(|e| e.path()).find(|p| {

@@ -1,7 +1,6 @@
 use std::fs;
 use std::path::Path;
 
-use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
 use crate::model::*;
@@ -9,13 +8,12 @@ use crate::paths::settings_path;
 
 // ====================== ملف الإعدادات ======================
 //
-// ملف صغير جنب ملف التشغيل (sahl_settings.json) فيه تلات حاجات بس:
+// ملف صغير جنب ملف التشغيل (baseet_settings.json) فيه:
 //   - آخر مجلد تصدير
 //   - آخر مجلد استيراد
-// اللي كان في الملف القديم غير كده اتنقل خلاص:
-//   - كلمات المرور: جدول auth في قاعدة البيانات (db::load_auth/save_auth)
-//   - تتبّع استيراد matching: قاعدة بيانات لوحدها جوه مجلد database (crate::matching_db)
-// الملف القديم (sahl_v2_settings.json) بيتقرا مرة واحدة عند الفتح ويتنقل اللي فيه، وبعدها بيتشال.
+//   - الوضع الليلي/الفاتح
+// كلمات المرور في جدول auth جوه قاعدة البيانات (db::load_auth/save_auth)،
+// وتتبّع استيراد matching في قاعدة بيانات لوحدها جوه مجلد database (crate::matching_db).
 
 #[derive(Default, Clone, Serialize, Deserialize)]
 pub struct Settings {
@@ -26,35 +24,6 @@ pub struct Settings {
     // الوضع الليلي/الفاتح: "dark" أو "light" — فاضي = فاتح
     #[serde(default)]
     pub theme: Option<String>,
-}
-
-// ترحيل الملف القديم للملف الجديد: بيتنقل المسارين، وبعدها الملف القديم بيتشال.
-// (كلمة المرور وتتبّع matching بيهمّهم migrate_settings_into_db، وبيتنفذوا قبله.)
-pub fn migrate_legacy_settings_file() -> Option<String> {
-    let new = settings_path();
-    if new.exists() {
-        return None;
-    }
-    // أي ملف إعدادات قديم (sahl_settings.json أو sahl_v2_settings.json): بيتنقل للجديد مرة واحدة
-    for old in crate::paths::legacy_settings_files() {
-        let legacy: LegacySettings = fs::read_to_string(&old)
-            .ok()
-            .and_then(|t| serde_json::from_str(&t).ok())
-            .unwrap_or_default();
-        let s = Settings {
-            export_dir: legacy.export_dir,
-            import_dir: legacy.import_dir,
-            theme: None,
-        };
-        return match save_settings_file_at(&new, &s) {
-            Ok(()) => {
-                let _ = fs::remove_file(&old);
-                None
-            }
-            Err(e) => Some(format!("تعذّر إنشاء ملف الإعدادات الجديد: {}", e)),
-        };
-    }
-    None
 }
 
 // كلمة مرور كل حساب: بصمة + علامة إنها اتعيّنت.
@@ -244,178 +213,6 @@ pub fn save_settings_file_at(path: &Path, s: &Settings) -> Result<(), String> {
     let text = serde_json::to_string_pretty(s)
         .map_err(|e| format!("تعذّر تجهيز الإعدادات: {}", e))?;
     fs::write(path, text).map_err(|e| format!("تعذّر حفظ الإعدادات: {}", e))
-}
-
-// ====================== ترحيل الإعدادات القديمة ======================
-
-// شكل الملف القديم: كان فيه كلمة المرور وتتبّع matching مع المسارات.
-// بيتقري عند الفتح مرة واحدة، ويتنقل اللي فيه للقاعدة، وبعدين يتشال من الملف.
-#[derive(Default, Deserialize)]
-struct LegacySettings {
-    #[serde(default)]
-    export_dir: Option<String>,
-    #[serde(default)]
-    import_dir: Option<String>,
-    #[serde(default)]
-    matching_import: Option<MatchingImport>,
-    #[serde(default)]
-    auth: Auth,
-}
-
-// نتيجة الترحيل: إيه اللي اتنقل، وهل الملف اتنضف
-#[derive(Default, Debug)]
-pub struct MigrationReport {
-    pub auth_moved: bool,
-    pub matching_moved: bool,
-    // الملف بقى فيه المسارات بس (مفيش كلمة مرور ولا تتبّع استيراد)
-    pub json_cleaned: bool,
-    // مشكلة مش قاتلة (مثلًا: اتنقلت القاعدة بس تعذّر تنضيف الملف)
-    pub warning: String,
-}
-
-impl MigrationReport {
-    pub fn moved_anything(&self) -> bool {
-        self.auth_moved || self.matching_moved
-    }
-}
-
-// ترحيل ملف الإعدادات الجانبي لقاعدة البيانات.
-// الترتيب مقصود: كتابة في القاعدة ← قراءة تحقق من القاعدة ← بعد كده بس مسح الملف.
-// لو الكتابة فشلت بيرجع خطأ والملف بيفضل زي ما هو (الكلمة لسه فيه ومش بتضيع).
-pub fn migrate_settings_into_db(conn: &Connection) -> Result<MigrationReport, String> {
-    migrate_settings_into_db_at(
-        conn,
-        &crate::paths::legacy_settings_path(),
-        &crate::paths::matching_db_path(),
-    )
-}
-
-// `conn` = قاعدة بيانات المحاسبة (كلمات المرور)، `matching` = ملف ذاكرة الاستيراد
-pub fn migrate_settings_into_db_at(
-    conn: &Connection,
-    path: &Path,
-    matching: &Path,
-) -> Result<MigrationReport, String> {
-    let mut report = MigrationReport::default();
-    // مفيش ملف = مفيش حاجة تتنقل (تثبيت جديد)
-    let Ok(text) = fs::read_to_string(path) else {
-        return Ok(report);
-    };
-    if text.trim().is_empty() {
-        return Ok(report);
-    }
-
-    let db_auth = crate::db::load_auth(conn)
-        .map_err(|e| format!("تعذّر قراءة كلمات المرور من قاعدة البيانات: {}", e))?;
-
-    let legacy: LegacySettings = match serde_json::from_str(&text) {
-        Ok(v) => v,
-        Err(e) => {
-            // الملف مش مقروء: لو القاعدة أصلًا فيها كلمة مرور، الملف ده زيادة مش مهمة
-            // وبنسيبه زي ما هو. لو القاعدة فاضية، كلمة المرور ضاعت ومش هنفتح البرنامج
-            // مقفول في سكوت — بنرجع خطأ واضح.
-            let db_has_auth = db_auth.admin_set
-                || db_auth.admin_off
-                || !db_auth.admin_hash.is_empty()
-                || db_auth.viewer_set
-                || !db_auth.viewer_hash.is_empty();
-            if db_has_auth {
-                report.warning = format!(
-                    "ملف الإعدادات {} مش مقروء ({}). قاعدة البيانات فيها كلمات المرور، فالملف سيبه زي ما هو.",
-                    path.display(),
-                    e
-                );
-                return Ok(report);
-            }
-            return Err(format!(
-                "ملف الإعدادات {} مش مقروء، ومقدرناش نلاقي كلمة المرور في قاعدة البيانات:\n{}",
-                path.display(),
-                e
-            ));
-        }
-    };
-
-    // ---------- كلمات المرور ----------
-    let legacy_has_admin = legacy.auth.admin_set
-        || legacy.auth.admin_off
-        || !legacy.auth.admin_hash.is_empty();
-    let legacy_has_viewer = legacy.auth.viewer_set || !legacy.auth.viewer_hash.is_empty();
-
-    if legacy_has_admin || legacy_has_viewer {
-        let mut want = db_auth.clone();
-        // القاعدة هي الأصل: بنرحّل الدور بس لو صفه لسه ما اتلمسش. كده لو الترحيل
-        // اتعمل قبل كده والملف ما اتنضفش (قفل مفاجئ)، أو كلمة المرور اتغيرت في
-        // البرنامج بعد الترحيل، مفيش حاجة ترجع لورا.
-        if legacy_has_admin && !db_auth.admin_set && !db_auth.admin_off && db_auth.admin_hash.is_empty()
-        {
-            want.admin_hash = legacy.auth.admin_hash.clone();
-            want.admin_set = legacy.auth.admin_set || !legacy.auth.admin_hash.is_empty();
-            want.admin_off = legacy.auth.admin_off;
-        }
-        if legacy_has_viewer && !db_auth.viewer_set && db_auth.viewer_hash.is_empty() {
-            want.viewer_hash = legacy.auth.viewer_hash.clone();
-            want.viewer_set = legacy.auth.viewer_set || !legacy.auth.viewer_hash.is_empty();
-        }
-        if want.admin_hash != db_auth.admin_hash
-            || want.admin_set != db_auth.admin_set
-            || want.admin_off != db_auth.admin_off
-            || want.viewer_hash != db_auth.viewer_hash
-            || want.viewer_set != db_auth.viewer_set
-        {
-            crate::db::save_auth(conn, &want)
-                .map_err(|e| format!("تعذّر كتابة كلمة المرور في قاعدة البيانات: {}", e))?;
-            // تحقق: نقرا اللي اتكتب فعلًا. المسح بعد كده بس.
-            let back = crate::db::load_auth(conn)
-                .map_err(|e| format!("تعذّر التأكد من كلمة المرور في قاعدة البيانات: {}", e))?;
-            if back.admin_hash != want.admin_hash
-                || back.viewer_hash != want.viewer_hash
-                || back.admin_off != want.admin_off
-            {
-                return Err(
-                    "كلمة المرور اتكتبت في قاعدة البيانات بس القراءة رجّعت حاجة تانية، فملف الإعدادات سيبه زي ما هو".to_string(),
-                );
-            }
-            report.auth_moved = true;
-        }
-    }
-
-    // ---------- تتبّع استيراد matching ----------
-    if let Some(mi) = &legacy.matching_import {
-        let in_db = crate::matching_db::load_file(matching)?;
-        // الملف هو الأصل هنا كمان: بنرحّل بس لو مفيش تتبّع فيه
-        if in_db.is_none() {
-            crate::matching_db::save_file(matching, mi)?;
-            // تحقق: نقرا اللي اتكتب فعلًا من الملف
-            let back = crate::matching_db::load_file(matching)?;
-            if back.as_ref() != Some(mi) {
-                return Err(
-                    "تتبّع الاستيراد اتكتب في ملف ذاكرته بس القراءة رجّعت حاجة تانية، فملف الإعدادات سيبه زي ما هو".to_string(),
-                );
-            }
-            report.matching_moved = true;
-        }
-    }
-
-    // ---------- تنضيف الملف: بعد ما النسخة في القاعدة اتأكدت ----------
-    let had_legacy = legacy_has_admin || legacy_has_viewer || legacy.matching_import.is_some();
-    if had_legacy {
-        let clean = Settings {
-            export_dir: legacy.export_dir,
-            import_dir: legacy.import_dir,
-            theme: None,
-            };
-        match save_settings_file_at(path, &clean) {
-            Ok(()) => report.json_cleaned = true,
-            Err(e) => {
-                // مش قاتل: القاعدة فيها النسخة الصح، والملف هيتنضف في الفتحة الجاية
-                report.warning = format!(
-                    "اتنقلت البيانات لقاعدة البيانات، بس تعذّر تنضيف ملف الإعدادات: {}",
-                    e
-                );
-            }
-        }
-    }
-    Ok(report)
 }
 
 // استيراد الأسماء: بيضيف الناقص بس (مبيمسحش ولا بيكرر)

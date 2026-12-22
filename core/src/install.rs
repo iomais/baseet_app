@@ -234,11 +234,8 @@ fn is_user_file(name: &str) -> bool {
     if name.ends_with("_settings.json") {
         return true;
     }
-    crate::paths::LEGACY_SETTINGS_FILES.contains(&name)
-        || name == crate::paths::DB_FILE
-        || crate::paths::LEGACY_DB_FILES.contains(&name)
+    name == crate::paths::DB_FILE
         || name == crate::paths::MATCHING_DB_FILE
-        || crate::paths::LEGACY_MATCHING_DB_FILES.contains(&name)
         || name == MARKER_FILE
         || name == SKIP_FILE
 }
@@ -845,7 +842,6 @@ fn is_user_data(name: &str) -> bool {
     name == crate::paths::DB_DIR
         || name == crate::paths::BACKUP_DIR
         || name == crate::paths::SETTINGS_FILE
-        || crate::paths::LEGACY_SETTINGS_FILES.contains(&name)
         || name.ends_with("_settings.json")
 }
 
