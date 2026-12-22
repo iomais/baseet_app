@@ -48,9 +48,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             src-tauri/target
-          key: ${{ runner.os }}-sahl-linux-v1-${{ hashFiles('src-tauri/Cargo.lock', 'core/Cargo.lock') }}
+          key: ${{ runner.os }}-baseet-linux-v1-${{ hashFiles('src-tauri/Cargo.lock', 'core/Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-sahl-linux-v1-
+            ${{ runner.os }}-baseet-linux-v1-
 
       - name: Install Tauri CLI
         run: npm install -g @tauri-apps/cli@^2
@@ -75,7 +75,7 @@ jobs:
       - name: Upload bundles
         uses: actions/upload-artifact@v4
         with:
-          name: sahl-linux
+          name: baseet-linux
           path: |
             src-tauri/target/release/bundle/deb/*.deb
             src-tauri/target/release/bundle/appimage/*.AppImage

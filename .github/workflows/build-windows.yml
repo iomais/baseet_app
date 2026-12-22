@@ -48,9 +48,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             src-tauri/target
-          key: ${{ runner.os }}-sahl-release-v1-${{ hashFiles('src-tauri/Cargo.lock', 'core/Cargo.lock') }}
+          key: ${{ runner.os }}-baseet-release-v1-${{ hashFiles('src-tauri/Cargo.lock', 'core/Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-sahl-release-v1-
+            ${{ runner.os }}-baseet-release-v1-
 
       - name: Build Tauri shell
         run: cargo build --release --manifest-path src-tauri/Cargo.toml
@@ -61,7 +61,7 @@ jobs:
       - name: Upload exe
         uses: actions/upload-artifact@v4
         with:
-          name: sahl-windows
+          name: baseet-windows
           path: src-tauri/target/release/baseet_desktop.exe
           if-no-files-found: error
 
@@ -74,14 +74,13 @@ jobs:
           body: |
             ## بسيط ${{ github.ref_name }}
 
-            - سندات قبض وصرف: مبلغ داخل الخزينة أو خارج منها من/إلى أي حساب، مع تعديل وحذف، والسند بيظهر في كشف الحساب باسمه ورقمه
-            - توحيد صيغة التواريخ في البرنامج كله: يوم/شهر/سنة (dd/mm/yyyy) في الكشوف والفلاتر وخانات الإدخال، وبيقبل الأرقام العربية
-            - شاشة الفاتورة: الحساب الفرعي بقى شرائح (تاجات) زي تبويب الحسابات، والاختيار إلزامي لو الحساب الرئيسي عنده فروع
-            - تبويب الخزينة: ملخص واحد تحت على الشمال «عدد الحركات | الرصيد الختامي»
-            - كل صفوف الخزينة وكشف الحساب بتفتح بضغطة مزدوجة، والضغطة الواحدة بتحدد الخانة بس
+            - الوضع الليلي: زر جنب التراجع في أعلى النافذة، وكل التبويبات والنوافذ بتتقلب معاه، والاختيار بيتحفظ في baseet_settings.json ويفضل بعد ما البرنامج يتقفل. الطباعة وPDF فضلوا بيض.
+            - المثبت بقى أصغر: حزمة البرنامج بقت xz بدل zip، والبرنامج نفسه اتبنى ببروفايل release مضبوط (lto + opt-level=s + strip).
+            - نسخة لينكس (Debian/Deepin): ملف .deb و AppImage جنب نسخة ويندوز.
 
             ملاحظات:
 
-            - الملف غير موقّع، فـ ويندوز قد يظهر تحذير SmartScreen أول مرة: More info ثم Run anyway.
-            - النسخة الجديدة تستخدم sahl_v2.db و sahl_v2_settings.json بجوار البرنامج، ولا تقرأ بيانات النسخة القديمة ولا تعدّلها ولا تحذفها.
-            - يحتاج WebView2 (موجود افتراضيًا في ويندوز 10 و11).
+            - نسخة ويندوز: الملف غير موقّع، فـ ويندوز قد يظهر تحذير SmartScreen أول مرة: More info ثم Run anyway.
+            - ويندوز: البيانات في مجلد التثبيت جنب ملف التشغيل (database\baseet.db و baseet_settings.json)، والمثبت بيركب فوق النسخة القديمة وبيحافظ على البيانات.
+            - لينكس: البرنامج بيتسطب من .deb أو بيتشغل من الـAppImage، والبيانات بتبقى في ~/.local/share/baseet (أو مجلد ملف التشغيل لو كان بيتكتب فيه).
+            - ويندوز محتاج WebView2 (موجود افتراضيًا في ويندوز 10 و11)، ولينكس محتاج webkit2gtk.

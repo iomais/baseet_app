@@ -40,16 +40,28 @@ jobs:
             ~/.cargo/git
             src-tauri/target
             installer/target
-          key: ${{ runner.os }}-sahl-installer-v1-${{ hashFiles('installer/Cargo.lock', 'core/Cargo.lock') }}
+          key: ${{ runner.os }}-baseet-installer-v1-${{ hashFiles('installer/Cargo.lock', 'core/Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-sahl-installer-v1-
+            ${{ runner.os }}-baseet-installer-v1-
 
       # ملف التشغيل اللي بيتحط جوه المثبت
       - name: Build app
         run: cargo build --release --manifest-path src-tauri/Cargo.toml
 
       - name: Prepare payload
-        run: python tools/make_installer_payload.py
+        shell: bash
+        run: |
+          set -o pipefail
+          python tools/make_installer_payload.py 2>&1 | tee payload.log
+
+      - name: Payload log on failure
+        if: failure()
+        shell: bash
+        run: |
+          echo '### Prepare payload output' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          tail -40 payload.log >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo 'no log' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build installer
         run: cargo build --release --manifest-path installer/Cargo.toml
@@ -60,7 +72,7 @@ jobs:
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
-          name: sahl-installer
+          name: baseet-installer
           path: installer/target/release/baseet_installer.exe
           if-no-files-found: error
 
