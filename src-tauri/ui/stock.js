@@ -3,13 +3,12 @@
 
 const skState = { dto: null };
 
+// كل مرة تفتح التاب: الخانتين على تاريخ اليوم (نفس اليوم)، ولو عايز مدى تاني يغيّره بنفسه
 function skDefaults() {
-  const today = new Date();
-  const y = today.getFullYear();
-  const m = String(today.getMonth() + 1).padStart(2, '0');
-  const d = String(today.getDate()).padStart(2, '0');
-  if (!getDateField('sk-from')) setDateField('sk-from', y + '-' + m + '-01');
-  if (!getDateField('sk-to')) setDateField('sk-to', y + '-' + m + '-' + d);
+  const today = todayIso();
+  setDateField('sk-from', today);
+  setDateField('sk-to', today);
+  linkDateRange('sk-from', 'sk-to');
 }
 
 async function openStock() {

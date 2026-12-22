@@ -3,12 +3,12 @@
 
 const acState = { view: null, main: 0, cur: null };
 
+// كل مرة تفتح التاب: الخانتين على تاريخ اليوم (نفس اليوم)، ولو عايز مدى تاني يغيّره بنفسه
 function acDefaults() {
-  const today = new Date();
-  const y = today.getFullYear();
-  const m = String(today.getMonth() + 1).padStart(2, '0');
-  if (!getDateField('acc-from')) setDateField('acc-from', y + '-' + m + '-01');
-  if (!getDateField('acc-to')) setDateField('acc-to', y + '-' + m + '-' + String(today.getDate()).padStart(2, '0'));
+  const today = todayIso();
+  setDateField('acc-from', today);
+  setDateField('acc-to', today);
+  linkDateRange('acc-from', 'acc-to');
 }
 
 async function openAccounts() {

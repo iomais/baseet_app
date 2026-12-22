@@ -456,6 +456,12 @@ function tidyInput(input) {
   }
 }
 
+// تاريخ اليوم بتوقيت الجهاز بصيغة ISO — الخانتين «من/إلى» بتبدأ بيه كل مرة
+function todayIso() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
 // القيمة ISO لأي حقل تاريخ
 function isoOf(input) {
   return dmyToIso(input.value) || input.dataset.iso || '';

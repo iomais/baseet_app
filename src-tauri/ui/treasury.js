@@ -20,13 +20,12 @@ function stFill() {
   if (keep) sel.value = keep;
 }
 
+// كل مرة تفتح التاب: الخانتين على تاريخ اليوم (نفس اليوم)، ولو عايز مدى تاني يغيّره بنفسه
 function stDefaults() {
-  const today = new Date();
-  const y = today.getFullYear();
-  const m = String(today.getMonth() + 1).padStart(2, '0');
-  const d = String(today.getDate()).padStart(2, '0');
-  if (!getDateField('st-from')) setDateField('st-from', y + '-' + m + '-01');
-  if (!getDateField('st-to')) setDateField('st-to', y + '-' + m + '-' + d);
+  const today = todayIso();
+  setDateField('st-from', today);
+  setDateField('st-to', today);
+  linkDateRange('st-from', 'st-to');
 }
 
 async function openTreasury() {
