@@ -1,0 +1,98 @@
+name: build-linux
+
+# نسخة لينكس (Deepin و أي توزيعة Debian-based): البرنامج نفسه كـ.deb وكـAppImage.
+# المثبت (baseet_installer) ويندوز بس ومش بيتعمل هنا — على لينكس البرنامج بيتسطب
+# من الحزمة أو بيتشغل من الـAppImage على طول.
+# زي المثبت: بيتبني مع الوسم v* وبينضاف لنفس صفحة الإصدار بعد ما الـRelease يظهر.
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    # 22.04 مش latest: نسخة glibc أقدم، فالحزمة تشتغل على توزيعات أقدم كمان
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set build version
+        run: python3 tools/set_build_version.py
+
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev patchelf \
+            libayatana-appindicator3-dev libxdo-dev libssl-dev \
+            build-essential curl wget file
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Test core
+        run: cargo test --release --manifest-path core/Cargo.toml
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        continue-on-error: true
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: ${{ runner.os }}-sahl-linux-v1-${{ hashFiles('src-tauri/Cargo.lock', 'core/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-sahl-linux-v1-
+
+      - name: Install Tauri CLI
+        run: npm install -g @tauri-apps/cli@^2
+
+      # اسم الحزمة لازم يكون لاتيني (dpkg بيرفض العربي)، والاسم الظاهر في النافذة
+      # جوه index.html مش من هنا، فالعنوان العربي زي ما هو.
+      - name: Build app + bundles
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: |
+          cat > /tmp/tauri-linux.json <<'JSON'
+          { "productName": "baseet", "bundle": { "active": true } }
+          JSON
+          cd src-tauri
+          tauri build --config /tmp/tauri-linux.json --bundles deb,appimage
+
+      - name: List output
+        run: |
+          ls -la src-tauri/target/release/baseet_desktop || true
+          ls -la src-tauri/target/release/bundle/deb src-tauri/target/release/bundle/appimage
+
+      - name: Upload bundles
+        uses: actions/upload-artifact@v4
+        with:
+          name: sahl-linux
+          path: |
+            src-tauri/target/release/bundle/deb/*.deb
+            src-tauri/target/release/bundle/appimage/*.AppImage
+          if-no-files-found: error
+
+      # النشر: بيستنى الـRelease بتاع نفس الوسم يظهر، وبعدين يضيف الحزمتين جنبه
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          for i in $(seq 1 60); do
+            if gh release view "$tag" >/dev/null 2>&1; then break; fi
+            sleep 10
+          done
+          gh release upload "$tag" \
+            src-tauri/target/release/bundle/deb/*.deb \
+            src-tauri/target/release/bundle/appimage/*.AppImage \
+            --clobber

@@ -27,6 +27,10 @@ pub const BACKUP_DIR: &str = "backups";
 
 // مجلد البرنامج = مجلد ملف التشغيل نفسه. المسارات مبنية عليه، مش على مجلد التشغيل،
 // عشان اختصار على سطح المكتب بـ"بدء التشغيل" مختلف ما يفتحش دفتر تاني فاضي.
+//
+// على لينكس: لو مجلد ملف التشغيل بيتكتب فيه (نسخة محمولة مفكوكة) بنشتغل منه زي ويندوز،
+// وإلا (حزمة deb أو AppImage، والمجلد بتاعهم للقراءة بس) بنستخدم مجلد بيانات المستخدم:
+// $XDG_DATA_HOME/baseet أو ~/.local/share/baseet.
 pub fn app_dir() -> PathBuf {
     // للاختبارات بس: مجلد تطبيق مؤقت بدل مجلد ملف التشغيل
     if let Some(v) = std::env::var_os("BASEET_APP_DIR") {
@@ -35,11 +39,49 @@ pub fn app_dir() -> PathBuf {
             return p;
         }
     }
-    std::env::current_exe()
+    let exe_dir = std::env::current_exe()
         .ok()
-        .and_then(|p| p.parent().map(|d| d.to_path_buf()))
-        .or_else(|| std::env::current_dir().ok())
-        .unwrap_or_else(|| PathBuf::from("."))
+        .and_then(|p| p.parent().map(|d| d.to_path_buf()));
+
+    #[cfg(windows)]
+    {
+        return exe_dir
+            .or_else(|| std::env::current_dir().ok())
+            .unwrap_or_else(|| PathBuf::from("."));
+    }
+
+    #[cfg(not(windows))]
+    {
+        if let Some(d) = &exe_dir {
+            if dir_is_writable(d) {
+                return d.clone();
+            }
+        }
+        let base = std::env::var_os("XDG_DATA_HOME")
+            .map(PathBuf::from)
+            .filter(|p| !p.as_os_str().is_empty())
+            .or_else(|| {
+                std::env::var_os("HOME")
+                    .map(|h| PathBuf::from(h).join(".local").join("share"))
+            })
+            .unwrap_or_else(std::env::temp_dir);
+        let dir = base.join("baseet");
+        let _ = fs::create_dir_all(&dir);
+        dir
+    }
+}
+
+// بنجرّب نكتب ملف ونشيله: أصدق اختبار للصلاحية من فحص الأذونات
+#[cfg(not(windows))]
+fn dir_is_writable(dir: &Path) -> bool {
+    let probe = dir.join(format!(".baseet-write-{}", std::process::id()));
+    match fs::OpenOptions::new().write(true).create_new(true).open(&probe) {
+        Ok(_) => {
+            let _ = fs::remove_file(&probe);
+            true
+        }
+        Err(_) => false,
+    }
 }
 
 // ====================== مجلد قاعدة البيانات ======================
