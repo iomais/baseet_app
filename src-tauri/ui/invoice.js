@@ -309,10 +309,10 @@ function headerChanged() {
 function updateSaveState() {
   const v = invState.view;
   if (!v) return;
-  const dirty = !!v.dirty || headerChanged();
+  // الشيب ظاهر دايمًا: في فاتورة جديدة لسه ما اتحفظتش بيقول «غير محفوظة»
+  const dirty = !v.saved || !!v.dirty || headerChanged();
   const pill = el('inv-saved');
-  pill.hidden = !v.saved;
-  // النص والحجم والمكان ثابتين في الحالتين: «محفوظة» أخضر، و«غير محفوظة» بني زي شريط وضع التعديل
+  // النص والحجم والمكان ثابتين في الحالتين: «محفوظة» أخضر، و«غير محفوظة» بني زي شيب وضع التعديل
   pill.textContent = dirty ? 'غير محفوظة' : 'محفوظة';
   pill.classList.toggle('is-dirty', !!dirty);
   el('inv-save').disabled = v.lines.length === 0 || subRequired() || (v.saved && !dirty);
@@ -799,3 +799,13 @@ function openGotoDialog() {
   f.input.focus();
 }
 el('inv-goto').addEventListener('click', openGotoDialog);
+
+// ====================== شيبا الفاتورة في الشريط العلوي ======================
+// بيظهروا بس وقت ما شاشة الفاتورة مفتوحة، وبيختفوا في باقي التبويبات
+function syncTopChips() {
+  const chips = el('topbar-chips');
+  const inv = el('view-invoice');
+  if (chips && inv) chips.hidden = inv.hidden;
+}
+new MutationObserver(syncTopChips).observe(el('view-invoice'), { attributes: true, attributeFilter: ['hidden'] });
+syncTopChips();

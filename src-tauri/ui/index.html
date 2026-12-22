@@ -32,6 +32,11 @@
       <button class="tab" data-tab="3">حركة المخزن</button>
       <span class="tab-ink" aria-hidden="true"></span>
     </nav>
+    <!-- شيبا الفاتورة (الوضع + الحفظ): بين آخر تبويب وأول أيقونة، وبيظهروا وقت شاشة الفاتورة بس -->
+    <div class="topbar-chips" id="topbar-chips" hidden>
+      <span class="mode-banner" id="mode-banner">وضع الإدخال</span>
+      <span id="inv-saved" class="pill">محفوظة</span>
+    </div>
     <span class="undo-wrap">
       <span class="viewer-mark" id="viewer-mark" hidden title="حساب عرض — للقراءة فقط">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="9.2" cy="7.4" r="3.1"/><path d="M3.6 19.2c0-3 2.5-5.1 5.6-5.1 1 0 1.9.2 2.6.6"/><path d="M14.4 16.9s1.4-2.2 3.9-2.2 3.9 2.2 3.9 2.2-1.4 2.2-3.9 2.2-3.9-2.2-3.9-2.2z"/><circle cx="18.3" cy="16.9" r="1.05"/></svg>
@@ -62,10 +67,8 @@
               <label class="credit-opt"><input type="radio" name="inv-credit" value="credit" /><span>آجل</span><span class="credit-tip" role="tooltip">فاتورة آجلة: لا تؤثر على الخزينة، وتُحسب دينًا على الحساب حتى تُسدد</span></label>
             </div>
           </div>
-          <div class="mode-banner" id="mode-banner">وضع الإدخال</div>
         </div>
         <div class="inv-nav">
-          <span id="inv-saved" class="pill" hidden>محفوظة</span>
           <span class="spacer"></span>
           <button class="btn-ghost" data-go="0" title="الأولى" aria-label="الأولى"><svg class="ico-nav" viewBox="0 0 302 302" fill="none" stroke="currentColor" stroke-width="42" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M23 23L150 150L22 278"/><path d="M216 44V258"/></svg></button>
           <button class="btn-ghost" data-go="1" title="السابقة" aria-label="السابقة"><svg class="ico-nav" viewBox="0 0 174 302" fill="none" stroke="currentColor" stroke-width="42" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M23 23L150 150L22 278"/></svg></button>

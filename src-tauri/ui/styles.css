@@ -759,15 +759,26 @@ html, body { font-size: 13.5px; background: var(--bg); }
 .tall { padding: 5px 18px; }
 
 /* ---------- شاشة الفاتورة ---------- */
+/* شيبا الفاتورة (الوضع + الحفظ): مقاس واحد للاتنين 87×22 في كل الحالات،
+   في شريط التبويبات بين آخر تبويب وأول أيقونة (التراجع/الترس) */
 .mode-banner {
   background: var(--green-soft);
   border: 1px solid #b9cfc0;
   color: var(--green-dark);
   font-weight: 700;
-  font-size: 14px;
+  font-size: 12px;
   text-align: center;
-  padding: 7px 12px;
+  padding: 0;
   border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 87px;
+  min-width: 87px;
+  height: 22px;
+  line-height: 1;
+  white-space: nowrap;
 }
 /* شريط «وضع التعديل» بلون النسخة القديمة: كريمي بحد بني فاتح ونص بني غامق،
    و«وضع الإدخال» بيفضل زي ما هو بالأخضر */
@@ -795,18 +806,23 @@ html, body { font-size: 13.5px; background: var(--bg); }
 #view-invoice .inv-nav { margin-inline-end: 10px; }
 .pos { font-size: 13px; color: #3d3d38; }
 .pill { background: var(--green-soft); color: var(--green-dark); border-radius: 3px; font-size: 11.5px; padding: 2px 8px; }
-/* ليبل حالة الفاتورة: عرض ومساحة ثابتة عشان الصف ما يتحركش، وسطر واحد دايمًا */
+/* ليبل حالة الفاتورة: نفس مقاس شيب الوضع بالظبط (87×22) — النص بيتغيّر والمكان ثابت */
 #inv-saved {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: 0 0 auto;
-  width: 78px;
-  min-width: 78px;
+  width: 87px;
+  min-width: 87px;
+  height: 22px;
   box-sizing: border-box;
   text-align: center;
-  font-size: 11px;
-  line-height: 16px;
-  padding: 1px 0;
-  border: 1px solid transparent;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 0;
+  border: 1px solid #b9cfc0;
+  border-radius: 4px;
   white-space: nowrap;
   overflow: hidden;
 }
@@ -816,8 +832,6 @@ html, body { font-size: 13.5px; background: var(--bg); }
   color: #75550c;
   border-color: #c2a583;
 }
-/* المساحة محجوزة حتى في فاتورة جديدة: الليبل مستخبي بس مكانه باقي */
-#inv-saved[hidden] { display: inline-block; visibility: hidden; }
 
 .fld span { font-size: 11.5px; color: var(--muted); }
 .fld input, .fld select {
@@ -976,9 +990,6 @@ html, body { font-size: 13.5px; background: var(--bg); }
 .inv-fields .f-treasury { order: 4; }
 .inv-fields .f-acc { order: 5; }
 .inv-fields .f-sub { order: 5; }
-/* شريط «وضع الإدخال / وضع التعديل» جوه صف الترويسة، في الفراغ بين طريقة الدفع والتاريخ.
-   بياخد المساحة الفاضية اللي كان بياخدها الـ auto margin، فباقي الخانات ما بتتحركش. */
-#view-invoice .inv-fields .mode-banner { order: 3; flex: 1 1 auto; min-width: 0; align-self: flex-end; }
 #view-invoice .inv-fields .f-date { order: 4; margin-inline-start: 0; }
 #view-invoice .inv-fields .f-treasury { order: 5; }
 #view-invoice .inv-fields .f-acc { order: 6; }
@@ -1002,7 +1013,20 @@ html, body { font-size: 13.5px; background: var(--bg); }
 .col-head { justify-content: flex-start; }
 
 /* الشريط العلوي: التبويبات على اليمين والترس لوحده على الشمال */
-.tabs { margin-inline-start: 0; margin-inline-end: auto; }
+/* شيبا الفاتورة في الشريط العلوي: بين آخر تبويب وأول أيقونة، متوسّطين رأسيًا */
+.topbar-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  align-self: center;
+  margin-inline-start: 14px;
+  margin-inline-end: 0;
+}
+/* المساحة الفاضية كلها بعد الشيبين: زرار التراجع والترس بيفضلوا في أقصى الشمال
+   سواء الشيبين ظاهرين أو مخفيين (تبويب تاني) */
+.undo-wrap { margin-inline-start: auto; }
+.topbar-chips[hidden] { display: none; }
+.tabs { margin-inline-start: 0; margin-inline-end: 0; }
 .gear-wrap {
   display: inline-flex;
   align-self: center;
@@ -1876,7 +1900,7 @@ body.viewer #view-recon input { pointer-events: none; background: var(--surface-
 
 /* حساب العرض: شاشة الفاتورة للقراءة — ترويسة الفاتورة والملاحظات مش قابلة للتغيير،
    وشريط «وضع التعديل» مالوش لازمة وهو مش بيعمل حاجة */
-body.viewer #mode-banner { display: none !important; }
+body.viewer .topbar-chips { display: none !important; }
 body.viewer #view-invoice .inv-fields select,
 body.viewer #view-invoice .inv-fields input,
 body.viewer #view-invoice .radios { pointer-events: none; }
