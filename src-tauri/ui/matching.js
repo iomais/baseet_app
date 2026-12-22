@@ -725,7 +725,7 @@ function openMatchingDialog(prev) {
   const dayNos = [];
   const dayNotes = [];
   if (days.length) {
-    content.appendChild(impSection('الذبح اليومي — كم بلغ الرز في كل يوم؟'));
+    content.appendChild(impSection('الذبح اليومي'));
     const sale = impTable([
       { text: 'استيراد', cls: 'c-on' },
       { text: 'التاريخ' },
