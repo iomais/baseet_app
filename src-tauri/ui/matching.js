@@ -308,7 +308,7 @@ function openOpeningDialog(prev) {
     // الرز والمصاحف لازم يكتبهم بنفسه (حتى لو صفر) — مش بنفترض عنهم
     const missing = inputs.filter(({ r, inp }) => r.manual && String(inp.value).trim() === '');
     if (missing.length) {
-      err.textContent = 'اكتب كمية ' + missing.map(({ r }) => r.label).join(' و') + ' (اكتب 0 إن لم يوجد)';
+      err.textContent = 'اكتب كمية ' + missing.map(({ r }) => r.label).join(' و') + ' (أدخل 0 إن لم يوجد)';
       return;
     }
     const noTr = trInputs.filter(({ t, inp }) => mParse(inp.value) !== 0 && !t.treasury);

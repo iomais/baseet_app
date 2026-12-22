@@ -319,7 +319,7 @@ function openPasswordDialog() {
     say('');
     const has = hasPassword();
     if (has && !cur.input.value) {
-      say('اكتب كلمة المرور الحالية');
+      say('أدخل كلمة المرور الحالية');
       cur.input.focus();
       return;
     }

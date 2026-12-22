@@ -361,7 +361,7 @@ function renderSetup(withData) {
   const save = async () => {
     loginError('');
     if (!a.value) {
-      loginError('اكتب كلمة المرور');
+      loginError('أدخل كلمة المرور');
       a.focus();
       return;
     }
