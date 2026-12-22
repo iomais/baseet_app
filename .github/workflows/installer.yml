@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 jobs:
   build:
@@ -54,14 +55,21 @@ jobs:
           set -o pipefail
           python tools/make_installer_payload.py 2>&1 | tee payload.log
 
-      - name: Payload log on failure
+      # السجلات مش متاحة برة، فالمخرجات بتتحول لـissue نقدر نقراها
+      - name: Report payload failure
         if: failure()
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          echo '### Prepare payload output' >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          tail -40 payload.log >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo 'no log' >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "ref: $GITHUB_REF_NAME"
+            echo ""
+            echo '```'
+            tail -60 payload.log 2>/dev/null || echo 'no payload.log'
+            echo '```'
+          } > issue.md
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "payload failure $GITHUB_REF_NAME" --body-file issue.md || true
 
       - name: Build installer
         run: cargo build --release --manifest-path installer/Cargo.toml
