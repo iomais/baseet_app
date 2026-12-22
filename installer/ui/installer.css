@@ -164,9 +164,9 @@ html, body {
 .install-folder #front { transition: transform .55s cubic-bezier(.35, 0, .2, 1); }
 .install-folder #document { transform: translateY(48px); }
 .install-folder #front { transform: translateY(0); }
-/* الورقة وقت الفتح: الـ SVG بيرفعها 48 وحدة بس (حوالي 8px عند 84px) وده مش بيبان
-   وقت السحب لأن الأيقونة المسحوبة بتغطي المجلد، فبنرفعها أكتر شوية (80 وحدة) */
-#install-apps.hot #document { transform: translateY(-170px); }
+/* حالة الفتح بأرقام الـ SVG زي ما هي: الورقة تطلع لمكانها (0) والوش ينزل 28،
+   فاللي بيبان هو حرف الورقة عند فتحة المجلد بس */
+#install-apps.hot #document { transform: translateY(0); }
 #install-apps.hot #front { transform: translateY(28px); }
 
 /* خط أسماء الأيقونتين بس (بسيط / التطبيقات) */
