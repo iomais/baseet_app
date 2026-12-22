@@ -1929,3 +1929,21 @@ body.viewer #columns .row::after { content: none; }
 .login-link:hover { color: var(--ink); text-decoration: underline; }
 .login-note.bad { color: var(--danger); margin-top: 10px; }
 .login-note[hidden] { display: none; }
+
+/* ===== شاشة الاستيراد: سطر المعلومات، زر الخيارات، رقم الفاتورة والخزينة، شريط الملخص ===== */
+.imp-meta { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); background: var(--surface-alt); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; margin-bottom: 8px; }
+.imp-meta .imp-file { font-weight: 700; color: var(--ink); }
+.imp-meta .imp-counts { margin-inline-start: auto; color: #4a4a45; }
+.imp-opts { position: relative; margin-bottom: 8px; }
+.imp-opts-btn { font: inherit; font-size: 13px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--ink); cursor: pointer; }
+.imp-opts-btn .chev { margin-inline-start: 6px; color: var(--muted); }
+.imp-opts-menu { position: absolute; z-index: 5; top: calc(100% + 4px); inset-inline-start: 0; background: #fff; border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.08); padding: 4px 0; min-width: 240px; }
+.imp-opts-item { display: flex; justify-content: space-between; gap: 12px; padding: 6px 12px; font-size: 13px; }
+.imp-opts-item span { color: var(--muted); }
+.imp-table td input.imp-ino { width: 82px; text-align: center; font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 4px; background: #fff; }
+.imp-table td input.imp-ino:disabled { background: var(--surface-alt); color: var(--muted); }
+.imp-table td select.imp-tre-sel { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 4px; background: #fff; max-width: 132px; }
+.imp-sum { display: flex; align-items: baseline; gap: 14px; justify-content: flex-end; padding: 10px 12px; margin-top: 8px; background: var(--surface-alt); border: 1px solid var(--border); border-radius: 6px; font-size: 13px; }
+.imp-sum-total { font-size: 15px; font-weight: 800; }
+.imp-sum-diff.ok { color: var(--green-dark); font-weight: 700; }
+.imp-sum-diff.bad { color: var(--danger); font-weight: 700; }

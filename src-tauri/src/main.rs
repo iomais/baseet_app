@@ -212,7 +212,6 @@ fn inv_save(
 }
 
 #[tauri::command]
-#[tauri::command]
 fn inv_clear(state: State<AppState>) -> Result<InvoiceView, String> {
     lock(&state)?.inv_clear()
 }

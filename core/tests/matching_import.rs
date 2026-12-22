@@ -29,6 +29,8 @@ fn db() -> Db {
 fn line(kind: &str, qty: &str, price: &str, total: &str, note: &str, account: u32, sub: u32) -> ImportLine {
     ImportLine {
         key: String::new(),
+        treasury: 0,
+        no: 0,
         date: String::new(),
         orig_date: String::new(),
         kind: kind.to_string(),
@@ -198,6 +200,7 @@ fn seen_keys_use_day_and_type() {
     l.date = "2026-11-05".into();
     l.orig_date = "2026-11-01".into();
     let day = SlaughterLine {
+        no: 0,
         key: String::new(),
         date: "2026-11-02".into(),
         orig_date: "2026-11-02".into(),
@@ -222,7 +225,7 @@ fn notes_follow_agreed_format() {
         line("goats", "2", "40000", "80000", "", 0, 0),
         line("cows", "1", "430000", "430000", "", 0, 0),
     ];
-    let groups = group_lines(&lines, 1, "").unwrap();
+    let groups = group_lines(&lines, 1, "", 1).unwrap();
     assert_eq!(groups.len(), 1);
     assert_eq!(group_notes(&groups[0]), "شراء 4 خـ * 78 + 2 مـ * 40 + 1 بـ * 430");
 }
@@ -230,11 +233,11 @@ fn notes_follow_agreed_format() {
 #[test]
 fn each_day_gets_its_own_invoice() {
     let lines = vec![
-        ImportLine { key: String::new(), date: "2026-11-01".into(), orig_date: String::new(), kind: "sheep".into(), qty: "4".into(), price: "78000".into(), total: "312000".into(), note: String::new(), account: 0, sub: 0 },
-        ImportLine { key: String::new(), date: "2026-11-02".into(), orig_date: String::new(), kind: "sheep".into(), qty: "2".into(), price: "80000".into(), total: "160000".into(), note: String::new(), account: 0, sub: 0 },
-        ImportLine { key: String::new(), date: "2026-11-01".into(), orig_date: String::new(), kind: "goats".into(), qty: "1".into(), price: "70000".into(), total: "70000".into(), note: String::new(), account: 0, sub: 0 },
+        ImportLine { key: String::new(), date: "2026-11-01".into(), orig_date: String::new(), kind: "sheep".into(), qty: "4".into(), price: "78000".into(), total: "312000".into(), note: String::new(), account: 0, sub: 0, treasury: 0, no: 0 },
+        ImportLine { key: String::new(), date: "2026-11-02".into(), orig_date: String::new(), kind: "sheep".into(), qty: "2".into(), price: "80000".into(), total: "160000".into(), note: String::new(), account: 0, sub: 0, treasury: 0, no: 0 },
+        ImportLine { key: String::new(), date: "2026-11-01".into(), orig_date: String::new(), kind: "goats".into(), qty: "1".into(), price: "70000".into(), total: "70000".into(), note: String::new(), account: 0, sub: 0, treasury: 0, no: 0 },
     ];
-    let groups = group_lines(&lines, 1, "").unwrap();
+    let groups = group_lines(&lines, 1, "", 1).unwrap();
     assert_eq!(groups.len(), 2);
     assert_eq!(groups[0].date, "2026-11-01");
     assert_eq!(group_plan(&groups[0]).len(), 2);
@@ -245,6 +248,7 @@ fn each_day_gets_its_own_invoice() {
 #[test]
 fn slaughter_makes_a_zero_price_sale() {
     let day = SlaughterLine {
+        no: 0,
         key: "sale|2026-11-01".into(),
         date: "2026-11-01".into(),
         orig_date: "2026-11-01".into(),
@@ -263,6 +267,7 @@ fn slaughter_makes_a_zero_price_sale() {
 #[test]
 fn sale_note_lists_names_and_units_without_prices() {
     let day = SlaughterLine {
+        no: 0,
         key: "sale|2026-12-14".into(),
         date: "2026-12-14".into(),
         orig_date: "2026-12-14".into(),
@@ -288,6 +293,7 @@ fn sale_note_verb_follows_the_invoice_content() {
         goats: goats.into(),
         cows: cows.into(),
         rice: rice.into(),
+        no: 0,
     };
     // ذبائح + رز: ذبح
     assert_eq!(slaughter_notes(&day("1", "1", "1", "50")).unwrap(), "ذبح 1 خـ + 1 مـ + 1 بـ + 50ك أرز");
@@ -308,29 +314,26 @@ fn sale_note_verb_follows_the_invoice_content() {
 }
 
 #[test]
-fn each_service_line_gets_its_own_invoice() {
+fn services_join_the_day_invoice() {
     let lines = vec![
         line("sheep", "4", "78000", "312000", "", 0, 0),
         line("service", "1", "10000", "10000", "دواء", 0, 0),
         line("service", "2", "50500", "101000", "تذكرة", 0, 0),
     ];
-    let groups = group_lines(&lines, 1, "").unwrap();
-    // فاتورة الحيوانات لوحدها، وكل بند خدمة في فاتورة منفصلة
-    assert_eq!(groups.len(), 3);
-    assert_eq!(group_notes(&groups[0]), "شراء 4 خـ * 78");
-    assert_eq!(group_notes(&groups[1]), "دواء");
-    assert_eq!(group_notes(&groups[2]), "تذكرة");
-    assert_eq!(groups[0].service_count, 0);
-    assert_eq!(groups[1].service_count, 1);
-    let plan = group_plan(&groups[1]);
-    assert_eq!(plan.len(), 1);
-    assert_eq!(plan[0].0, ITEM_SERVICE);
-    assert!(plan[0].3, "بند الخدمات لازم يكون خدمي");
-    assert_eq!(plan[0].1, 1.0);
-    assert_eq!(plan[0].2, 10000.0);
-    let plan2 = group_plan(&groups[2]);
-    assert_eq!(plan2[0].1, 2.0);
-    assert_eq!(plan2[0].2, 50500.0);
+    let groups = group_lines(&lines, 1, "", 1).unwrap();
+    // فاتورة واحدة لليوم: الحيوانات + بنود الخدمة جواها (اليوم + الحساب + الخزينة)
+    assert_eq!(groups.len(), 1);
+    assert_eq!(group_notes(&groups[0]), "شراء 4 خـ * 78 + دواء + تذكرة");
+    assert_eq!(groups[0].service_count, 2);
+    let plan = group_plan(&groups[0]);
+    assert_eq!(plan.len(), 3);
+    let svc: Vec<_> = plan.iter().filter(|p| p.3).collect();
+    assert_eq!(svc.len(), 2);
+    assert_eq!(svc[0].0, ITEM_SERVICE);
+    assert_eq!(svc[0].1, 1.0);
+    assert_eq!(svc[0].2, 10000.0);
+    assert_eq!(svc[1].1, 2.0);
+    assert_eq!(svc[1].2, 50500.0);
 }
 
 #[test]
@@ -340,14 +343,12 @@ fn service_on_another_account_makes_its_own_group() {
         line("service", "1", "30000", "30000", "وقود", 7, 0),
         line("service", "1", "5000", "5000", "مستلزمات", 7, 0),
     ];
-    let groups = group_lines(&lines, 1, "").unwrap();
-    // الحيوانات على الرئيسي، وكل بند خدمة على الحساب 7 في فاتورة لوحده
-    assert_eq!(groups.len(), 3);
+    let groups = group_lines(&lines, 1, "", 1).unwrap();
+    // الحيوانات على الرئيسي، وبنود الخدمة على الحساب 7 في فاتورة واحدة
+    assert_eq!(groups.len(), 2);
     assert_eq!(groups[0].account, 1);
     assert_eq!(groups[1].account, 7);
-    assert_eq!(groups[1].services.len(), 1);
-    assert_eq!(groups[2].account, 7);
-    assert_eq!(groups[2].services.len(), 1);
+    assert_eq!(groups[1].services.len(), 2);
     // مجموع الفواتير = مجموع السطور
     let total: f64 = groups.iter().map(|g| group_plan(g).iter().map(|(_, q, p, _)| q * p).sum::<f64>()).sum();
     assert!((total - (312000.0 + 30000.0 + 5000.0)).abs() < 0.005);
@@ -391,10 +392,10 @@ fn real_file_total_matches_matching() {
             total: r.total.to_string(),
             note: r.note.clone(),
             account: 0,
-            sub: 0,
+            sub: 0, treasury: 0, no: 0
         })
         .collect();
-    let groups = group_lines(&lines, 1, "").unwrap();
+    let groups = group_lines(&lines, 1, "", 1).unwrap();
     let mut total = 0.0;
     let mut count = 0;
     for g in &groups {
@@ -670,9 +671,9 @@ fn transfer_names_follow_direction() {
     let rows = sahl_core::treasury::statement_data(&db, 1, from, to);
     let withdraw = rows.iter().find(|r| r.movement == "سحب").expect("سطر السحب");
     assert_eq!(withdraw.income, Some(500.0));
-    let deposit = rows.iter().find(|r| r.movement == "إيداع").expect("سطر الإيداع");
-    assert_eq!(deposit.outgo, Some(300.0));
-    assert!(rows.iter().all(|r| r.movement != "تحويل"));
+    // الطرف اللي الفلوس بتخرج منه اسمه «تحويل» دايمًا، والمستقبِل هو اللي بياخد «سحب»/«إيداع»
+    let out = rows.iter().find(|r| r.outgo == Some(300.0)).expect("سطر التحويل الخارج");
+    assert_eq!(out.movement, "تحويل");
 }
 
 // بعد استيراد matching، سطر «رصيد سابق» بيتاريخ بيوم الاستيراد مش اليوم اللي قبله
@@ -845,7 +846,7 @@ fn opening_balance_follows_matching_current_balance() {
 #[test]
 fn service_only_notes_are_just_the_name() {
     let lines = vec![line("service", "1", "20000", "20000", "إصلاح الإطارات", 2, 0)];
-    let groups = group_lines(&lines, 1, "").unwrap();
+    let groups = group_lines(&lines, 1, "", 1).unwrap();
     assert_eq!(groups.len(), 1);
     // مفيش أي بند حيوان في الفاتورة دي
     assert!(group_plan(&groups[0]).iter().all(|p| p.3), "دخل بند مش خدمي");
@@ -861,18 +862,17 @@ fn several_services_are_split_into_separate_invoices() {
         line("service", "1", "20000", "20000", "إصلاح الإطارات", 2, 0),
         line("service", "3", "5000", "15000", "دواء", 2, 0),
     ];
-    let groups = group_lines(&lines, 1, "").unwrap();
-    assert_eq!(groups.len(), 2);
-    assert_eq!(group_notes(&groups[0]), "إصلاح الإطارات");
-    assert_eq!(group_notes(&groups[1]), "دواء");
+    let groups = group_lines(&lines, 1, "", 1).unwrap();
+    // نفس اليوم ونفس الحساب: فاتورة واحدة فيها بندين خدمة
+    assert_eq!(groups.len(), 1);
+    assert_eq!(group_notes(&groups[0]), "إصلاح الإطارات + دواء");
     let plan = group_plan(&groups[0]);
-    assert_eq!(plan.len(), 1);
+    assert_eq!(plan.len(), 2);
     assert_eq!(plan[0].0, ITEM_SERVICE);
     assert_eq!(plan[0].1, 1.0);
     assert_eq!(plan[0].2, 20000.0);
-    let plan2 = group_plan(&groups[1]);
-    assert_eq!(plan2[0].1, 3.0);
-    assert_eq!(plan2[0].2, 5000.0);
+    assert_eq!(plan[1].1, 3.0);
+    assert_eq!(plan[1].2, 5000.0);
 }
 
 #[test]
@@ -881,14 +881,14 @@ fn mixed_invoice_keeps_animal_format_and_service_name() {
         line("sheep", "4", "78000", "312000", "", 0, 0),
         line("service", "1", "20000", "20000", "إصلاح الإطارات", 1, 0),
     ];
-    let groups = group_lines(&lines, 1, "").unwrap();
-    assert_eq!(groups.len(), 2);
-    assert_eq!(group_notes(&groups[0]), "شراء 4 خـ * 78");
-    assert_eq!(group_notes(&groups[1]), "إصلاح الإطارات");
-    let plan = group_plan(&groups[1]);
-    assert_eq!(plan.len(), 1);
-    assert_eq!(plan[0].0, ITEM_SERVICE);
-    assert_eq!(plan[0].1, 1.0);
+    let groups = group_lines(&lines, 1, "", 1).unwrap();
+    // فاتورة واحدة: نص الحيوانات زي ما هو + اسم الخدمة جنبه
+    assert_eq!(groups.len(), 1);
+    assert_eq!(group_notes(&groups[0]), "شراء 4 خـ * 78 + إصلاح الإطارات");
+    let plan = group_plan(&groups[0]);
+    assert_eq!(plan.len(), 2);
+    assert_eq!(plan[1].0, ITEM_SERVICE);
+    assert_eq!(plan[1].1, 1.0);
 }
 
 #[test]
@@ -898,14 +898,12 @@ fn each_line_keeps_the_account_chosen_next_to_it() {
         line("sheep", "2", "80000", "160000", "", 3, 0),
         line("service", "1", "20000", "20000", "إصلاح الإطارات", 0, 0),
     ];
-    let groups = group_lines(&lines, 1, "").unwrap();
-    // الرئيسي (0 ← 1) فيه الخراف الأربعة، والخدمة فاتورة لوحدها على الرئيسي، والحساب 3 فيه الخراف التانية
-    assert_eq!(groups.len(), 3);
-    let main = groups.iter().find(|g| g.account == 1 && g.services.is_empty()).expect("مفيش فاتورة حيوانات للحساب الرئيسي");
-    let svc = groups.iter().find(|g| g.account == 1 && !g.services.is_empty()).expect("مفيش فاتورة خدمة للحساب الرئيسي");
+    let groups = group_lines(&lines, 1, "", 1).unwrap();
+    // فاتورة على الرئيسي (خراف + خدمة)، وفاتورة على الحساب 3
+    assert_eq!(groups.len(), 2);
+    let main = groups.iter().find(|g| g.account == 1).expect("مفيش فاتورة للحساب الرئيسي");
     let other = groups.iter().find(|g| g.account == 3).expect("مفيش فاتورة للحساب التاني");
-    assert_eq!(group_notes(main), "شراء 4 خـ * 78");
-    assert_eq!(group_notes(svc), "إصلاح الإطارات");
+    assert_eq!(group_notes(main), "شراء 4 خـ * 78 + إصلاح الإطارات");
     assert_eq!(group_notes(other), "شراء 2 خـ * 80");
     assert_eq!(group_plan(other)[0].1, 2.0);
 }

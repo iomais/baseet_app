@@ -347,12 +347,17 @@ function openMatchingDialog(prev) {
   }
   const { box, err, actions } = dialogShell('استيراد ملف حسابات خارجي');
   box.classList.add('wide');
-  // كل حاجة بتتحط في حاوية واحدة بالترتيب (الـ dialog فيه العنوان والخطأ والأزرار)
   const content = document.createElement('div');
   content.className = 'imp-content';
   box.insertBefore(content, err.nextSibling);
 
   const mainAccount = prev.main_account_id || 0;
+  const treasuryList = prev.treasury_list || [];
+  const defaultTreasury = prev.treasury_id || (treasuryList.length ? treasuryList[0].id : 0);
+  const nextNo = prev.next_no || 1;
+  const saleNextNo = prev.sale_next_no || 1;
+
+  // كل سطر: قيم الملف + حساب وخزينة ورقم فاتورة لكل سطر
   const rows = (prev.rows || []).map((r) => ({
     key: r.key,
     customer: r.customer,
@@ -365,6 +370,8 @@ function openMatchingDialog(prev) {
     note: r.note || '',
     account: mainAccount,
     sub: 0,
+    treasury: defaultTreasury,
+    no: 0,
     carry: !!r.carry,
     on: !r.carry,
     totalManual: false,
@@ -377,25 +384,30 @@ function openMatchingDialog(prev) {
     sheepText: mNum(d.sheep),
     goatsText: mNum(d.goats),
     cowsText: mNum(d.cows),
-    riceText: '',
+    riceText: d.rice ? mNum(d.rice) : '',
+    no: 0,
     on: true,
   }));
 
-  // ---------- سطر المعلومات ----------
+  // ---------- سطر واحد فوق: الملف + آخر استيراد + العدادات ----------
   const meta = document.createElement('div');
   meta.className = 'imp-meta';
-  const addMeta = (text) => {
+  const addMeta = (text, cls) => {
     const s = document.createElement('span');
+    if (cls) s.className = cls;
     s.textContent = text;
     meta.appendChild(s);
+    return s;
   };
-  addMeta('الملف: ' + (prev.file_name || 'hesabat_data.json'));
-  addMeta(prev.last_import ? 'آخر استيراد: ' + prev.last_import : 'أول استيراد — لا توجد أيام محفوظة سابقًا');
-  addMeta('أيام شراء جديدة: ' + (prev.new_days || 0) + ' يوم — ' + rows.length + ' سطر');
-  if (days.length) addMeta('أيام ذبح جديدة: ' + days.length);
-  if (prev.ignored_days) addMeta('أيام شراء قديمة تم تجاهلها: ' + prev.ignored_days);
-  if (prev.ignored_slaughter) addMeta('أيام ذبح قديمة تم تجاهلها: ' + prev.ignored_slaughter);
-  if (prev.skipped_rows) addMeta('سطور فارغة تم تخطيها: ' + prev.skipped_rows);
+  addMeta(prev.file_name || 'hesabat_data.json', 'imp-file');
+  addMeta(prev.last_import ? 'آخر استيراد ' + prev.last_import : 'أول استيراد', 'imp-last');
+  const counters = addMeta(
+    'جديد ' + (prev.new_days || 0) +
+      ' • قديم ' + (prev.ignored_days || 0) +
+      ' • ذبح ' + (prev.slaughter || []).length +
+      ' • تجاهل ' + ((prev.ignored_slaughter || 0) + (prev.skipped_rows || 0)),
+    'imp-counts'
+  );
   content.appendChild(meta);
 
   if (!rows.length && !days.length && !opening.length) {
@@ -415,54 +427,39 @@ function openMatchingDialog(prev) {
     ni.textContent =
       'أصناف غير موجودة في البرنامج: ' +
       prev.new_items.join('، ') +
-      ' — الاستيراد لا ينشئ أصنافًا جديدة. تُسجَّل سطور الخدمة على صنف الخدمات الذي تختاره، ويجب أن تكون أصناف الماشية موجودة من تبويب البيانات الأساسية.';
+      ' — الاستيراد لا ينشئ أصنافًا جديدة.';
     content.appendChild(ni);
   }
 
-  // ---------- ترويسة: الحساب والدفع ----------
-  const head = document.createElement('div');
-  head.className = 'imp-head';
-  const who = document.createElement('div');
-  who.className = 'imp-fixed';
-  const mk = (label, value) => {
+  // ---------- زر واحد: خيارات الدفع والتقسيم ----------
+  const optBar = document.createElement('div');
+  optBar.className = 'imp-opts';
+  const optBtn = document.createElement('button');
+  optBtn.type = 'button';
+  optBtn.className = 'imp-opts-btn';
+  optBtn.innerHTML = 'خيارات الدفع والتقسيم <span class="chev">⌄</span>';
+  const optMenu = document.createElement('div');
+  optMenu.className = 'imp-opts-menu';
+  optMenu.hidden = true;
+  const optItem = (label, value) => {
     const d = document.createElement('div');
+    d.className = 'imp-opts-item';
     const l = document.createElement('span');
     l.textContent = label;
     const v = document.createElement('b');
     v.textContent = value;
     d.append(l, v);
-    return d;
+    optMenu.appendChild(d);
   };
-  who.append(
-    mk('الحساب', prev.main_account || 'لا يوجد حساب رئيسي'),
-    mk('الدفع', 'نقدي'),
-    mk('التقسيم', 'فاتورة لكل يوم')
-  );
-  // الخزينة بتتختار هنا: مفيش استيراد من غير خزينة (يعني مفيش فواتير مسودة ولا تكرار بعد كده)
-  const treasuryList = prev.treasury_list || [];
-  const treasuryWrap = document.createElement('div');
-  treasuryWrap.className = 'imp-fixed imp-treasury';
-  const treasuryLabel = document.createElement('span');
-  treasuryLabel.textContent = 'الخزينة';
-  const treasurySel = document.createElement('select');
-  treasuryList.forEach((t) => {
-    const o = document.createElement('option');
-    o.value = String(t.id);
-    o.textContent = t.name;
-    treasurySel.appendChild(o);
+  optItem('طريقة الدفع', 'نقدي');
+  optItem('التقسيم', 'فاتورة لكل يوم + حساب + خزينة');
+  optBtn.addEventListener('click', () => {
+    optMenu.hidden = !optMenu.hidden;
   });
-  if (prev.treasury_id) treasurySel.value = String(prev.treasury_id);
-  treasuryWrap.append(treasuryLabel, treasurySel);
-  who.appendChild(treasuryWrap);
-  head.appendChild(who);
-  content.appendChild(head);
-  if (!treasuryList.length) {
-    err.textContent =
-      'لا توجد خزينة في البرنامج — أنشئ خزينة من تبويب البيانات الأساسية أولًا، فالاستيراد لا ينشئ فواتير مسودة.';
-  }
+  optBar.append(optBtn, optMenu);
+  content.appendChild(optBar);
 
-  // ---------- الحسابات: قوايم بتتحدث كلها لما يتعمل حساب جديد ----------
-  // كل سطر (وكل بند خدمة) ليه قايمة حساب جنبه جوه نفس الشاشة — مفيش نافذة تانية.
+  // ---------- قوايم الحساب والخزينة ----------
   const accSelects = [];
   function fillAccSelect(sel, account, sub) {
     const accounts = (invState.lists && invState.lists.accounts) || [];
@@ -472,10 +469,10 @@ function openMatchingDialog(prev) {
       o.value = a.id + ':0';
       o.textContent = a.name;
       sel.appendChild(o);
-      (a.subs || []).forEach((s) => {
+      (a.subs || []).forEach((sb) => {
         const os = document.createElement('option');
-        os.value = a.id + ':' + s.id;
-        os.textContent = a.name + ' / ' + s.name;
+        os.value = a.id + ':' + sb.id;
+        os.textContent = a.name + ' / ' + sb.name;
         sel.appendChild(os);
       });
     });
@@ -499,30 +496,41 @@ function openMatchingDialog(prev) {
   function refreshAccSelects() {
     accSelects.forEach(({ sel, state }) => fillAccSelect(sel, state.account, state.sub));
   }
-
-  // ---------- جدول سطور الشراء (الماشية والترحيل) ----------
-  const buyRows = rows.filter((r) => r.kind !== 'service');
-  if (buyRows.length) {
-    content.appendChild(
-      impSection('سطور الشراء الجديدة', 'حدد السطور التي تدخل، وكل قيمة قابلة للتعديل — والحساب بجانب كل سطر')
-    );
+  function treasuryPicker(state, onChange) {
+    const sel = document.createElement('select');
+    sel.className = 'imp-tre-sel';
+    treasuryList.forEach((t) => {
+      const o = document.createElement('option');
+      o.value = String(t.id);
+      o.textContent = t.name;
+      sel.appendChild(o);
+    });
+    sel.value = String(state.treasury || defaultTreasury);
+    sel.addEventListener('change', () => {
+      state.treasury = Number(sel.value) || 0;
+      if (onChange) onChange();
+    });
+    return sel;
   }
+
+  // ---------- جدول واحد لكل سطور الشراء (ماشية + خدمات) ----------
   const buy = impTable([
     { text: 'استيراد', cls: 'c-on' },
     { text: 'التاريخ' },
+    { text: 'رقم الفاتورة' },
     { text: 'التاجر' },
     { text: 'النوع' },
     { text: 'الكمية', cls: 'c-num' },
     { text: 'السعر', cls: 'c-num' },
     { text: 'الإجمالي', cls: 'c-num' },
     { text: 'الحساب' },
-    { text: 'الفاتورة' },
+    { text: 'الخزينة' },
     { text: 'الملاحظات' },
   ]);
-  const invCells = [];
-  if (buyRows.length) content.appendChild(buy.scroll);
+  content.appendChild(buy.scroll);
 
-  buyRows.forEach((r) => {
+  const noInputs = [];
+  rows.forEach((r) => {
     const tr = document.createElement('tr');
     if (r.carry) tr.className = 'carry';
 
@@ -532,7 +540,6 @@ function openMatchingDialog(prev) {
     cb.type = 'checkbox';
     cb.checked = r.on;
     cb.disabled = r.carry;
-    cb.title = r.carry ? 'رصيد افتتاحي: يُسجَّل في الحساب لا في فاتورة شراء' : 'حدد ما إذا كان السطر يدخل الفاتورة';
     cb.addEventListener('change', () => {
       r.on = cb.checked;
       tr.classList.toggle('off', !r.on);
@@ -548,18 +555,31 @@ function openMatchingDialog(prev) {
     dateInput.maxLength = 10;
     dateInput.value = isoToDmy(r.date);
     dateInput.dataset.iso = r.date;
-    dateInput.addEventListener('blur', () => {
+    const applyDate = () => {
       tidyInput(dateInput);
       r.date = isoOf(dateInput);
       refresh();
-    });
-    dateInput.addEventListener('change', () => {
-      tidyInput(dateInput);
-      r.date = isoOf(dateInput);
-      refresh();
-    });
+    };
+    dateInput.addEventListener('blur', applyDate);
+    dateInput.addEventListener('change', applyDate);
     tdDate.appendChild(dateInput);
     attachDatePicker(dateInput);
+
+    // رقم الفاتورة: بيتحسب تلقائي من (اليوم + الحساب + الخزينة)، والمستخدم يقدر يكتب
+    const tdNo = document.createElement('td');
+    const noInput = document.createElement('input');
+    noInput.type = 'text';
+    noInput.className = 'imp-ino';
+    noInput.inputMode = 'numeric';
+    noInput.value = '';
+    noInput.addEventListener('change', () => {
+      const want = Number(String(noInput.value).replace(/[^\d]/g, '')) || 0;
+      if (want && applyManualNo(r, want)) return;
+      err.textContent = want ? err.textContent : '';
+      refresh();
+    });
+    tdNo.appendChild(noInput);
+    noInputs.push({ r, input: noInput, tr });
 
     const tdWho = document.createElement('td');
     tdWho.className = 'imp-who';
@@ -582,10 +602,13 @@ function openMatchingDialog(prev) {
       kindSel.disabled = true;
     } else {
       kindSel.value = r.kind;
-      kindSel.addEventListener('change', () => {
-        r.kind = kindSel.value;
-        refresh();
-      });
+      // بند الخدمة بيفضل خدمة — التغيير بيتم من الملف نفسه
+      if (r.kind === 'service') kindSel.disabled = true;
+      else
+        kindSel.addEventListener('change', () => {
+          r.kind = kindSel.value;
+          refresh();
+        });
     }
     tdKind.appendChild(kindSel);
 
@@ -616,7 +639,6 @@ function openMatchingDialog(prev) {
       total.inp.value = r.totalText;
       refresh();
     });
-
     const price = numCell(r.priceText, 'price', (inp) => {
       r.priceText = inp.value;
       const q = mParse(r.qtyText);
@@ -625,7 +647,6 @@ function openMatchingDialog(prev) {
       total.inp.value = r.totalText;
       refresh();
     });
-
     const total = numCell(r.totalText, 'total', (inp) => {
       r.totalText = inp.value;
       const q = mParse(r.qtyText);
@@ -635,342 +656,49 @@ function openMatchingDialog(prev) {
       refresh();
     });
 
-    // الحساب جنب كل سطر جوه الجدول نفسه (الافتراضي الحساب الرئيسي)
     const tdAcc = document.createElement('td');
     tdAcc.className = 'imp-acc';
     if (r.carry) {
-      const s = document.createElement('span');
-      s.className = 'imp-acc-fixed';
-      s.textContent = '—';
-      tdAcc.appendChild(s);
+      const sp = document.createElement('span');
+      sp.className = 'imp-acc-fixed';
+      sp.textContent = '—';
+      tdAcc.appendChild(sp);
     } else {
       tdAcc.appendChild(accPicker(r, refresh));
     }
 
-    // الفاتورة اللي السطر بيروح لها: (اليوم + الحساب)
-    const tdInv = document.createElement('td');
-    const invSpan = document.createElement('span');
-    invSpan.className = 'imp-inv';
-    tdInv.appendChild(invSpan);
-    invCells.push({ r, span: invSpan });
+    const tdTre = document.createElement('td');
+    tdTre.className = 'imp-tre';
+    if (r.carry) {
+      const sp = document.createElement('span');
+      sp.className = 'imp-acc-fixed';
+      sp.textContent = '—';
+      tdTre.appendChild(sp);
+    } else {
+      tdTre.appendChild(treasuryPicker(r, refresh));
+    }
 
     const tdNote = document.createElement('td');
     const noteInput = document.createElement('input');
     noteInput.type = 'text';
     noteInput.className = 'imp-note';
     noteInput.value = r.note;
-    noteInput.title = 'ملاحظات السطر القادمة من matching';
-    noteInput.addEventListener('input', () => {
-      r.note = noteInput.value;
-      refresh();
-    });
+    noteInput.readOnly = true;
+    noteInput.title = 'ملاحظات السطر من matching — قابلة للتحديد';
     tdNote.appendChild(noteInput);
 
-    tr.append(tdOn, tdDate, tdWho, tdKind, qty.td, price.td, total.td, tdAcc, tdInv, tdNote);
+    tr.append(tdOn, tdDate, tdNo, tdWho, tdKind, qty.td, price.td, total.td, tdAcc, tdTre, tdNote);
+    if (r.carry) tr.classList.add('off');
     buy.tbody.appendChild(tr);
   });
 
-  // ---------- بنود الخدمات: سطر لكل (اسم + يوم)، والحساب جنبه ----------
-  // البند اللي بيتكرر في أكتر من يوم بيتقسم لسطر لكل يوم، وكل سطر بتاريخه المستقل.
-  // الحساب اللي يتختار بيتطبق على سطور اليوم الواحد بس.
-  let svcGroups = [];
-
-  function buildSvcGroups() {
-    const list = [];
-    const map = new Map();
-    const nameOrder = [];
-    rows.forEach((r) => {
-      if (r.kind !== 'service' || r.carry) return;
-      const name = String(r.note || '').trim().replace(/\s+/g, ' ') || 'خدمات';
-      const key = name + '|' + r.date;
-      let g = map.get(key);
-      if (!g) {
-        g = {
-          name,
-          date: r.date,
-          lines: [],
-          account: r.account || mainAccount,
-          sub: r.sub || 0,
-          on: !!r.on,
-          qtyText: '',
-          priceText: '',
-          totalText: '',
-          sel: null,
-        };
-        map.set(key, g);
-        list.push(g);
-        if (nameOrder.indexOf(name) < 0) nameOrder.push(name);
-      }
-      g.lines.push(r);
-    });
-    // أيام نفس البند تتجاور، والأسماء بترتيب ظهورها في الملف
-    list.sort((a, b) => {
-      const d = nameOrder.indexOf(a.name) - nameOrder.indexOf(b.name);
-      if (d) return d;
-      return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
-    });
-    list.forEach(syncGroup);
-    svcGroups = list;
-  }
-
-  function svcLineTotal(r) {
-    const t = String(r.totalText).trim();
-    return t === '' ? mParse(r.qtyText) * mParse(r.priceText) : mParse(r.totalText);
-  }
-  function syncGroup(g) {
-    const q = g.lines.reduce((s, r) => s + mParse(r.qtyText), 0);
-    const t = g.lines.reduce((s, r) => s + svcLineTotal(r), 0);
-    g.qtyText = mNum(q);
-    g.totalText = mMoney(t);
-    g.priceText = mMoney(q > 0 ? t / q : 0);
-  }
-  // تعديل الكمية أو الإجمالي على بند متكرر بيتوزّع على سطوره بنفس النسبة
-  function scaleGroup(g, qty, total) {
-    const oldQty = g.lines.reduce((s, r) => s + mParse(r.qtyText), 0);
-    const oldTotal = g.lines.reduce((s, r) => s + svcLineTotal(r), 0);
-    if (qty > 0 && oldQty > 0 && Math.abs(qty - oldQty) > 0.0005) {
-      const k = qty / oldQty;
-      g.lines.forEach((r) => {
-        r.qtyText = mNum(mParse(r.qtyText) * k);
-        r.totalText = mMoney(svcLineTotal(r) * k);
-        r.totalManual = true;
-      });
-    }
-    if (total >= 0 && oldTotal > 0 && Math.abs(total - oldTotal) > 0.005) {
-      const k = total / oldTotal;
-      g.lines.forEach((r) => {
-        r.totalText = mMoney(svcLineTotal(r) * k);
-        r.totalManual = true;
-      });
-    }
-    g.lines.forEach((r) => {
-      const q = mParse(r.qtyText);
-      r.priceText = mMoney(q > 0 ? svcLineTotal(r) / q : 0);
-    });
-    syncGroup(g);
-  }
-
-  // الحساب اللي يتختار لسطر خدمة بيتكتب على سطور اليوم الواحد
-  function setGroupAccount(g, account, sub) {
-    g.account = account;
-    g.sub = sub || 0;
-    g.lines.forEach((r) => {
-      r.account = g.account;
-      r.sub = g.sub;
-    });
-    if (g.sel) g.sel.value = g.account + ':' + g.sub;
-  }
-
-  let svcItemSel = null;
-  const svcCells = [];
-  let svcFocus = null; // آخر بند خدمة اتلمس حسابه — الحساب الجديد بيتحط عليه
-
-  if (rows.some((r) => r.kind === 'service' && !r.carry)) {
-    buildSvcGroups();
-    content.appendChild(
-      impSection('بنود الخدمات', 'سطر لكل يوم — كل بند خدمة في فاتورة منفصلة، وكل سطر بتاريخه وحسابه')
-    );
-    const svc = impTable([
-      { text: 'استيراد', cls: 'c-on' },
-      { text: 'بند الخدمة' },
-      { text: 'التاريخ' },
-      { text: 'الكمية', cls: 'c-num' },
-      { text: 'السعر', cls: 'c-num' },
-      { text: 'الإجمالي', cls: 'c-num' },
-      { text: 'الحساب' },
-      { text: 'الفواتير' },
-    ]);
-    svc.scroll.classList.add('short');
-    content.appendChild(svc.scroll);
-
-    // الجدول بيتبني من جديد بعد تغيير تاريخ سطر، عشان السطور تترتب على أيامها
-    function paintSvcRows() {
-      svc.tbody.textContent = '';
-      svcCells.length = 0;
-      svcFocus = null;
-
-      svcGroups.forEach((g) => {
-        const tr = document.createElement('tr');
-
-        const tdOn = document.createElement('td');
-        tdOn.className = 'c-on';
-        const cb = document.createElement('input');
-        cb.type = 'checkbox';
-        cb.checked = g.on;
-        cb.addEventListener('change', () => {
-          g.on = cb.checked;
-          g.lines.forEach((r) => (r.on = g.on));
-          tr.classList.toggle('off', !g.on);
-          refresh();
-        });
-        tdOn.appendChild(cb);
-
-        const tdName = document.createElement('td');
-        tdName.className = 'imp-note';
-        const nm = document.createElement('b');
-        nm.textContent = g.name;
-        tdName.appendChild(nm);
-
-        // تاريخ السطر — نفس خانة تاريخ سطور الشراء
-        const tdDate = document.createElement('td');
-        const dateInput = document.createElement('input');
-        dateInput.type = 'text';
-        dateInput.className = 'imp-date';
-        dateInput.inputMode = 'numeric';
-        dateInput.maxLength = 10;
-        dateInput.value = isoToDmy(g.date);
-        dateInput.dataset.iso = g.date;
-        const applyDate = () => {
-          tidyInput(dateInput);
-          const iso = isoOf(dateInput);
-          if (!iso || iso === g.date) {
-            dateInput.value = isoToDmy(g.date);
-            return;
-          }
-          g.lines.forEach((r) => (r.date = iso));
-          g.date = iso;
-          // ممكن ينضم لبند تاني في نفس اليوم، أو يتقسم
-          buildSvcGroups();
-          paintSvcRows();
-          paintSvcTarget();
-          refresh();
-        };
-        dateInput.addEventListener('blur', applyDate);
-        dateInput.addEventListener('change', applyDate);
-        tdDate.appendChild(dateInput);
-        attachDatePicker(dateInput);
-
-        const svcNum = (key, cls) => {
-          const td = document.createElement('td');
-          const inp = document.createElement('input');
-          inp.type = 'text';
-          inp.className = 'imp-num ' + cls;
-          inp.inputMode = 'decimal';
-          inp.value = g[key];
-          inp.addEventListener('change', () => {
-            if (key === 'qtyText') scaleGroup(g, mParse(inp.value), -1);
-            else scaleGroup(g, -1, mParse(inp.value));
-            inp.value = g[key];
-            total.inp.value = g.totalText;
-            price.inp.value = g.priceText;
-            refresh();
-          });
-          inp.addEventListener('blur', () => {
-            inp.value = g[key];
-          });
-          td.appendChild(inp);
-          return { td, inp };
-        };
-        const qty = svcNum('qtyText', 'qty');
-        const price = svcNum('priceText', 'price');
-        price.inp.readOnly = true;
-        price.inp.classList.add('imp-ro');
-        const total = svcNum('totalText', 'total');
-
-        const tdAcc = document.createElement('td');
-        tdAcc.className = 'imp-acc';
-        // الحساب اللي يتختار للسطر بيتكتب على سطور اليوم الواحد
-        g.sel = accPicker(g, () => {
-          setGroupAccount(g, g.account, g.sub);
-          refresh();
-        });
-        g.sel.addEventListener('focus', () => {
-          svcFocus = g;
-          paintSvcTarget();
-        });
-        tdAcc.appendChild(g.sel);
-
-        const tdInv = document.createElement('td');
-        const invSpan = document.createElement('span');
-        invSpan.className = 'imp-inv';
-        tdInv.appendChild(invSpan);
-        svcCells.push({ g, span: invSpan });
-
-        tr.append(tdOn, tdName, tdDate, qty.td, price.td, total.td, tdAcc, tdInv);
-        svc.tbody.appendChild(tr);
-      });
-    }
-
-    paintSvcRows();
-
-    // ---------- شريط تحت جدول الخدمات: الصنف + حساب جديد ----------
-    const foot = document.createElement('div');
-    foot.className = 'imp-svc-foot';
-
-    const itemWrap = document.createElement('div');
-    itemWrap.className = 'imp-svc-item';
-    const itemLabel = document.createElement('span');
-    itemLabel.textContent = 'تُسجَّل سطور الخدمة على صنف:';
-    svcItemSel = document.createElement('select');
-    const items = ((invState.lists && invState.lists.items) || []).slice();
-    items.sort((a, b) => (a.service === b.service ? 0 : a.service ? -1 : 1));
-    items.forEach((it) => {
-      const o = document.createElement('option');
-      o.value = String(it.id);
-      o.textContent = it.service ? it.name + ' — خدمة' : it.name;
-      svcItemSel.appendChild(o);
-    });
-    const svcNamed = items.find((it) => String(it.name || '').trim() === 'خدمات');
-    if (svcNamed) svcItemSel.value = String(svcNamed.id);
-    itemWrap.append(itemLabel, svcItemSel);
-    foot.appendChild(itemWrap);
-
-    const addWrap = document.createElement('div');
-    addWrap.className = 'imp-svc-add';
-    const addLabel = document.createElement('span');
-    addLabel.textContent = 'حساب جديد:';
-    const addInput = document.createElement('input');
-    addInput.type = 'text';
-    addInput.placeholder = 'اسم الحساب';
-    const addBtn = button('إضافة الحساب', '', async () => {
-      const name = addInput.value.trim();
-      if (!name) {
-        err.textContent = 'اكتب اسم الحساب الجديد';
-        addInput.focus();
-        return;
-      }
-      addBtn.disabled = true;
-      try {
-        setLists(await invoke('add_entry', { kind: 'accounts', name }));
-        const added = ((invState.lists && invState.lists.accounts) || []).find(
-          (a) => String(a.name || '').trim() === name
-        );
-        const target = svcFocus || svcGroups[0];
-        if (added && target) setGroupAccount(target, added.id, 0);
-        refreshAccSelects();
-        if (added && target && target.sel) target.sel.value = added.id + ':0';
-        addInput.value = '';
-        err.textContent = '';
-        setStatus(target ? 'تمت إضافة الحساب «' + name + '» وتم اختياره لبند «' + target.name + '»' : 'تمت إضافة الحساب «' + name + '»');
-        refresh();
-      } catch (e) {
-        err.textContent = typeof e === 'string' ? e : (e && e.message) || String(e);
-      } finally {
-        addBtn.disabled = false;
-      }
-    });
-    addWrap.append(addLabel, addInput, addBtn);
-    foot.appendChild(addWrap);
-
-    const targetNote = document.createElement('div');
-    targetNote.className = 'imp-svc-target';
-    foot.appendChild(targetNote);
-    content.appendChild(foot);
-
-    function paintSvcTarget() {
-      targetNote.textContent = svcFocus
-        ? 'سيُختار الحساب الجديد لبند «' + svcFocus.name + '»'
-        : 'سيُختار الحساب الجديد لبند «' + (svcGroups[0] ? svcGroups[0].name : '') + '»';
-    }
-    paintSvcTarget();
-  }
-  // ---------- الرصيد الافتتاحي للمخزون ----------
+  // ---------- الرصيد الافتتاحي للمخزون (قسم منفصل زي ما هو) ----------
   if (opening.length) {
     content.appendChild(
       impSection('الرصيد الافتتاحي للمخزون', 'من سطور الترحيل — يُسجَّل على الصنف لا كفاتورة شراء')
     );
-    const box = document.createElement('div');
-    box.className = 'imp-opening';
+    const obox = document.createElement('div');
+    obox.className = 'imp-opening';
     opening.forEach((o) => {
       const f = document.createElement('label');
       f.className = 'imp-open-fld';
@@ -988,23 +716,25 @@ function openMatchingDialog(prev) {
         inp.value = mNum(mParse(inp.value));
       });
       f.append(l, inp);
-      box.appendChild(f);
+      obox.appendChild(f);
     });
-    content.appendChild(box);
+    content.appendChild(obox);
   }
 
-  // ---------- جدول الذبح اليومي ----------
+  // ---------- الذبح اليومي: رقم فاتورة + ملاحظات ----------
+  const dayNos = [];
+  const dayNotes = [];
   if (days.length) {
-    content.appendChild(
-      impSection('الذبح اليومي — كم بلغ الرز في كل يوم؟', 'فاتورة بيع لكل يوم: الحيوانات + الرز، جميعها بسعر صفر')
-    );
+    content.appendChild(impSection('الذبح اليومي — كم بلغ الرز في كل يوم؟'));
     const sale = impTable([
       { text: 'استيراد', cls: 'c-on' },
       { text: 'التاريخ' },
-      { text: 'خراف', cls: 'c-num' },
+      { text: 'رقم الفاتورة' },
+      { text: 'خروف', cls: 'c-num' },
       { text: 'معز', cls: 'c-num' },
       { text: 'أبقار', cls: 'c-num' },
       { text: 'الرز', cls: 'c-num' },
+      { text: 'الملاحظات' },
     ]);
     sale.scroll.classList.add('short');
     content.appendChild(sale.scroll);
@@ -1031,18 +761,28 @@ function openMatchingDialog(prev) {
       dateInput.maxLength = 10;
       dateInput.value = isoToDmy(d.date);
       dateInput.dataset.iso = d.date;
-      dateInput.addEventListener('blur', () => {
+      const applyDate = () => {
         tidyInput(dateInput);
         d.date = isoOf(dateInput);
         refresh();
-      });
-      dateInput.addEventListener('change', () => {
-        tidyInput(dateInput);
-        d.date = isoOf(dateInput);
-        refresh();
-      });
+      };
+      dateInput.addEventListener('blur', applyDate);
+      dateInput.addEventListener('change', applyDate);
       tdDate.appendChild(dateInput);
       attachDatePicker(dateInput);
+
+      const tdNo = document.createElement('td');
+      const noInput = document.createElement('input');
+      noInput.type = 'text';
+      noInput.className = 'imp-ino';
+      noInput.inputMode = 'numeric';
+      noInput.addEventListener('change', () => {
+        const want = Number(String(noInput.value).replace(/[^\d]/g, '')) || 0;
+        if (want) applyManualDayNo(d, want);
+        refresh();
+      });
+      tdNo.appendChild(noInput);
+      dayNos.push({ d, input: noInput });
 
       const cell = (key, value, placeholder) => {
         const td = document.createElement('td');
@@ -1063,21 +803,29 @@ function openMatchingDialog(prev) {
         return td;
       };
 
+      const tdNote = document.createElement('td');
+      const noteInput = document.createElement('input');
+      noteInput.type = 'text';
+      noteInput.className = 'imp-note';
+      noteInput.readOnly = true;
+      tdNote.appendChild(noteInput);
+      dayNotes.push({ d, input: noteInput });
+
       tr.append(
         tdOn,
         tdDate,
+        tdNo,
         cell('sheepText', d.sheepText),
         cell('goatsText', d.goatsText),
         cell('cowsText', d.cowsText),
-        cell('riceText', d.riceText, 'كم الرز؟')
+        cell('riceText', d.riceText, 'كم الرز؟'),
+        tdNote
       );
       sale.tbody.appendChild(tr);
     });
   }
 
-  // ---------- أيام قديمة تغيّرت في matching ----------
-  // اليوم المستورد سابقًا قبل كده وأرقامه بقت مختلفة: بنعرض الفرق بس، ولو المستخدم علّم
-  // عليه بيتضاف الفرق كفاتورة تعديل — اليوم كله مش بيتكرر.
+  // ---------- أيام قديمة تغيّرت (قسم منفصل زي ما هو) ----------
   const changedDays = (prev.changed || []).map((c) => ({
     key: c.key,
     date: c.date,
@@ -1094,10 +842,7 @@ function openMatchingDialog(prev) {
   }));
   if (changedDays.length) {
     content.appendChild(
-      impSection(
-        'أيام قديمة تغيّرت',
-        'سُبق استيرادها وتغيّرت أرقامها في matching — حدد إن أردت إضافة الفرق فقط كفاتورة تعديل'
-      )
+      impSection('أيام قديمة تغيّرت', 'سُبق استيرادها وتغيّرت أرقامها في matching — حدد إن أردت إضافة الفرق فقط')
     );
     const ch = impTable([
       { text: 'تعديل', cls: 'c-on' },
@@ -1119,16 +864,12 @@ function openMatchingDialog(prev) {
       cb.type = 'checkbox';
       cb.checked = false;
       cb.disabled = !c.hasLines;
-      cb.title = c.hasLines
-        ? 'حدد لإضافة الفرق فقط كفاتورة تعديل'
-        : 'لا توجد كميات تُضاف كفرق — هذا تغيير في السعر أو في سطور الخدمة';
       cb.addEventListener('change', () => {
         c.on = cb.checked;
         tr.classList.toggle('off', !c.on);
         refresh();
       });
       tdOn.appendChild(cb);
-
       const tdDate = document.createElement('td');
       tdDate.textContent = isoToDmy(c.date);
       const tdKind = document.createElement('td');
@@ -1144,12 +885,6 @@ function openMatchingDialog(prev) {
       const plus = document.createElement('b');
       plus.textContent = c.diffText || '—';
       tdDiff.appendChild(plus);
-      if (c.lessText) {
-        const less = document.createElement('span');
-        less.className = 'imp-less';
-        less.textContent = ' (ناقص في الملف: ' + c.lessText + ' — لا يُحذف)';
-        tdDiff.appendChild(less);
-      }
       const tdTotal = document.createElement('td');
       tdTotal.className = 'c-num';
       tdTotal.textContent = c.diffTotalText || '—';
@@ -1162,38 +897,20 @@ function openMatchingDialog(prev) {
     });
   }
 
-  // ---------- ملخص الفواتير ----------
-  const plan = document.createElement('div');
-  plan.className = 'imp-plan';
-  const planLines = document.createElement('div');
-  planLines.className = 'imp-plan-lines';
-  const planHead = document.createElement('div');
-  planHead.className = 'imp-plan-head';
-  planHead.textContent = 'الفواتير التي ستُنشأ';
-  const planBody = document.createElement('div');
-  planBody.className = 'imp-plan-body';
-  planLines.append(planHead, planBody);
+  // ---------- شريط واحد تحت الجدول ----------
+  const sumBar = document.createElement('div');
+  sumBar.className = 'imp-sum';
+  const sumCount = document.createElement('span');
+  sumCount.className = 'imp-sum-count';
+  const sumTotal = document.createElement('b');
+  sumTotal.className = 'imp-sum-total';
+  const sumDiff = document.createElement('span');
+  sumDiff.className = 'imp-sum-diff';
+  sumBar.append(sumCount, sumTotal, sumDiff);
+  content.appendChild(sumBar);
 
-  const side = document.createElement('div');
-  side.className = 'imp-plan-side';
-  const lineTotal = document.createElement('div');
-  lineTotal.className = 'imp-total-line';
-  const lineCount = document.createElement('div');
-  lineCount.className = 'imp-small';
-  const check = document.createElement('div');
-  check.className = 'imp-check';
-  const notesBox = document.createElement('div');
-  notesBox.className = 'imp-notes-box';
-  const notesLabel = document.createElement('span');
-  notesLabel.textContent = 'ملاحظات أول فاتورة شراء';
-  const notesValue = document.createElement('b');
-  notesValue.className = 'imp-notes';
-  notesBox.append(notesLabel, notesValue);
-  side.append(lineTotal, lineCount, check, notesBox);
-  plan.append(planLines, side);
-  content.appendChild(plan);
-
-  // ---------- تجميع زي sahl_core: (اليوم + الحساب) = فاتورة ----------
+  // ---------- تجميع زي sahl_core: (اليوم + الحساب + الخزينة) = فاتورة ----------
+  let groups = [];
   function buildGroups() {
     const map = new Map();
     rows.forEach((r) => {
@@ -1201,63 +918,108 @@ function openMatchingDialog(prev) {
       const q = mParse(r.qtyText);
       if (!(q > 0)) return;
       const t = String(r.totalText).trim() === '' ? q * mParse(r.priceText) : mParse(r.totalText);
-      const isService = r.kind === 'service';
-      const acc = isService ? r.account || mainAccount : mainAccount;
-      const sub = isService ? r.sub || 0 : 0;
-      // كل بند خدمة فاتورته لوحده: (اليوم + الحساب + اسم الخدمة)، والحيوانات فاتورة اليوم
-      const name = isService ? String(r.note || '').trim() || 'خدمات' : '';
-      const key = r.date + '|' + acc + ':' + sub + (isService ? '|svc:' + name : '');
-      if (!map.has(key)) map.set(key, { date: r.date, account: acc, sub, animals: {}, services: new Map() });
-      const g = map.get(key);
-      if (isService) {
-        const s = g.services.get(name) || { name, qty: 0, total: 0 };
-        s.qty += q;
-        s.total += t;
-        g.services.set(name, s);
-      } else {
-        const a = g.animals[r.kind] || { qty: 0, total: 0 };
-        a.qty += q;
-        a.total += t;
-        g.animals[r.kind] = a;
+      const acc = r.account || mainAccount;
+      const sub = r.sub || 0;
+      const tre = r.treasury || defaultTreasury;
+      const key = r.date + '|' + acc + ':' + sub + '|' + tre;
+      let g = map.get(key);
+      if (!g) {
+        g = { date: r.date, account: acc, sub, treasury: tre, total: 0, count: 0, no: 0 };
+        map.set(key, g);
       }
+      g.rows = g.rows || [];
+      g.rows.push(r);
+      g.total += t;
+      g.count += 1;
     });
-    const list = Array.from(map.values());
-    list.sort((x, y) => {
-      const k = (g) => (g.account === mainAccount && g.sub === 0 ? 0 : 1);
-      const s = (g) => (g.services.size ? 1 : 0);
-      const d = k(x) - k(y);
-      if (d !== 0) return d;
-      if (x.date !== y.date) return x.date < y.date ? -1 : 1;
-      return s(x) - s(y);
+    groups = Array.from(map.values());
+    groups.sort((a, b) => {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      if (a.account !== b.account) return a.account - b.account;
+      return a.treasury - b.treasury;
     });
-    return list;
+    groups.forEach((g, i) => {
+      g.auto = nextNo + i;
+      g.no = g.auto;
+    });
+    // السطور اللي في نفس المجموعة بتاخد رقم المجموعة
+    rows.forEach((r) => {
+      const g = groups.find(
+        (x) =>
+          x.date === r.date &&
+          x.account === (r.account || mainAccount) &&
+          x.sub === (r.sub || 0) &&
+          x.treasury === (r.treasury || defaultTreasury)
+      );
+      r.no = g && r.on && !r.carry ? g.no : 0;
+    });
+    // أرقام فواتير الذبح سلسلة تانية
+    days.forEach((d, i) => {
+      d.no = d.on ? saleNextNo + i : 0;
+    });
   }
 
-  function groupLines(g) {
-    const out = [];
-    MATCH_KINDS.forEach((k) => {
-      if (!k.letter) return;
-      const a = g.animals[k.id];
-      if (a && a.qty > 0) out.push({ label: k.label, qty: a.qty, price: a.total / a.qty, total: a.total, service: false, letter: k.letter });
+  // تعديل رقم الفاتورة يدويًا: لازم يفضل الترقيم متتالي بدون فجوات
+  function applyManualNo(r, want) {
+    buildGroups();
+    const target = groups.find(
+      (x) =>
+        x.date === r.date &&
+        x.account === (r.account || mainAccount) &&
+        x.sub === (r.sub || 0) &&
+        x.treasury === (r.treasury || defaultTreasury)
+    );
+    if (!target) return false;
+    const current = target.auto;
+    if (want === current) return true;
+    // مسموح بس لو الرقم بيحافظ على التتابع (كل الأرقام تفضل متتالية من أول رقم متاح)
+    const shift = want - current;
+    const proposed = groups.map((g) => g.auto + shift);
+    const sorted = proposed.slice().sort((a, b) => a - b);
+    const ok = sorted.every((v, i) => v === nextNo + i) && want >= nextNo;
+    if (!ok) {
+      err.textContent =
+        'ترقيم فواتير الشراء لازم يكون متتالي بدون فجوات ويبدأ من ' + nextNo + ' — الرقم ' + want + ' مش ممكن.';
+      return false;
+    }
+    groups.forEach((g) => {
+      g.no = g.auto + shift;
     });
-    g.services.forEach((s) => {
-      if (s.qty > 0) out.push({ label: s.name, qty: s.qty, price: s.total / s.qty, total: s.total, service: true });
+    groups.forEach((g) => {
+      g.rows.forEach((x) => {
+        x.no = g.no;
+      });
     });
-    return out;
+    err.textContent = '';
+    return true;
   }
 
-  // نفس صيغة الباك-إند: الحيوانات «شراء 4 خـ * 78»، والخدمات نص الملاحظات زي ما هو
-  function groupNotes(g) {
-    const animals = [];
-    const services = [];
-    groupLines(g).forEach((l) => {
-      if (l.service) services.push(l.label);
-      else animals.push(mNum(l.qty) + ' ' + l.letter + ' * ' + mThousands(l.price));
+  function applyManualDayNo(d, want) {
+    const current = d.no || saleNextNo + days.indexOf(d);
+    const shift = want - current;
+    const proposed = days.filter((x) => x.on).map((x, i) => saleNextNo + i + shift);
+    const sorted = proposed.slice().sort((a, b) => a - b);
+    const ok = sorted.every((v, i) => v === saleNextNo + i) && want >= saleNextNo;
+    if (!ok) {
+      err.textContent = 'ترقيم فواتير البيع لازم يكون متتالي بدون فجوات ويبدأ من ' + saleNextNo + '.';
+      return false;
+    }
+    days.filter((x) => x.on).forEach((x, i) => {
+      x.no = saleNextNo + i + shift;
     });
-    const head = animals.length ? 'شراء ' + animals.join(' + ') : '';
-    const tail = services.join(' + ');
-    if (!head) return tail;
-    return tail ? head + ' + ' + tail : head;
+    err.textContent = '';
+    return true;
+  }
+
+  function slaughterNote(d) {
+    const parts = [];
+    const n = (t) => mParse(t) || 0;
+    if (n(d.sheepText) > 0) parts.push(mNum(n(d.sheepText)) + ' خـ');
+    if (n(d.goatsText) > 0) parts.push(mNum(n(d.goatsText)) + ' مـ');
+    if (n(d.cowsText) > 0) parts.push(mNum(n(d.cowsText)) + ' بـ');
+    const verb = parts.length ? 'ذبح' : 'توزيع';
+    if (n(d.riceText) > 0) parts.push(mNum(n(d.riceText)) + 'ك أرز');
+    return parts.length ? verb + ' ' + parts.join(' + ') : '';
   }
 
   function saleCount() {
@@ -1288,9 +1050,10 @@ function openMatchingDialog(prev) {
       price: String(r.priceText),
       total: String(r.totalText),
       note: r.note || '',
-      // الحساب جاي من القايمة اللي جنب السطر نفسه (0 = الحساب الرئيسي)
       account: r.account || 0,
       sub: r.sub || 0,
+      treasury: r.treasury || 0,
+      no: r.no || 0,
     }));
     const openingLines = opening.map((o) => ({ kind: o.kind, qty: String(o.qtyText), date: o.date || '' }));
     const slaughter = chosenDays.map((d) => ({
@@ -1301,20 +1064,10 @@ function openMatchingDialog(prev) {
       goats: String(d.goatsText),
       cows: String(d.cowsText),
       rice: String(d.riceText),
+      no: d.no || 0,
     }));
     confirmBtn.disabled = true;
     try {
-      // مفيش أي نافذة سؤال: كل حساب اتظبط جوه الشاشة قبل التأكيد.
-      // صنف سطور الخدمة كمان متختار من الشاشة نفسها.
-      let serviceItem = null;
-      if (lines.some((l) => l.kind === 'service')) {
-        serviceItem = Number(svcItemSel && svcItemSel.value) || null;
-        if (!serviceItem) {
-          err.textContent = 'اختر الصنف الذي تُسجَّل عليه سطور الخدمة';
-          confirmBtn.disabled = false;
-          return;
-        }
-      }
       const out = await invoke('matching_commit', {
         path: prev.path || '',
         date: prev.invoice_date || '',
@@ -1322,13 +1075,22 @@ function openMatchingDialog(prev) {
         lines,
         slaughter,
         opening: openingLines,
-        serviceItem,
-        treasury: Number(treasurySel.value) || null,
+        serviceItem: null,
+        treasury: defaultTreasury || null,
         changed: chosenChanged,
       });
       closeDialog();
-      const first = (out.invoices || []).find((i) => i.kind === 0) || (out.invoices || [])[0];
-      if (first) await openInvoiceAt(first.pos);
+      // بعد التأكيد: مفيش فتح فاتورة — بنروح تبويب الخزينة والفترة تبقى أول وآخر يوم مستورد
+      const dates = lines
+        .map((l) => l.date)
+        .concat(slaughter.map((d) => d.date))
+        .filter(Boolean)
+        .sort();
+      if (dates.length) {
+        setDateField('st-from', dates[0]);
+        setDateField('st-to', dates[dates.length - 1]);
+      }
+      await showTab(2);
       setStatus(out.message || 'تم الاستيراد');
     } catch (e) {
       confirmBtn.disabled = false;
@@ -1337,109 +1099,32 @@ function openMatchingDialog(prev) {
   });
 
   function refresh() {
-    // اسم الفاتورة اللي كل سطر بيروح لها
-    invCells.forEach(({ r, span }) => {
-      if (r.carry || !r.on) {
-        span.textContent = r.carry ? 'رصيد افتتاحي' : 'غير مُدرج';
-        span.className = 'imp-inv muted';
-        return;
-      }
-      const acc = r.account || mainAccount;
-      const sub = r.sub || 0;
-      span.textContent = isoToDmy(r.date) + ' — ' + accountLabel(acc, sub);
-      span.className = 'imp-inv';
+    buildGroups();
+    // رقم كل سطر = رقم فاتورته
+    noInputs.forEach(({ r, input, tr }) => {
+      const on = r.on && !r.carry && r.no > 0;
+      input.value = on ? String(r.no) : '—';
+      input.disabled = !on;
+      tr.classList.toggle('off', !(r.on || r.carry));
     });
-    // سطر الخدمة: يومه + الحساب (زي سطور الشراء)
-    svcCells.forEach(({ g, span }) => {
-      if (!g.on) {
-        span.textContent = 'غير مُدرج';
-        span.className = 'imp-inv muted';
-        return;
-      }
-      span.textContent = isoToDmy(g.date) + ' — ' + accountLabel(g.account || mainAccount, g.sub || 0);
-      span.className = 'imp-inv';
+    dayNos.forEach(({ d, input }) => {
+      input.value = d.on ? String(d.no) : '—';
+      input.disabled = !d.on;
     });
-    planBody.textContent = '';
-    const groups = buildGroups();
-    let invoiceTotal = 0;
-    let lineCountAll = 0;
-    const shown = 5;
-    groups.forEach((g, gi) => {
-      const lines = groupLines(g);
-      if (!lines.length) return;
-      lineCountAll += lines.length;
-      lines.forEach((l) => (invoiceTotal += l.total));
-      if (gi >= shown) return;
-      const gh = document.createElement('div');
-      gh.className = 'imp-plan-group';
-      gh.textContent = isoToDmy(g.date) + ' — ' + accountLabel(g.account, g.sub);
-      planBody.appendChild(gh);
-      lines.forEach((l) => {
-        const line = document.createElement('div');
-        line.className = 'imp-plan-row';
-        const name = document.createElement('span');
-        name.className = 'imp-plan-name';
-        name.textContent = l.label;
-        const q = document.createElement('span');
-        q.textContent = mNum(l.qty);
-        const p = document.createElement('span');
-        p.textContent = mMoney(l.price);
-        const t = document.createElement('span');
-        t.className = 'imp-plan-total';
-        t.textContent = mMoney(l.total);
-        line.append(name, q, p, t);
-        planBody.appendChild(line);
-      });
+    dayNotes.forEach(({ d, input }) => {
+      input.value = slaughterNote(d);
     });
-    if (groups.length > shown) {
-      const more = document.createElement('div');
-      more.className = 'imp-small';
-      more.textContent = '… و' + (groups.length - shown) + ' فاتورة أخرى';
-      planBody.appendChild(more);
-    }
-    if (!lineCountAll && !saleCount()) {
-      const empty = document.createElement('div');
-      empty.className = 'imp-small';
-      empty.textContent = 'لا توجد سطور مختارة';
-      planBody.appendChild(empty);
-    }
 
-    lineTotal.textContent = '';
-    const ltLabel = document.createElement('span');
-    ltLabel.textContent = 'إجمالي فواتير الشراء';
-    const ltValue = document.createElement('b');
-    ltValue.textContent = mMoney(invoiceTotal);
-    lineTotal.append(ltLabel, ltValue);
-
-    let counts =
-      'فواتير شراء: ' +
-      groups.filter((g) => groupLines(g).length).length +
-      ' • بنود: ' +
-      lineCountAll +
-      ' • فواتير بيع (ذبح، صفر): ' +
-      saleCount();
-    // أيام قديمة معلّمة: الفرق بيتضاف كفاتورة تعديل لوحده (غير مُدرج في إجمالي الفواتير اللي فوق)
-    const changedChecked = changedDays.filter((c) => c.on);
-    if (changedChecked.length) {
-      const adjMoney = changedChecked.reduce((sum, c) => sum + mParse(c.diffTotalText), 0);
-      counts += ' • فواتير تعديل: ' + changedChecked.length + ' بإجمالي ' + mMoney(adjMoney);
-    }
-    lineCount.textContent = counts;
-
+    const invoiceTotal = groups.reduce((s, g) => s + g.total, 0);
+    sumCount.textContent = groups.length + (groups.length === 1 ? ' فاتورة' : ' فواتير');
+    sumTotal.textContent = mMoney(invoiceTotal);
     const diff = invoiceTotal - fileTotal;
     const same = Math.abs(diff) < 0.005;
-    check.textContent = '';
-    const cLabel = document.createElement('span');
-    cLabel.textContent = 'مجموع إجماليات matching: ' + mMoney(fileTotal) + ' • ';
-    const cValue = document.createElement('b');
-    cValue.textContent = same ? 'مطابق ✓' : 'الفرق: ' + mMoney(diff);
-    cValue.className = same ? 'ok' : 'bad';
-    check.append(cLabel, cValue);
+    sumDiff.textContent = same ? '✓ مطابق' : 'الفرق: ' + mMoney(diff);
+    sumDiff.className = 'imp-sum-diff ' + (same ? 'ok' : 'bad');
 
-    const firstGroup = groups.find((g) => groupLines(g).length);
-    notesValue.textContent = firstGroup ? groupNotes(firstGroup) : '—';
     confirmBtn.disabled =
-      (!lineCountAll && !saleCount() && !changedDays.some((c) => c.on)) ||
+      (!groups.length && !saleCount() && !changedDays.some((c) => c.on)) ||
       !prev.main_account ||
       !treasuryList.length;
   }
@@ -1451,4 +1136,3 @@ function openMatchingDialog(prev) {
   actions.append(button('إلغاء', '', closeDialog), confirmBtn);
   refresh();
 }
-

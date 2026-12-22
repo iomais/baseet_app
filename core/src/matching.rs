@@ -933,6 +933,10 @@ pub struct ImportPreview {
     pub total_text: String,
     // أول استيراد (الداتابيز فاضية): رصيد افتتاحي بس، من غير أي فواتير
     pub first_import: bool,
+    // ترقيم الفواتير: أول رقم متاح لكل سلسلة، والأرقام المستخدمة قبل كده
+    pub next_no: u32,
+    pub sale_next_no: u32,
+    pub used_nos: Vec<u32>,
     // مسار الملف اللي اتقرا (الواجهة بترجعه في التأكيد)
     pub path: String,
     // جدول الرصيد الافتتاحي (في وضع أول استيراد)
@@ -1078,6 +1082,14 @@ pub fn build_preview(
             total: 0.0,
             total_text: fmt_money(0.0),
             first_import: true,
+            next_no: crate::invoice::next_no(db, 0),
+            sale_next_no: crate::invoice::next_no(db, 1),
+            used_nos: db
+                .invoices
+                .iter()
+                .filter(|i| i.saved && i.kind == 0)
+                .map(|i| i.no)
+                .collect(),
             path: String::new(),
             opening_balance,
             opening_parts: opening_parts(file),
@@ -1261,6 +1273,14 @@ pub fn build_preview(
         total,
         total_text: fmt_money(total),
         first_import: false,
+        next_no: crate::invoice::next_no(db, 0),
+        sale_next_no: crate::invoice::next_no(db, 1),
+        used_nos: db
+            .invoices
+            .iter()
+            .filter(|i| i.saved && i.kind == 0)
+            .map(|i| i.no)
+            .collect(),
         path: String::new(),
         opening_balance: Vec::new(),
         opening_parts: Vec::new(),
@@ -1332,6 +1352,12 @@ pub struct ImportLine {
     pub account: u32,
     #[serde(default)]
     pub sub: u32,
+    // خزينة السطر (0 = الخزينة الافتراضية المختارة في الشاشة)
+    #[serde(default)]
+    pub treasury: u32,
+    // رقم الفاتورة اللي السطر بيروح لها (0 = يترقم تلقائي)
+    #[serde(default)]
+    pub no: u32,
 }
 
 // رصيد خزينة افتتاحي جاي من الواجهة بعد التعديل
@@ -1373,6 +1399,9 @@ pub struct SlaughterLine {
     pub cows: String,
     #[serde(default)]
     pub rice: String,
+    // رقم فاتورة البيع (0 = يترقم تلقائي)
+    #[serde(default)]
+    pub no: u32,
 }
 
 #[derive(Default, Clone, Copy)]
@@ -1416,10 +1445,14 @@ pub struct ServiceSum {
 
 // مجموعة سطور بتتجمّع في فاتورة واحدة: نفس الحساب ونفس الحساب الفرعي
 pub struct Group {
-    // كل يوم فاتورته لوحده: (اليوم + الحساب) = فاتورة واحدة
+    // كل يوم فاتورته لوحده: (اليوم + الحساب + الخزينة) = فاتورة واحدة
     pub date: String,
     pub account: u32,
     pub sub: u32,
+    // خزينة الفاتورة (كل سطر بختياره، والافتراضي خزينة الشاشة)
+    pub treasury: u32,
+    // رقم الفاتورة (0 = يترقم تلقائي من آخر فاتورة شراء محفوظة + ١)
+    pub no: u32,
     // اسم الخدمة الموحّد لمجموعة خدمة (فاضي لمجموعة الحيوانات): كل بند خدمة فاتورته لوحده
     pub key_name: String,
     pub animals: Sums,
@@ -1432,7 +1465,12 @@ pub struct Group {
 
 // بنجمع سطور الواجهة: العدد من خانة الكمية، والقيمة من الإجمالي (ولو فاضي: الكمية × السعر).
 // كل سطر بياخد الحساب اللي جنبه في الشاشة (0 = الحساب الرئيسي)، والفاتورة بتتكوّن لكل (يوم + حساب).
-pub fn group_lines(lines: &[ImportLine], main_account: u32, fallback_date: &str) -> Result<Vec<Group>, String> {
+pub fn group_lines(
+    lines: &[ImportLine],
+    main_account: u32,
+    fallback_date: &str,
+    default_treasury: u32,
+) -> Result<Vec<Group>, String> {
     let mut groups: Vec<Group> = Vec::new();
     for l in lines {
         let qty = parse_num(&l.qty).ok_or("الكمية غير صحيحة")?;
@@ -1455,9 +1493,15 @@ pub fn group_lines(lines: &[ImportLine], main_account: u32, fallback_date: &str)
         let date = if l.date.trim().is_empty() { fallback_date.to_string() } else { l.date.clone() };
         // الخدمة مالهاش فاتورة اليوم: كل بند خدمة (اسم + يوم + حساب) فاتورته لوحده،
         // والحيوانات فاتورة اليوم زي ما هي.
-        let key_name = if l.kind == KIND_SERVICE { norm_name(&service_name(&l.note)) } else { String::new() };
+        // بند الخدمة بيدخل فاتورة اليوم زي أي سطر تاني: التجميع على (اليوم + الحساب + الخزينة) بس
+        let key_name = String::new();
+        let treasury = if l.treasury == 0 { default_treasury } else { l.treasury };
         let gi = match groups.iter().position(|g| {
-            g.account == account && g.sub == sub && g.date == date && g.key_name == key_name
+            g.account == account
+                && g.sub == sub
+                && g.date == date
+                && g.key_name == key_name
+                && g.treasury == treasury
         }) {
             Some(p) => p,
             None => {
@@ -1465,6 +1509,8 @@ pub fn group_lines(lines: &[ImportLine], main_account: u32, fallback_date: &str)
                     date,
                     account,
                     sub,
+                    treasury,
+                    no: l.no,
                     key_name,
                     animals: Sums::default(),
                     services: Vec::new(),
@@ -1474,6 +1520,10 @@ pub fn group_lines(lines: &[ImportLine], main_account: u32, fallback_date: &str)
                 groups.len() - 1
             }
         };
+        // رقم الفاتورة: أول سطر بيرقم المجموعة
+        if groups[gi].no == 0 && l.no > 0 {
+            groups[gi].no = l.no;
+        }
         let g = &mut groups[gi];
         if l.kind == KIND_SERVICE {
             let name = service_name(&l.note);
@@ -1500,11 +1550,13 @@ pub fn group_lines(lines: &[ImportLine], main_account: u32, fallback_date: &str)
         let ka = (
             if a.account == main_account && a.sub == 0 { 0 } else { 1 },
             a.date.clone(),
+            a.treasury,
             if a.services.is_empty() { 0 } else { 1 },
         );
         let kb = (
             if b.account == main_account && b.sub == 0 { 0 } else { 1 },
             b.date.clone(),
+            b.treasury,
             if b.services.is_empty() { 0 } else { 1 },
         );
         ka.cmp(&kb)

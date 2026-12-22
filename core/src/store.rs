@@ -1304,8 +1304,13 @@ impl Store {
 // الفاتورة المستوردة بتاخد رقمها من الفواتير المحفوظة، وأرقام المسودات بتزحزح لو لازم،
 // عشان رقمين ما يتساووش. ولو فيه مسودة فاضية بنستخدمها بدل ما نضيف فاتورة زيادة.
 fn place_invoice(db: &mut Db, inv: Invoice) -> usize {
+    place_invoice_at(db, inv, None)
+}
+
+// نفس اللي فوق، بس برقم متختار من شاشة الاستيراد (wanted)
+fn place_invoice_at(db: &mut Db, inv: Invoice, wanted: Option<u32>) -> usize {
     let kind = inv.kind;
-    let no = db
+    let auto = db
         .invoices
         .iter()
         .filter(|i| i.kind == kind && i.saved)
@@ -1313,6 +1318,7 @@ fn place_invoice(db: &mut Db, inv: Invoice) -> usize {
         .max()
         .unwrap_or(0)
         + 1;
+    let no = wanted.unwrap_or(auto);
     if let Some(p) = db.invoices.iter().rposition(|i| i.kind == kind && !i.saved) {
         if db.invoices[p].lines.is_empty() {
             db.invoices[p] = Invoice { no, ..inv };
@@ -1326,6 +1332,36 @@ fn place_invoice(db: &mut Db, inv: Invoice) -> usize {
     }
     db.invoices.push(Invoice { no, ..inv });
     db.invoices.len() - 1
+}
+
+// ترقيم فواتير الاستيراد: متتالي بدون فجوات من أول رقم متاح، بدون تكرار، وبدون رقم مستخدم قبل كده.
+// كل الأرقام فاضية (صفر) = ترقيم تلقائي.
+fn check_import_numbers(given: &[u32], next: u32, what: &str) -> Result<Vec<u32>, String> {
+    let n = given.len();
+    if n == 0 {
+        return Ok(Vec::new());
+    }
+    if given.iter().all(|x| *x == 0) {
+        return Ok((0..n as u32).map(|i| next + i).collect());
+    }
+    if given.iter().any(|x| *x == 0) {
+        return Err(format!("فيه {} من غير رقم — اكتب رقم لكل واحد أو سيبهم فاضيين كلهم للترقيم التلقائي", what));
+    }
+    let mut sorted = given.to_vec();
+    sorted.sort_unstable();
+    if sorted.windows(2).any(|w| w[0] == w[1]) {
+        return Err(format!("رقم {} مكرر — كل واحد له رقم مختلف", what));
+    }
+    for (i, v) in sorted.iter().enumerate() {
+        let want = next + i as u32;
+        if *v != want {
+            return Err(format!(
+                "ترقيم {} لازم يكون متتالي بدون فجوات ويبدأ من {} — الرقم {} مش في مكانه (المطلوب {})",
+                what, next, v, want
+            ));
+        }
+    }
+    Ok(given.to_vec())
 }
 
 impl Store {
@@ -1537,7 +1573,23 @@ impl Store {
             .ok_or("يجب أن يكون تاريخ الفاتورة بالشكل يوم/شهر/سنة")?;
         let main_account = crate::invoice::default_account(&self.db)
             .ok_or("لا يوجد حساب رئيسي — اضبط «الحساب الرئيسي» من تبويب البيانات الأساسية")?;
-        let groups = group_lines(lines, main_account, &inv_date.format("%Y-%m-%d").to_string())?;
+        // الخزينة الافتراضية بتتحسم قبل التجميع لأن كل سطر بياخد خزينته (والتجميع بيشمل الخزينة)
+        let default_treasury = picked_treasury
+            .filter(|id| self.db.treasuries.iter().any(|t| t.id == *id))
+            .or_else(|| crate::matching::default_treasury_id(&self.db))
+            .unwrap_or(0);
+        let groups = group_lines(
+            lines,
+            main_account,
+            &inv_date.format("%Y-%m-%d").to_string(),
+            default_treasury,
+        )?;
+        // ترقيم فواتير الشراء: متتالي من آخر فاتورة محفوظة + ١
+        let given: Vec<u32> = groups.iter().map(|g| g.no).collect();
+        let numbers = check_import_numbers(&given, crate::invoice::next_no(&self.db, 0), "فواتير الشراء")?;
+        let sale_given: Vec<u32> = slaughter.iter().map(|d| d.no).collect();
+        let sale_numbers =
+            check_import_numbers(&sale_given, crate::invoice::next_no(&self.db, 1), "فواتير البيع (الذبح)")?;
         if groups.is_empty() && slaughter.is_empty() {
             return Err("لا توجد سطور مختارة للاستيراد".into());
         }
@@ -1595,7 +1647,7 @@ impl Store {
         let mut total = 0.0f64;
         let mut service_lines = 0usize;
 
-        for g in &groups {
+        for (gi, g) in groups.iter().enumerate() {
             let mut inv_lines: Vec<Line> = Vec::new();
             let mut svc_group = false;
             for (kind, qty, price, is_service) in group_plan(g) {
@@ -1621,14 +1673,14 @@ impl Store {
                 date: g.date.clone(),
                 account: Some(g.account),
                 sub: if g.sub == 0 { None } else { Some(g.sub) },
-                treasury,
+                treasury: Some(if g.treasury == 0 { default_treasury } else { g.treasury }),
                 notes: notes.clone(),
                 credit: false,
                 lines: inv_lines,
                 saved,
                 draft: false,
             };
-            let pos = place_invoice(&mut self.db, inv);
+            let pos = place_invoice_at(&mut self.db, inv, numbers.get(gi).copied());
             // آخر سعر شراء للأصناف زي أي فاتورة شراء عادية
             let now_lines = self.db.invoices[pos].lines.clone();
             for l in &now_lines {
@@ -1651,7 +1703,7 @@ impl Store {
 
         // فواتير البيع: فاتورة لكل يوم فيه ذبح، الحيوانات + الرز، كلها بسعر زيرو
         let mut sales = 0usize;
-        for day in slaughter {
+        for (di, day) in slaughter.iter().enumerate() {
             let day_date = crate::text::parse_date(&day.date)
                 .ok_or("يجب أن يكون تاريخ الذبح بالشكل يوم/شهر/سنة")?;
             let plan = slaughter_plan(day)?;
@@ -1678,7 +1730,7 @@ impl Store {
                 saved,
                 draft: false,
             };
-            let pos = place_invoice(&mut self.db, inv);
+            let pos = place_invoice_at(&mut self.db, inv, sale_numbers.get(di).copied());
             self.sess.kind = 1;
             self.sess.cur = pos;
             let view = self.sess.view(&self.db);
