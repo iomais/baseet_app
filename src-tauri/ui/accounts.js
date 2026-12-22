@@ -297,6 +297,8 @@ el('acc-pay').addEventListener('click', () => acSettle('pay'));
 el('acc-collect').addEventListener('click', () => acSettle('collect'));
 ['acc-from', 'acc-to'].forEach((id) =>
   bindDateField(id, () => {
+    linkDateRange('acc-from', 'acc-to');
     if (acState.cur) openAccountStmt(acState.cur.acc, acState.cur.sub);
   })
 );
+linkDateRange('acc-from', 'acc-to');

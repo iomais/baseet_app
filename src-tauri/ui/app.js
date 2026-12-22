@@ -164,6 +164,23 @@ function bindDateField(id, onChange) {
   e.addEventListener('change', () => { tidyDateField(id); if (onChange) onChange(); });
 }
 
+// بيربط خانتين «من/إلى»: «إلى» ما ينفعش يبقى قبل «من» — التقويم بيعطّل الأيام
+// اللي قبل «من»، ولو «من» اتغيّر لتاريخ بعد «إلى» بيتظبط «إلى» على نفس اليوم
+function linkDateRange(fromId, toId) {
+  const from = el(fromId);
+  const to = el(toId);
+  if (!from || !to) return;
+  const f = isoOf(from);
+  to.dataset.minIso = f || '';
+  if (!f) return;
+  const t = isoOf(to);
+  if (t && t < f) {
+    to.value = isoToDmy(f);
+    to.dataset.iso = f;
+    to.classList.remove('bad');
+  }
+}
+
 function setStatus(text, isError) {
   const box = el('status');
   box.textContent = text || '';

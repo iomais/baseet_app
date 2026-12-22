@@ -75,7 +75,13 @@ el('sk-export').addEventListener('click', async () => {
     showError(e);
   }
 });
-['sk-from', 'sk-to'].forEach((id) => bindDateField(id, loadStock));
+['sk-from', 'sk-to'].forEach((id) =>
+  bindDateField(id, () => {
+    linkDateRange('sk-from', 'sk-to');
+    loadStock();
+  })
+);
+linkDateRange('sk-from', 'sk-to');
 
 
 // كشف حركات الفواتير اللي كوّنت رقم البيع أو الشراء (النقطة ١٢)
