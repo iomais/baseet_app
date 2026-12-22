@@ -1391,12 +1391,17 @@ function dpOpen(input) {
   dpTarget = input;
   const iso = isoOf(input);
   hid.value = iso || dpTodayIso();
-  // بنحط الحقل المخفي فوق خانة التاريخ، فالمنتقي يفتح في مكانها
-  const r = input.getBoundingClientRect();
-  hid.style.left = r.left + 'px';
-  hid.style.top = r.top + 'px';
+  // الحدود بتتقرا من الخانة نفسها (من/إلى) فالمنتقي يعطّل الأيام اللي برّه المدى
+  hid.min = input.dataset.minIso || '';
+  hid.max = input.dataset.maxIso || '';
+  // بنحط الحقل المخفي على مستطيل زرار التقويم نفسه، فالمنتقي يفتح عنده
+  const anchor = input.dpBtn || input;
+  const r = anchor.getBoundingClientRect();
+  hid.style.left = Math.round(r.left) + 'px';
+  hid.style.top = Math.round(r.top) + 'px';
   hid.style.width = Math.max(1, Math.round(r.width)) + 'px';
   hid.style.height = Math.max(1, Math.round(r.height)) + 'px';
+  void hid.offsetWidth; // نقرا المقاس بعد التحريك، عشان المتصفح يحسب المكان الجديد قبل ما يفتح
   if (typeof hid.showPicker === 'function') {
     try {
       hid.showPicker();
@@ -1432,6 +1437,7 @@ function attachDatePicker(input) {
     ev.stopPropagation();
     dpOpen(input);
   });
+  input.dpBtn = btn;
   wrap.appendChild(btn);
 }
 

@@ -130,7 +130,31 @@ el('st-export').addEventListener('click', async () => {
   }
 });
 el('st-treasury').addEventListener('change', loadStatement);
-['st-from', 'st-to'].forEach((id) => bindDateField(id, loadStatement));
+
+// «إلى» ما ينفعش يبقى قبل «من»: تقويم «إلى» بيتعطّل فيه كل يوم قبل «من»،
+// ولو «من» اتغيّر لتاريخ بعد «إلى» بيتظبط «إلى» على نفس اليوم
+function syncDateRange() {
+  const from = el('st-from');
+  const to = el('st-to');
+  if (!from || !to) return;
+  const f = isoOf(from);
+  to.dataset.minIso = f || '';
+  if (!f) return;
+  const t = isoOf(to);
+  if (t && t < f) {
+    to.value = isoToDmy(f);
+    to.dataset.iso = f;
+    to.classList.remove('bad');
+  }
+}
+
+['st-from', 'st-to'].forEach((id) =>
+  bindDateField(id, () => {
+    syncDateRange();
+    loadStatement();
+  })
+);
+syncDateRange();
 
 // ====================== حركات الخزينة ======================
 
