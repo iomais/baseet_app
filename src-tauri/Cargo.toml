@@ -2,7 +2,9 @@
 name = "baseet_desktop"
 version = "0.6.43"
 edition = "2021"
-description = "سهّل — واجهة سطح المكتب الجديدة (Tauri)"
+description = "بسيط — برنامج المحاسبة"
+authors = ["Islam Omar <iomais@users.noreply.github.com>"]
+homepage = "https://github.com/iomais/baseet_app"
 
 # تصغير ملف التشغيل: نفس إعدادات المثبت وملف الإزالة، عشان التحميل والمثبت يبقوا أصغر
 [profile.release]
