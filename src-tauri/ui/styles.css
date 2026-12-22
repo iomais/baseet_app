@@ -472,6 +472,18 @@ body.ptr-dragging, body.ptr-dragging * { cursor: grabbing !important; user-selec
 .alloc-sum { display: flex; gap: 18px; font-size: 12.5px; color: #4a4a45; padding: 8px 10px; background: var(--surface-alt); border-top: 1px solid var(--border); }
 .alloc-sum .rest { color: var(--green-dark); font-weight: 700; }
 .alloc-sum .over { color: var(--danger); font-weight: 700; }
+
+/* نافذة السند: عرض المحتوى (620) مش عرض نافذة الاستيراد، ومسافات رأسية أضيق */
+.dialog.voucher { width: 620px; }
+.dialog.voucher h2 { margin-bottom: 10px; }
+.dialog.voucher .dialog-note { margin-bottom: 8px; }
+.dialog.voucher .field { margin-bottom: 9px; }
+.dialog.voucher .voucher-alloc { margin: 2px 0 4px; }
+.dialog.voucher .alloc-head { margin-bottom: 6px; }
+.dialog.voucher .alloc-table thead th { padding: 5px 10px; }
+.dialog.voucher .alloc-table tbody td { padding: 5px 10px; }
+.dialog.voucher .alloc-sum { padding: 6px 10px; }
+.dialog.voucher .dialog-actions { margin-top: 2px; }
 .dialog-error:empty { display: none; }
 
 /* كشف الخزينة */

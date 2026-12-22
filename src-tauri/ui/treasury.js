@@ -371,18 +371,6 @@ async function voucherDialog(vkind, existing, preset) {
     ],
     useBank ? 'bank' : 'cash'
   );
-  const cashNote = document.createElement('div');
-  cashNote.className = 'dialog-note';
-  cashNote.textContent =
-    'نقدي = ' + (opts.cash_key ? 'درج النقدية' : 'غير موجود') +
-    ' • بنك = ' + (opts.bank_key ? 'خزينة البنك' : 'غير موجود');
-
-  const effect = document.createElement('div');
-  effect.className = 'dialog-note';
-  effect.textContent = receipt
-    ? 'سند قبض: الخزينة تزيد بالمبلغ، ورصيد الحساب يقلّ بنفس المبلغ (سداد من العميل)'
-    : 'سند صرف: الخزينة تنقص بالمبلغ، ورصيد الحساب يتسدّد بنفس المبلغ';
-
   // ---------- التخصيص على فواتير مفتوحة (اختياري) ----------
   // السند بيفضل على الحساب زي ما هو، والقسم ده بيوزّع المبلغ على فواتير،
   // والباقي بيبقى دفعة مقدمة (رصيد دائن). لو اتساب فاضي، مفيش أي تخصيص.
@@ -393,10 +381,7 @@ async function voucherDialog(vkind, existing, preset) {
   const allocTitle = document.createElement('span');
   allocTitle.className = 'alloc-t';
   allocTitle.textContent = 'تخصيص على فواتير (اختياري)';
-  const allocHint = document.createElement('span');
-  allocHint.className = 'alloc-h';
-  allocHint.textContent = 'علّم الفواتير اللي السند بيسدّدها، وسيب الباقي فاضي';
-  allocHead.append(allocTitle, allocHint);
+  allocHead.append(allocTitle);
   const allocTable = document.createElement('table');
   allocTable.className = 'alloc-table';
   allocTable.innerHTML =
@@ -405,17 +390,14 @@ async function voucherDialog(vkind, existing, preset) {
   allocTable.appendChild(allocBody);
   const allocSum = document.createElement('div');
   allocSum.className = 'alloc-sum';
-  const allocNote = document.createElement('div');
-  allocNote.className = 'dialog-note';
-  allocNote.textContent = 'لو سبت القسم كله فاضي، السند بيسدّد على الحساب زي دلوقتي بالظبط.';
   const allocEmpty = document.createElement('div');
   allocEmpty.className = 'dialog-note';
   allocEmpty.textContent = 'مفيش فواتير مفتوحة على الحساب ده.';
   const allocBox = document.createElement('div');
   allocBox.className = 'alloc-box';
   allocBox.append(allocTable, allocSum, allocEmpty);
-  allocWrap.append(allocHead, allocBox, allocNote);
-  box.classList.add('wide');
+  allocWrap.append(allocHead, allocBox);
+  box.classList.add('voucher');
 
   let openList = [];
   const allocInputs = new Map(); // رقم الفاتورة → input
@@ -442,7 +424,7 @@ async function voucherDialog(vkind, existing, preset) {
     allocSum.append(
       sp('المبلغ: ' + mNum(amt)),
       sp('المخصص: ' + mNum(used)),
-      sp(rest >= 0 ? 'الباقي ' + mNum(rest) + ' كدفعة مقدمة (رصيد دائن للحساب)' : 'المخصص أكبر من مبلغ السند', rest >= 0 ? 'rest' : 'over')
+      sp(rest >= 0 ? 'الباقي ' + mNum(rest) : 'المخصص أكبر من مبلغ السند', rest >= 0 ? 'rest' : 'over')
     );
   }
 
@@ -508,7 +490,7 @@ async function voucherDialog(vkind, existing, preset) {
   amount.input.addEventListener('input', updateAllocSum);
 
   const frag = document.createDocumentFragment();
-  frag.append(noLine, date.wrap, acc.wrap, amount.wrap, notes.wrap, cash.wrap, cashNote, effect, allocWrap);
+  frag.append(noLine, date.wrap, acc.wrap, amount.wrap, notes.wrap, cash.wrap, allocWrap);
   // دفتر لسه مفيش فيه حسابات خالص: نوضّح بدل ما الكومبو يطلع فاضي والحفظ يفشل
   if (!accOptions.length) {
     const noAcc = document.createElement('div');
