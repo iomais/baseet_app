@@ -1,6 +1,6 @@
 name: build-installer
 
-# مثبت سهل: ملف منفصل (sahl_installer.exe) جواه حزمة البرنامج.
+# مثبت سهل: ملف منفصل (baseet_installer.exe) جواه حزمة البرنامج.
 # بيتبني على الويندوز وينضاف لنفس صفحة الإصدار بعد ما الـ Release يظهر.
 # ملف البرنامج نفسه (build-windows.yml) ما بيتلمسش.
 
@@ -45,13 +45,13 @@ jobs:
         run: cargo build --release --manifest-path installer/Cargo.toml
 
       - name: List installer
-        run: dir installer\target\release\sahl_installer.exe
+        run: dir installer\target\release\baseet_installer.exe
 
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
           name: sahl-installer
-          path: installer/target/release/sahl_installer.exe
+          path: installer/target/release/baseet_installer.exe
           if-no-files-found: error
 
       # النشر: بيستنى الـ Release بتاع نفس الوسم يظهر، وبعدين يضيف المثبت جنبه
@@ -67,4 +67,4 @@ jobs:
             if ($LASTEXITCODE -eq 0) { break }
             Start-Sleep -Seconds 10
           }
-          gh release upload $tag installer/target/release/sahl_installer.exe --clobber
+          gh release upload $tag installer/target/release/baseet_installer.exe --clobber
