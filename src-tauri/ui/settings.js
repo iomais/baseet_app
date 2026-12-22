@@ -324,7 +324,7 @@ function openPasswordDialog() {
       return;
     }
     if (nw.input.value !== cf.input.value) {
-      say('كلمتا المرور مش زي بعض');
+      say('كلمتا المرور غير متطابقتين');
       cf.input.focus();
       return;
     }
@@ -339,8 +339,8 @@ function openPasswordDialog() {
       if (clearing) {
         setStatus(
           acc.value === 'viewer'
-            ? 'حساب العرض بقى من غير كلمة مرور'
-            : 'اتشالت كلمة مرور المدير — البرنامج هيفتح من غير ما يسأل'
+            ? 'أصبح حساب العرض بدون كلمة مرور'
+            : 'أُزيلت كلمة مرور المدير — سيفتح البرنامج دون سؤال'
         );
       } else {
         setStatus(acc.value === 'viewer' ? 'تم تعيين كلمة مرور حساب العرض' : 'تم تغيير كلمة مرور المدير');

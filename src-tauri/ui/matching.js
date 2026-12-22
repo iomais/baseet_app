@@ -156,7 +156,7 @@ function openOpeningDialog(prev) {
   const hint = document.createElement('div');
   hint.className = 'imp-hint';
   hint.textContent =
-    'تُقرأ الحيوانات من الملف (المشتريات − الذبح). الرز والمصاحف غير موجودين في matching، فاكتب كميتها بنفسك. أرصدة الخزائن من صفحة الملخص، ولكل بند أن تغيّر الخزينة التي سيُسجَّل عليها.';
+    'تُقرأ الحيوانات من الملف (المشتريات − الذبح). الرز والمصاحف غير موجودين في matching، فأدخل كميتها بنفسك. أرصدة الخزائن من صفحة الملخص، ولكل بند أن تغيّر الخزينة التي سيُسجَّل عليها.';
   content.appendChild(hint);
 
   const { tbody } = impTable([
@@ -186,7 +186,7 @@ function openOpeningDialog(prev) {
     const tdFlag = document.createElement('td');
     tdFlag.className = r.manual ? 'imp-inv' : '';
     tdFlag.textContent = r.manual
-      ? 'غير موجود في matching — اكتبها أنت'
+      ? 'غير موجود في matching — أدخلها بنفسك'
       : (r.existing ? 'من الملف — موجود' : 'من الملف — سيُضاف');
     tr.append(tdName, tdQty, tdFlag);
     tbody.appendChild(tr);
@@ -954,11 +954,11 @@ function openMatchingDialog(prev) {
     buildGroups();
     const usedElsewhere = groups.filter((g) => g.rows.indexOf(r) < 0).map((g) => g.no);
     if (usedElsewhere.indexOf(want) >= 0) {
-      err.textContent = 'الرقم ' + want + ' مستخدم في فاتورة تانية في نفس الاستيراد.';
+      err.textContent = 'الرقم ' + want + ' مستخدم في فاتورة أخرى في نفس الاستيراد.';
       return;
     }
     if ((prev.used_nos || []).indexOf(want) >= 0) {
-      err.textContent = 'الرقم ' + want + ' مستخدم قبل كده في فاتورة شراء محفوظة.';
+      err.textContent = 'الرقم ' + want + ' مستخدم سابقًا في فاتورة شراء محفوظة.';
       return;
     }
     // عدد الفواتير بعد الفصل، والأرقام المتاحة لازم تفضل متتالية بدون فجوات

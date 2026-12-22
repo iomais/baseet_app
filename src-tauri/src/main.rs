@@ -977,7 +977,7 @@ fn run_uninstall() {
         rfd::MessageDialog::new()
             .set_level(rfd::MessageLevel::Warning)
             .set_title("إزالة بسيط")
-            .set_description("الإزالة بتتم من النسخة المتثبتة بس.")
+            .set_description("تتم الإزالة من النسخة المثبتة فقط.")
             .set_buttons(rfd::MessageButtons::Ok)
             .show();
         return;
@@ -985,7 +985,7 @@ fn run_uninstall() {
     let sure = rfd::MessageDialog::new()
         .set_level(rfd::MessageLevel::Warning)
         .set_title("إزالة بسيط")
-        .set_description("هيتشال البرنامج والاختصار من سطح المكتب ومن «البرامج والميزات».")
+        .set_description("سيُزال البرنامج والاختصار من سطح المكتب ومن «البرامج والميزات».")
         .set_buttons(rfd::MessageButtons::YesNo)
         .show();
     if sure != rfd::MessageDialogResult::Yes {
@@ -995,7 +995,7 @@ fn run_uninstall() {
         .set_level(rfd::MessageLevel::Warning)
         .set_title("بياناتك")
         .set_description(
-            "تحب تحتفظ ببياناتك؟\n\n«نعم» = قاعدة البيانات والنسخ الاحتياطية والإعدادات هتفضل في مجلد البرنامج.\n«لا» = هيتمسحوا خالص ومش هيرجعوا تاني.",
+            "هل تريد الاحتفاظ ببياناتك؟\n\n«نعم» = تبقى قاعدة البيانات والنسخ الاحتياطية والإعدادات في مجلد البرنامج.\n«لا» = تُحذف نهائيًا ولا يمكن استرجاعها.",
         )
         .set_buttons(rfd::MessageButtons::YesNo)
         .show();
@@ -1006,9 +1006,9 @@ fn run_uninstall() {
                 .set_level(rfd::MessageLevel::Info)
                 .set_title("تمت الإزالة")
                 .set_description(if keep_data {
-                    "البرنامج اتشال، وبياناتك فضلت في مكانها."
+                    "أُزيل البرنامج، وبقيت بياناتك في مكانها."
                 } else {
-                    "البرنامج وبياناته اتشالوا."
+                    "أُزيل البرنامج وبياناته."
                 })
                 .set_buttons(rfd::MessageButtons::Ok)
                 .show();

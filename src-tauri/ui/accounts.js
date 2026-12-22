@@ -262,7 +262,7 @@ async function acSettle(dir) {
   if (!target) {
     setStatus(
       acState.main && acMainHasSubs(acState.main)
-        ? 'الحساب الرئيسي فيه فروع — اختر الفرع اللي السند عليه'
+        ? 'الحساب الرئيسي له فروع — اختر الفرع الذي عليه السند'
         : 'اختر حسابًا أولاً',
       true
     );

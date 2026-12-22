@@ -300,7 +300,7 @@ function renderLogin(st) {
 function renderSetup(withData) {
   loginBody(`
     <div class="login-title">إنشاء كلمة مرور المدير</div>
-    <p class="login-note">${withData ? 'البرنامج فيه بيانات بالفعل — اعمل كلمة مرور المدير عشان تحميها' : 'أول تشغيل — اعمل كلمة مرور للمدير'}</p>
+    <p class="login-note">${withData ? 'البرنامج يحتوي على بيانات بالفعل — عيّن كلمة مرور للمدير لحمايتها' : 'أول تشغيل — عيّن كلمة مرور للمدير'}</p>
     <label class="login-fld"><span>كلمة المرور</span>
       <div class="login-pw">
         <input type="password" id="setup-pw" autocomplete="off" spellcheck="false" autocapitalize="off" />
@@ -366,7 +366,7 @@ function renderSetup(withData) {
       return;
     }
     if (a.value !== b.value) {
-      loginError('كلمتا المرور مش زي بعض');
+      loginError('كلمتا المرور غير متطابقتين');
       b.focus();
       return;
     }
