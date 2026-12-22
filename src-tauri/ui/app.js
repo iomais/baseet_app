@@ -1156,8 +1156,9 @@ el('undo').addEventListener('click', async () => {
       setStatus('لا توجد حركة ترجع');
       return;
     }
-    setStatus('تم التراجع عن: ' + r.undone);
     await reloadAll();
+    // بعد إعادة التحميل، عشان الرسالة ما تتمسحش
+    setStatus('تم التراجع عن: ' + r.undone);
   } catch (e) {
     showError(e);
   }
@@ -1168,7 +1169,19 @@ el('undo').addEventListener('click', async () => {
 async function reloadAll() {
   await refresh();
   const active = document.querySelector('.tab.active');
-  if (active && active.dataset.tab !== undefined) await showTab(Number(active.dataset.tab));
+  if (!active || active.dataset.tab === undefined) return;
+  const n = Number(active.dataset.tab);
+  // شاشة الفاتورة: نعرض نفس الفاتورة اللي كانت مفتوحة، مش ننط لآخر فاتورة
+  // (بعد التراجع كان الشاشة تنط لمسودة فاضية والمستخدم يفتكر إن اللي حصل ضاع)
+  if ((n === 1 || n === 4) && typeof freshLists === 'function') {
+    await freshLists();
+    if (typeof fillHeaderSelects === 'function') fillHeaderSelects();
+    const v = await invoke('inv_view');
+    if (typeof invState === 'object' && invState) invState.kind = v.kind;
+    if (typeof renderInvoice === 'function') renderInvoice(v);
+    return;
+  }
+  await showTab(n);
 }
 
 el('db-export').addEventListener('click', async () => {

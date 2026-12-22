@@ -191,6 +191,9 @@ impl Store {
                 label: st.label,
             });
         };
+        // الفاتورة اللي على الشاشة قبل التراجع — بنرجّع المستخدم عليها بعدين
+        let cur = self.sess.view(&self.db);
+        let cur_no = cur.no;
         self.db = db;
         // تتبّع استيراد matching بيرجع مع البيانات: من غيره الأيام تفضل معلّمة «مستوردة»
         // فإعادة فتح نفس الملف بعد التراجع مش هتلاقي صفوف جديدة.
@@ -198,6 +201,10 @@ impl Store {
         // الجلسة بتبدأ من جديد لأن أماكن الفواتير اتغيّرت
         let date = self.sess.session_date.clone();
         self.sess = InvSession::open(&mut self.db, &date);
+        // التراجع ما يزوّدش المستخدم لمكان تاني: نرجّعه لنفس الفاتورة اللي كان عليها
+        if cur_no > 0 {
+            let _ = self.sess.seek_no(&mut self.db, cur_no);
+        }
         self.persist()?;
         // ذاكرة الاستيراد على القرص لازم ترجع كمان، عشان لو البرنامج اتقفل وفتح بعد التراجع
         self.save_matching()?;
@@ -896,22 +903,43 @@ impl Store {
         })
     }
 
+    // اسم حركة على سطور الفاتورة: «حذف صنف من فاتورة شراء رقم 12»
+    // السطور بتتعدل في الجلسة مش في قاعدة البيانات، فمن غير كده زر التراجع فوق
+    // ما كانش شايف أي حركة على السطور (كان بيفضل معطّل أو بيرجّع حركة قديمة).
+    fn line_label(&self, what: &str) -> String {
+        let v = self.sess.view(&self.db);
+        if v.no > 0 {
+            format!("{} {} رقم {}", what, inv_kind_ar(v.kind), v.no)
+        } else {
+            format!("{} {} (مسودة)", what, inv_kind_ar(v.kind))
+        }
+    }
+
     pub fn inv_add_line(&mut self, item: u32, qty: String, price: String) -> Result<InvoiceView, String> {
-        self.sess.add_line(&mut self.db, item, &qty, &price)?;
-        self.persist()?;
-        Ok(self.sess.view(&self.db))
+        let label = self.line_label("إضافة صنف إلى");
+        self.undoable(label, move |s| {
+            s.sess.add_line(&mut s.db, item, &qty, &price)?;
+            s.persist()?;
+            Ok(s.sess.view(&s.db))
+        })
     }
 
     pub fn inv_edit_line(&mut self, row: usize, qty: String, price: String) -> Result<InvoiceView, String> {
-        self.sess.apply_edit(&mut self.db, row, &qty, &price)?;
-        self.persist()?;
-        Ok(self.sess.view(&self.db))
+        let label = self.line_label("تعديل صنف في");
+        self.undoable(label, move |s| {
+            s.sess.apply_edit(&mut s.db, row, &qty, &price)?;
+            s.persist()?;
+            Ok(s.sess.view(&s.db))
+        })
     }
 
     pub fn inv_delete_line(&mut self, row: usize) -> Result<InvoiceView, String> {
-        self.sess.delete_line(&mut self.db, row)?;
-        self.persist()?;
-        Ok(self.sess.view(&self.db))
+        let label = self.line_label("حذف صنف من");
+        self.undoable(label, move |s| {
+            s.sess.delete_line(&mut s.db, row)?;
+            s.persist()?;
+            Ok(s.sess.view(&s.db))
+        })
     }
 
     pub fn inv_undo(&mut self) -> Result<InvoiceView, String> {
@@ -922,6 +950,9 @@ impl Store {
 
     // حفظ الفاتورة: كل حاجة في طلب واحد (ترويسة + سطور)، وبعدها حفظ واحد على القرص
     pub fn inv_save(&mut self, p: crate::invoice::InvoiceSave) -> Result<InvoiceView, String> {
+        // الاسم بيتاخد من الفاتورة اللي بتتحفظ قبل ما الشاشة تفتح المسودة اللي بعدها
+        let v0 = self.sess.view(&self.db);
+        let label = format!("حفظ {} رقم {}", inv_kind_ar(v0.kind), v0.no);
         self.undo.push(&self.db, &self.matching);
         let saved = self
             .sess
@@ -933,7 +964,6 @@ impl Store {
             return Err(e);
         }
         let v = self.sess.view(&self.db);
-        let label = format!("حفظ {} رقم {}", inv_kind_ar(v.kind), v.no);
         self.undo.name_last(label);
         Ok(v)
     }
