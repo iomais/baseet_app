@@ -13,7 +13,7 @@ use tauri::Emitter;
 static LAST_PCT: AtomicU8 = AtomicU8::new(0);
 
 // حزمة البرنامج (baseet_desktop.exe + ui) بتتحط جوه المثبت وقت البناء
-static PAYLOAD: &[u8] = include_bytes!("../payload.zip");
+static PAYLOAD: &[u8] = include_bytes!("../payload.xz");
 
 // خطوة من خطوات التثبيت، بتروح للواجهة عشان شريط التقدم يمشي على الشغل الحقيقي
 #[derive(Clone, serde::Serialize)]

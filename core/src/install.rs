@@ -103,7 +103,8 @@ fn registry_version() -> Option<String> {
 // عشان المثبت يقارن ويُسجّل نفس إصدار البرنامج اللي هو شايله بالظبط.
 pub fn payload_version(payload: &[u8]) -> Option<String> {
     use std::io::Read;
-    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(payload)).ok()?;
+    let bytes = payload_zip(payload).ok()?;
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).ok()?;
     let mut entry = zip.by_name("manifest.json").ok()?;
     let mut text = String::new();
     entry.read_to_string(&mut text).ok()?;
@@ -116,12 +117,27 @@ pub fn payload_version(payload: &[u8]) -> Option<String> {
     }
 }
 
+// حزمة المثبت بقت xz حوالين zip مخزّن من غير ضغط (xz هو اللي بيضغط، وzip بيفضل
+// بنفس شكله اللي كل الكود بيقراه). الدالة دي بترجّع بايتات الـzip.
+pub fn payload_zip(payload: &[u8]) -> Result<Vec<u8>, String> {
+    use std::io::Read;
+    let mut out = Vec::new();
+    xz2::read::XzDecoder::new(payload)
+        .read_to_end(&mut out)
+        .map_err(|e| format!("حزمة التثبيت غير سليمة: {}", e))?;
+    if out.is_empty() {
+        return Err("حزمة التثبيت فاضية".into());
+    }
+    Ok(out)
+}
+
 // استخراج ملف واحد من حزمة المثبت (زي ملف التشغيل) لمكان على القرص.
 // بيتستخدم للنسخة المحمولة: المستخدم بيسحب الأيقونة بره النافذة فينسخ ملف البرنامج
 // نفسه زي ما هو، من غير تثبيت.
 pub fn extract_payload_entry(payload: &[u8], name: &str, dest: &Path) -> Result<(), String> {
     use std::io::Read;
-    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(payload))
+    let bytes = payload_zip(payload)?;
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes))
         .map_err(|e| format!("تعذّر فتح حزمة المثبت: {}", e))?;
     let mut entry = zip
         .by_name(name)
@@ -485,7 +501,8 @@ pub fn install_payload(
     version: &str,
     progress: &mut dyn FnMut(u8, &str),
 ) -> Result<InstallReport, String> {
-    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(payload))
+    let bytes = payload_zip(payload)?;
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes))
         .map_err(|e| format!("حزمة التثبيت غير سليمة: {}", e))?;
     // قبل أي كتابة: هل فيه نسخة متثبتة؟ نفس النسخة أو أحدث = مفيش تثبيت
     let decision = check_install(version);

@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""تجهيز حزمة البرنامج اللي بتتحط جوه المثبت (installer/payload.zip).
+"""تجهيز حزمة البرنامج اللي بتتحط جوه المثبت (installer/payload.xz).
 
 الاستخدام: python3 tools/make_installer_payload.py
 
 - بيبني ملف الإزالة (uninstaller) أول حاجة.
 - بيجمع: baseet_desktop.exe + ملفات الواجهة + baseet_uninstall.exe + manifest.json.
+- الحزمة: zip من غير ضغط (stored) جوّه xz -9e — xz لوحده هو اللي بيضغط، فالملف
+  بيطلع أصغر بحوالي الربع من zip deflate، وكود القراءة في البرنامج بيفضل زي ما هو
+  بعد ما يفك الـxz.
 - بيحسب رقم الإصدار الجديد (0.6.<عدد الكوميتات>) وبيحطه في ملفات الإعداد،
   وبيتأكد إن البرنامج والمثبت والإزالة شايلين نفس الرقم.
-- المخرج: installer/payload.zip
+- المخرج: installer/payload.xz
 """
 
 import sys
@@ -20,10 +23,12 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 import json
+import lzma
 import os
 import re
 import subprocess
 import zipfile
+import io
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import set_build_version  # noqa: E402  (نفس المجلد)
@@ -35,7 +40,9 @@ UNINST_CARGO = os.path.join(ROOT, "uninstaller", "Cargo.toml")
 APP_EXE = os.path.join(ROOT, "src-tauri", "target", "release", "baseet_desktop.exe")
 UNINST_EXE = os.path.join(ROOT, "uninstaller", "target", "release", "baseet_uninstall.exe")
 UI_DIR = os.path.join(ROOT, "src-tauri", "ui")
-OUT = os.path.join(ROOT, "installer", "payload.zip")
+OUT = os.path.join(ROOT, "installer", "payload.xz")
+# الملف القديم: بيتشال لو موجود من بناء قديم
+OLD_ZIP = os.path.join(ROOT, "installer", "payload.zip")
 
 UI_EXT = (".html", ".js", ".css", ".png", ".svg", ".ico", ".woff", ".woff2", ".ttf", ".json")
 
@@ -100,13 +107,23 @@ def main():
     manifest = {"version": build_ver, "files": [rel for _, rel in entries]}
     if os.path.exists(OUT):
         os.remove(OUT)
-    with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+    if os.path.exists(OLD_ZIP):
+        os.remove(OLD_ZIP)
+    # zip من غير ضغط في الرام، وبعده xz على أقصى مستوى
+    raw = io.BytesIO()
+    with zipfile.ZipFile(raw, "w", zipfile.ZIP_STORED) as z:
         for src, rel in entries:
             z.write(src, rel)
         z.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False))
+    packed = raw.getvalue()
+    with open(OUT, "wb") as f:
+        f.write(lzma.compress(packed, format=lzma.FORMAT_XZ, preset=9 | lzma.PRESET_EXTREME))
 
     size = os.path.getsize(OUT)
-    print("payload: %s — %.1f ميجا — %d ملف — الإصدار %s" % (OUT, size / 1048576.0, len(entries) + 1, build_ver))
+    print(
+        "payload: %s — %.2f ميجا (zip من غير ضغط %.2f ميجا) — %d ملف — الإصدار %s"
+        % (OUT, size / 1048576.0, len(packed) / 1048576.0, len(entries) + 1, build_ver)
+    )
     return 0
 
 

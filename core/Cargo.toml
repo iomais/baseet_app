@@ -11,6 +11,8 @@ chrono = "0.4"
 rusqlite = { version = "0.32", features = ["bundled"] }
 rust_xlsxwriter = "0.79"
 zip = { version = "2", default-features = false, features = ["deflate"] }
+# فك حزمة المثبت (xz): الحزمة بتتضغط بـxz والجواه zip من غير ضغط
+xz2 = "0.1"
 # تصدير PDF/PNG: SVG → صورة و PDF متجهي
 resvg = { version = "0.45", default-features = false, features = ["text"] }
 usvg = { version = "0.45", default-features = false, features = ["text"] }
