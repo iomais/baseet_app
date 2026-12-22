@@ -106,6 +106,15 @@ fn money(x: f64) -> String {
     }
 }
 
+// في كشف الحساب: الخلية الفاضية في «مدين» و«دائن» بتظهر 0 زي عمود الرصيد
+fn money0(x: f64) -> String {
+    if x.abs() < 0.005 {
+        "0".to_string()
+    } else {
+        fmt_money(x)
+    }
+}
+
 #[derive(Serialize, Clone)]
 pub struct AccountRow {
     pub index: usize,
@@ -421,8 +430,8 @@ pub fn account_statement(db: &Db, acc: u32, sub: u32, from: &str, to: &str) -> R
         account: String::new(),
         treasury: String::new(),
         notes: String::new(),
-        debit: if balance > 0.005 { fmt_money(balance) } else { String::new() },
-        credit: if balance < -0.005 { fmt_money(-balance) } else { String::new() },
+        debit: if balance > 0.005 { fmt_money(balance) } else { "0".to_string() },
+        credit: if balance < -0.005 { fmt_money(-balance) } else { "0".to_string() },
         balance: fmt_money(balance.abs()),
         neg: balance < -0.005,
         inv: -1,
@@ -444,8 +453,8 @@ pub fn account_statement(db: &Db, acc: u32, sub: u32, from: &str, to: &str) -> R
             account: if multi { e.account.clone() } else { String::new() },
             treasury: e.treasury.clone(),
             notes: e.notes.clone(),
-            debit: money(e.debit),
-            credit: money(e.credit),
+            debit: money0(e.debit),
+            credit: money0(e.credit),
             balance: fmt_money(balance.abs()),
             neg: balance < -0.005,
             inv: e.inv,
