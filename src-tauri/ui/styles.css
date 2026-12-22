@@ -234,6 +234,8 @@ body.ptr-dragging, body.ptr-dragging * { cursor: grabbing !important; user-selec
 .backdrop[hidden] { display: none; }
 /* طبقة التأكيد فوق نافذة مفتوحة: تعتيم أخف عشان مايبقاش أسود مرتين */
 .backdrop.confirm-layer.over-dialog { background: rgba(20, 32, 26, .18); }
+/* طبقة تأكيد الإغلاق لازم تبان فوق شاشة الدخول كمان (z-index 9000) */
+.backdrop.confirm-layer { z-index: 9500; }
 
 .dialog {
   width: 460px;

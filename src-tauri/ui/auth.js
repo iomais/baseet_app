@@ -395,7 +395,7 @@ function renderRefused() {
     <p class="login-note">لو كلمة المرور ضاعت: رجّع نسخة احتياطية فيها كلمة المرور، أو ارجع اللي عمل البرنامج.</p>
     <button class="login-btn wide" id="refuse-close" type="button">إغلاق</button>
   `);
-  el('refuse-close').addEventListener('click', () => invoke('app_close'));
+  el('refuse-close').addEventListener('click', () => requestClose());
 }
 
 // ====================== الدخول ======================
@@ -432,7 +432,7 @@ async function enterApp(role) {
 
 // ====================== البداية ======================
 
-el('login-x').addEventListener('click', () => invoke('app_close'));
+el('login-x').addEventListener('click', () => requestClose());
 // بطاقة الدخول تتسحب من هيدر «سهل / برنامج المحاسبة»
 makeWindowDraggable(document.querySelector('.login-card'), document.querySelector('.login-brand'));
 

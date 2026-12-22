@@ -480,6 +480,71 @@ function confirmDialog(title, text, okLabel) {
   });
 }
 
+// نافذة تأكيد قبل إغلاق البرنامج: «إغلاق» أساسي أخضر على اليمين و«إلغاء» أوت لاين على شماله، بنفس العرض
+function confirmQuit() {
+  return new Promise((resolve) => {
+    const layer = document.createElement('div');
+    layer.className = 'backdrop confirm-layer';
+    if (!el('backdrop').hidden) layer.classList.add('over-dialog');
+
+    const box = document.createElement('div');
+    box.className = 'dialog';
+    const h = document.createElement('h2');
+    h.textContent = 'إغلاق البرنامج';
+    const note = document.createElement('div');
+    note.className = 'dialog-note';
+    note.textContent = 'هل تريد إغلاق البرنامج؟';
+    const actions = document.createElement('div');
+    actions.className = 'dialog-actions eq';
+
+    const done = (ok) => {
+      layer.remove();
+      resolve(ok);
+    };
+    // الترتيب في RTL: أول زر بيظهر على اليمين — الأساسي يمين، «إلغاء» على شماله
+    actions.append(
+      button('إغلاق', 'primary', () => done(true)),
+      button('إلغاء', '', () => done(false))
+    );
+    box.append(h, note, actions);
+    makeWindowDraggable(box, h);
+    layer.appendChild(box);
+    document.body.appendChild(layer);
+  });
+}
+
+// أي طلب إغلاق (زرار إغلاق جوه البرنامج) يمر من التأكيد، ولو حصل خطأ يقفل على طول
+async function requestClose() {
+  let ok = true;
+  try {
+    ok = await confirmQuit();
+  } catch (e) {
+    ok = true;
+  }
+  if (ok) invoke('app_close');
+}
+
+// قفل النافذة من فوق (X) أو Alt+F4 بيسأل الأول قبل ما يقفل
+(function bindQuitConfirm() {
+  const api = window.__TAURI__ && window.__TAURI__.window;
+  const win = api && api.getCurrentWindow ? api.getCurrentWindow() : null;
+  if (!win || !win.onCloseRequested) return;
+  let asking = false;
+  win.onCloseRequested(async (event) => {
+    if (asking) return;
+    asking = true;
+    event.preventDefault();
+    let ok = true;
+    try {
+      ok = await confirmQuit();
+    } catch (e) {
+      ok = true;
+    }
+    asking = false;
+    if (ok) invoke('app_close');
+  });
+})();
+
 // علامة التاج: + في غير المختار و× في المختار، مرسومين SVG عشان يبقوا في نص سطر الاسم بالظبط
 function chipSignSvg(on) {
   const d = on ? 'M2.6 2.6l6.8 6.8M9.4 2.6l-6.8 6.8' : 'M6 2.4v7.2M2.4 6h7.2';
