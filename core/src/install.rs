@@ -116,6 +116,28 @@ pub fn payload_version(payload: &[u8]) -> Option<String> {
     }
 }
 
+// استخراج ملف واحد من حزمة المثبت (زي ملف التشغيل) لمكان على القرص.
+// بيتستخدم للنسخة المحمولة: المستخدم بيسحب الأيقونة بره النافذة فينسخ ملف البرنامج
+// نفسه زي ما هو، من غير تثبيت.
+pub fn extract_payload_entry(payload: &[u8], name: &str, dest: &Path) -> Result<(), String> {
+    use std::io::Read;
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(payload))
+        .map_err(|e| format!("تعذّر فتح حزمة المثبت: {}", e))?;
+    let mut entry = zip
+        .by_name(name)
+        .map_err(|e| format!("تعذّر قراءة {} من الحزمة: {}", name, e))?;
+    let mut buf = Vec::with_capacity(entry.size() as usize);
+    entry
+        .read_to_end(&mut buf)
+        .map_err(|e| format!("تعذّر قراءة {}: {}", name, e))?;
+    if let Some(dir) = dest.parent() {
+        fs::create_dir_all(dir)
+            .map_err(|e| format!("تعذّر تجهيز مجلد النسخة المحمولة: {}", e))?;
+    }
+    fs::write(dest, &buf).map_err(|e| format!("تعذّر كتابة النسخة المحمولة: {}", e))?;
+    Ok(())
+}
+
 pub fn installed_version() -> Option<String> {
     let v = registry_version()?;
     let v = v.trim().to_string();

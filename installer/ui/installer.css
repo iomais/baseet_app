@@ -118,15 +118,6 @@ html, body {
 }
 .install-appicon.lifted { opacity: .35; }
 
-.install-appicon.install-ghost {
-  position: fixed;
-  z-index: 60;
-  pointer-events: none;
-  cursor: grabbing;
-  transform: scale(1.06);
-  box-shadow: 0 8px 20px rgba(34, 49, 43, .22);
-  opacity: 1;
-}
 
 /* فولدر «التطبيقات»: صورة واحدة مقفولة، وبس بتكبر شوية لما الأيقونة تقرّب منه */
 .install-folder {
@@ -147,7 +138,7 @@ html, body {
   -webkit-user-drag: none;
 }
 
-/* مجلد «التطبيقات» (SVG): يتفتح بالدبل كليك، فالمؤشر بيد.
+/* مجلد «التطبيقات» (SVG): يتفتح بضغطة واحدة، فالمؤشر بيد.
    وقت الوقوف العادي بيكبر بس (1.06)، ووقت السحب فوقه بيفتح ويطلّع الورقة. */
 #install-apps { cursor: pointer; }
 #install-apps:hover .install-folder { transform: scale(1.06); }

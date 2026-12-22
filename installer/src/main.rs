@@ -139,6 +139,20 @@ fn install_status() -> u8 {
     LAST_PCT.load(Ordering::Relaxed)
 }
 
+// نسخة محمولة: بنفك ملف التشغيل من الحزمة مرة واحدة لمجلد مؤقت، ونرجّع مساره.
+// الواجهة بتستخدمه في السحب الحقيقي (DownloadURL) فالمستخدم بيسحب الأيقونة على سطح
+// المكتب أو أي فولدر ويتنسخ ملف البرنامج زي ما هو، من غير تثبيت.
+#[tauri::command]
+fn portable_exe() -> Result<String, String> {
+    let dir = std::env::temp_dir().join("baseet-portable");
+    let dest = dir.join(baseet_core::install::EXE_NAME);
+    let size = std::fs::metadata(&dest).map(|m| m.len()).unwrap_or(0);
+    if size == 0 {
+        baseet_core::install::extract_payload_entry(PAYLOAD, baseet_core::install::EXE_NAME, &dest)?;
+    }
+    Ok(dest.display().to_string())
+}
+
 #[tauri::command]
 fn close_app(app: tauri::AppHandle) {
     app.exit(0);
@@ -152,6 +166,7 @@ fn main() {
             install_status,
             install_run,
             open_installed_apps,
+            portable_exe,
             close_app
         ])
         .run(tauri::generate_context!())

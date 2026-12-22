@@ -5,10 +5,7 @@ const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args || {});
 const el = (id) => document.getElementById(id);
 
 let busy = false;
-let ghost = null;
-let active = false;
-// وقت آخر سحب خلص، ووقت آخر مرة اتفتحت قائمة التطبيقات — للفصل بين الضغطة والسحب
-let dragEndedAt = 0;
+// وقت آخر مرة اتفتحت قائمة التطبيقات — عشان ضغطتين ورا بعض يفتحوا مرة واحدة
 let openedAt = 0;
 
 function setProgress(pct) {
@@ -19,64 +16,59 @@ function setProgress(pct) {
   if (tag) tag.textContent = n + '%';
 }
 
-function overFolder(x, y) {
-  const r = el('install-apps').getBoundingClientRect();
-  const pad = 18;
-  return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
-}
-
-function moveGhost(x, y) {
-  if (!ghost) return;
-  const r = ghost.getBoundingClientRect();
-  ghost.style.left = x - r.width / 2 + 'px';
-  ghost.style.top = y - r.height / 2 + 'px';
-}
-
-function endDrag() {
-  active = false;
-  dragEndedAt = Date.now();
-  if (ghost) {
-    ghost.remove();
-    ghost = null;
-  }
-  el('install-icon').classList.remove('lifted');
-  el('install-apps').classList.remove('hot');
-}
-
 function wireDrag() {
   const icon = el('install-icon');
   const folder = el('install-apps');
+  // مسار النسخة المحمولة: بيتفك من الحزمة مرة واحدة أول ما النافذة تفتح، لأن بيانات
+  // السحب لازم تتكتب في نفس لحظة dragstart (مفيش وقت لنداء async هناك)
+  let portablePath = '';
+  invoke('portable_exe')
+    .then((p) => { portablePath = p || ''; })
+    .catch(() => {});
 
-  icon.addEventListener('pointerdown', (e) => {
-    if (busy) return;
-    e.preventDefault();
-    active = true;
-    try {
-      icon.setPointerCapture(e.pointerId);
-    } catch (err) {}
-    ghost = icon.cloneNode(true);
-    ghost.removeAttribute('id');
-    ghost.className = 'install-appicon install-ghost';
-    document.body.appendChild(ghost);
-    moveGhost(e.clientX, e.clientY);
+  // سحب حقيقي بنظام التشغيل: DownloadURL بيخلي WebView2 يسحب الملف نفسه (CF_HDROP)،
+  // فلو المستخدم سابه على سطح المكتب أو في أي فولدر بيتنسخ ملف البرنامج هناك.
+  // الرفع على المجلد جوه النافذة بيتعامل معاه drop تحت ويثبّت.
+  icon.addEventListener('dragstart', (e) => {
+    if (busy) {
+      e.preventDefault();
+      return;
+    }
+    const dt = e.dataTransfer;
+    if (!dt) return;
+    dt.effectAllowed = 'copy';
+    dt.setData('text/plain', 'بسيط');
+    if (portablePath) {
+      try {
+        const url = window.__TAURI__.core.convertFileSrc(portablePath);
+        // اسم الملف في السحب = نفس اسم ملف التشغيل اللي المثبت بيحطه
+        dt.setData('DownloadURL', 'application/octet-stream:baseet_desktop.exe:' + url);
+      } catch (err) {}
+    }
     icon.classList.add('lifted');
   });
 
-  icon.addEventListener('pointermove', (e) => {
-    if (!active) return;
-    moveGhost(e.clientX, e.clientY);
-    folder.classList.toggle('hot', overFolder(e.clientX, e.clientY));
+  icon.addEventListener('dragend', () => {
+    icon.classList.remove('lifted');
+    folder.classList.remove('hot');
   });
 
-  icon.addEventListener('pointerup', (e) => {
-    if (!active) return;
-    const hit = overFolder(e.clientX, e.clientY);
-    endDrag();
-    if (hit) startInstall();
+  // فوق المجلد: بيكبر ويفتح. الإفلات عليه: تثبيت (زي الأول بالظبط).
+  folder.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    folder.classList.add('hot');
   });
 
-  icon.addEventListener('pointercancel', () => {
-    if (active) endDrag();
+  folder.addEventListener('dragleave', (e) => {
+    // بنشيل التكبیر بس لو المؤشر خرج من المجلد نفسه، مش وهو بينتقل بين عنصر وعنصر جواه
+    if (!e.relatedTarget || !folder.contains(e.relatedTarget)) folder.classList.remove('hot');
+  });
+
+  folder.addEventListener('drop', (e) => {
+    e.preventDefault();
+    folder.classList.remove('hot');
+    if (!busy) startInstall();
   });
 
   // طريق تاني للكيبورد
@@ -84,13 +76,10 @@ function wireDrag() {
     if (e.key === 'Enter' && !busy) startInstall();
   });
 
-  // ضغطة واحدة على المجلد بتفتح قائمة التطبيقات المثبتة. الضغطة اللي بتبدأ سحب مش
-  // بتوصل للمجلد أصلًا (السحب بيبدأ من الأيقونة والـpointer capture بيحوّل أحداث
-  // المؤشر لها)، والسحب اللي بيتفلت على المجلد بيثبّت ومش بيفتح.
+  // ضغطة واحدة على المجلد بتفتح قائمة التطبيقات المثبتة. السحب مش بيطلع ضغطة
+  // (الـdrag بيلغي الـclick)، فمفيش تعارض بين الاتنين.
   folder.addEventListener('click', (e) => {
     if (busy) return; // التثبيت شغال
-    if (active) return; // سحب شغال دلوقتي
-    if (dragEndedAt && Date.now() - dragEndedAt < 350) return; // لسه مخلص سحب/إفلات
     if (openedAt && Date.now() - openedAt < 800) return; // ضغطة مزدوجة ما تفتحش مرتين
     e.preventDefault();
     openedAt = Date.now();
