@@ -50,7 +50,13 @@
   font-size: 11px;
   flex: 0 0 18px;
 }
-.row .p { color: var(--muted); font-size: 12.5px; direction: ltr; }
+.row .p {
+  color: var(--muted);
+  font-size: 12.5px;
+  direction: ltr;
+  /* المسار لاتيني: خط النظام بيوضّح الشرطة المائلة العكسية \ أكتر من الخط العربي الخفيف */
+  font-family: "Segoe UI", Tahoma, "Alan Sans Light", sans-serif;
+}
 
 .opt {
   display: flex;
