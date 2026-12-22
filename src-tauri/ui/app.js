@@ -858,12 +858,9 @@ function openAccountDialog(item, index) {
   mainRadio.checked = wasMain;
   mainRadio.addEventListener('click', (e) => e.stopPropagation());
   const mainTxt = document.createElement('span');
-  mainTxt.textContent = 'هذا الحساب هو الرئيسي';
+  mainTxt.textContent = 'جعل هذا الحساب افتراضي في الفواتير';
   mainLine.append(mainRadio, mainTxt);
-  const mainHint = document.createElement('div');
-  mainHint.className = 'main-hint';
-  mainHint.textContent = 'يسير عليه الاستيراد من matching والفواتير الجديدة';
-  mainField.append(mainLab, mainLine, mainHint);
+  mainField.append(mainLab, mainLine);
   box.insertBefore(mainField, name.wrap.nextSibling);
 
   const subsBox = document.createElement('div');
