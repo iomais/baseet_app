@@ -636,17 +636,11 @@ html, body { font-size: 13.5px; background: var(--bg); }
 }
 .hdr-tools .btn-ghost:hover { background: #efeee5; }
 .hdr-tools .gear { font-size: 17px; line-height: 1; padding: 2px 9px; color: #3a3a36; }
-/* سهم التراجع: الشكل بقى حرف ↶ — نفس مقاس الزر ونفس اللون والتأثيرات زي ما هي */
-/* سهم التراجع: نفس الحرف ↶ — الحجم البصري مضبوط بـfont-size عشان يساوي الترس */
-#undo .undo-glyph {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-/* أيقونة التراجع: ارتفاعها 24.75px وسماكة خطها 3.5px (نص الطريق بين الترس والحرف القديم) */
-#undo .undo-glyph svg { display: block; }
+/* سهم التراجع: المسار نفسه منقول حرفيًا من أيقونة برنامج التبرعات (donor_app):
+   Icon(Icons.undo) — استخرجت الـoutline من نفس خط Material Icons اللي Flutter بيستخدمه
+   (U+E166، unitsPerEm 512، حدود الحبر 43..479 × 171..363)، فمفيش أي إعادة رسم.
+   المقاس بمقاسات سهل: عرض الحبر 42px زي الأيقونة اللي قبلها، وارتفاعه 18.5px بنسبة الأصل. */
+#undo .undo-glyph { display: block; }
 
 /* ---------- البطاقات (تبويب الأصناف) ---------- */
 .page { padding: 10px; }
