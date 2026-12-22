@@ -1,6 +1,6 @@
 [package]
-name = "sahl_installer"
-version = "0.6.39"
+name = "baseet_installer"
+version = "0.6.40"
 edition = "2021"
 description = "مثبت بسيط — نافذة السحب والإفلات اللي بتثبت البرنامج"
 

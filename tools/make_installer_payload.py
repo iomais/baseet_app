@@ -4,7 +4,7 @@
 الاستخدام: python3 tools/make_installer_payload.py
 
 - بيبني ملف الإزالة (uninstaller) أول حاجة.
-- بيجمع: sahl_desktop.exe + ملفات الواجهة + sahl_uninstall.exe + manifest.json.
+- بيجمع: baseet_desktop.exe + ملفات الواجهة + baseet_uninstall.exe + manifest.json.
 - بيقرا الإصدار من src-tauri/Cargo.toml، وبيتأكد إن إصدارات المثبت والإزالة زي بعض.
 - المخرج: installer/payload.zip
 """
@@ -28,8 +28,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_CARGO = os.path.join(ROOT, "src-tauri", "Cargo.toml")
 INST_CARGO = os.path.join(ROOT, "installer", "Cargo.toml")
 UNINST_CARGO = os.path.join(ROOT, "uninstaller", "Cargo.toml")
-APP_EXE = os.path.join(ROOT, "src-tauri", "target", "release", "sahl_desktop.exe")
-UNINST_EXE = os.path.join(ROOT, "uninstaller", "target", "release", "sahl_uninstall.exe")
+APP_EXE = os.path.join(ROOT, "src-tauri", "target", "release", "baseet_desktop.exe")
+UNINST_EXE = os.path.join(ROOT, "uninstaller", "target", "release", "baseet_uninstall.exe")
 UI_DIR = os.path.join(ROOT, "src-tauri", "ui")
 OUT = os.path.join(ROOT, "installer", "payload.zip")
 
@@ -70,7 +70,7 @@ def main():
         print("ملف الإزالة مش موجود بعد البناء: %s" % UNINST_EXE)
         return 1
 
-    entries = [(APP_EXE, "sahl_desktop.exe"), (UNINST_EXE, "sahl_uninstall.exe")]
+    entries = [(APP_EXE, "baseet_desktop.exe"), (UNINST_EXE, "baseet_uninstall.exe")]
     ui_files = []
     if os.path.isdir(UI_DIR):
         for name in sorted(os.listdir(UI_DIR)):

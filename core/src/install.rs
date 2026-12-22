@@ -10,7 +10,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 // اسم ملف التشغيل جوه مجلد التثبيت
-pub const EXE_NAME: &str = "sahl_desktop.exe";
+pub const EXE_NAME: &str = "baseet_desktop.exe";
 
 // علامة في مجلد المصدر: «البرنامج اتثبت من هنا» + مسار النسخة المتثبتة
 pub const MARKER_FILE: &str = "baseet_install.txt";
@@ -22,7 +22,7 @@ pub const SKIP_FILE: &str = "baseet_portable.txt";
 pub const SHORTCUT_NAME: &str = "بسيط";
 
 // ملف الإزالة اللي بيتحط جوه مجلد التثبيت (بيشاور عليه «البرامج والميزات»)
-pub const UNINSTALL_EXE: &str = "sahl_uninstall.exe";
+pub const UNINSTALL_EXE: &str = "baseet_uninstall.exe";
 
 // اللي بيتنقل مع التثبيت
 const DATA_DIRS: [&str; 2] = ["database", "backups"];
