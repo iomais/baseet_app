@@ -1,6 +1,6 @@
 [package]
 name = "baseet_desktop"
-version = "0.6.40"
+version = "0.6.41"
 edition = "2021"
 description = "سهّل — واجهة سطح المكتب الجديدة (Tauri)"
 
