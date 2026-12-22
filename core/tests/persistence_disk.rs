@@ -77,6 +77,10 @@ fn voucher_allocation_survives_closing_and_reopening() {
         "تخصيص السند على الفاتورة لازم يرجع زي ما اتحفظ"
     );
     assert_eq!(allocated_for(&back, 1), 400.0, "المخصص للفاتورة بعد إعادة الفتح");
+    // المتبقي على الفاتورة بعد إعادة الفتح = 1000 − 400
+    let open = baseet_core::treasury::open_invoices(&back, 1, 11, 1);
+    assert_eq!(open.len(), 1, "الفاتورة لسه مفتوحة");
+    assert_eq!(open[0].remaining, 600.0, "المتبقي بعد إعادة الفتح");
     let dto = voucher_detail(&back, 1).expect("بيانات السند");
     assert_eq!(dto.allocs.len(), 1);
     assert_eq!(dto.allocs[0].no, 1);
