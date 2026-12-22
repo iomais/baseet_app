@@ -167,8 +167,8 @@ function renderAccountStmt(dto) {
   setDateField('acc-from', dto.from);
   setDateField('acc-to', dto.to);
   el('acc-stmt-title').textContent = 'كشف حساب: ' + dto.title;
-  // السداد والتحصيل بيحصلوا على حساب فرعي واحد، فمش متاحين في «كل الحسابات» ولا على حساب رئيسي لوحده
-  const onOne = !!(acState.cur && acState.cur.acc !== 0 && acState.cur.sub !== 0);
+  // السداد والتحصيل بيحصلوا على حساب واحد (رئيسي بلا فروع، أو فرع)، ومش متاحين في «كل الحسابات»
+  const onOne = !!(acState.cur && acState.cur.acc !== 0);
   el('acc-pay').disabled = !onOne;
   el('acc-collect').disabled = !onOne;
 
