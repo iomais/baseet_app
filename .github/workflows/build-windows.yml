@@ -52,17 +52,17 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: sahl-windows
-          path: src-tauri/target/release/sahl_desktop.exe
+          path: src-tauri/target/release/baseet_desktop.exe
           if-no-files-found: error
 
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: src-tauri/target/release/sahl_desktop.exe
+          files: src-tauri/target/release/baseet_desktop.exe
           name: ${{ github.ref_name }}
           body: |
-            ## سهل ${{ github.ref_name }}
+            ## بسيط ${{ github.ref_name }}
 
             - سندات قبض وصرف: مبلغ داخل الخزينة أو خارج منها من/إلى أي حساب، مع تعديل وحذف، والسند بيظهر في كشف الحساب باسمه ورقمه
             - توحيد صيغة التواريخ في البرنامج كله: يوم/شهر/سنة (dd/mm/yyyy) في الكشوف والفلاتر وخانات الإدخال، وبيقبل الأرقام العربية
