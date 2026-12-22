@@ -18,13 +18,13 @@ const K: [u32; 64] = [
 const ROUNDS: usize = 1500;
 
 // قواعد كلمة المرور: ٦ خانات بالكتير، وحروف وأرقام إنجليزي بس.
-pub const PW_MAX: usize = 20;
+pub const PW_MAX: usize = 6;
 
 // بترجع رسالة الخطأ لو كلمة المرور مش مطابقة للقواعد. بتتفحص زي ما اتكتبت
 // بالظبط (مفيش trim): المسافة والرمز بيخلّوها مرفوضة، مش بيتشالوا في الخفا.
 pub fn check_password(password: &str) -> Result<(), String> {
     if password.chars().count() > PW_MAX {
-        return Err("كلمة المرور ٢٠ خانة كحد أقصى".to_string());
+        return Err("كلمة المرور ٦ خانات كحد أقصى".to_string());
     }
     if !password.chars().all(|c| c.is_ascii_alphanumeric()) {
         return Err("كلمة المرور حروف وأرقام إنجليزية فقط".to_string());
