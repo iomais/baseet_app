@@ -626,9 +626,18 @@ async function handleCloseRequest() {
   invoke('app_close');
 }
 
-// أي طلب إغلاق (زرار إغلاق جوه البرنامج)
+// أي طلب إغلاق (زرار إغلاق جوه البرنامج، أو X / Alt+F4 من فوق).
+// وانت واقف على دايلوج التأكيد، أي محاولة إغلاق تانية بتتجاهل خالص:
+// ما بتفتحش دايلوج تاني وما بتقفلش البرنامج. الدايلوج المفتوح هو اللي بيتحكم.
+let closeBusy = false;
 async function requestClose() {
-  await handleCloseRequest();
+  if (closeBusy) return;
+  closeBusy = true;
+  try {
+    await handleCloseRequest();
+  } finally {
+    closeBusy = false;
+  }
 }
 
 // قفل النافذة من فوق (X) أو Alt+F4 بيسأل الأول قبل ما يقفل
@@ -636,13 +645,10 @@ async function requestClose() {
   const api = window.__TAURI__ && window.__TAURI__.window;
   const win = api && api.getCurrentWindow ? api.getCurrentWindow() : null;
   if (!win || !win.onCloseRequested) return;
-  let asking = false;
   win.onCloseRequested(async (event) => {
-    if (asking) return;
-    asking = true;
+    // الإغلاق بيتحكم فيه الدايلوج دايمًا؛ event.preventDefault قبل أي انتظار
     event.preventDefault();
-    asking = false;
-    await handleCloseRequest();
+    await requestClose();
   });
 })();
 
