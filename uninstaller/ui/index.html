@@ -14,7 +14,12 @@
     <div class="body uninst" id="form">
       <div class="head">
         <h1>إزالة بسيط</h1>
-        <p>سيُزال البرنامج من الجهاز. اختر ما تريد أن يحدث لبياناتك.</p>
+        <p id="head-sub">سيُزال البرنامج من الجهاز. اختر ما تريد أن يحدث لبياناتك.</p>
+      </div>
+
+      <div class="running" id="running" hidden>
+        <p id="running-msg">البرنامج مفتوح الآن. أغلق نافذة «بسيط» أولًا، ثم اضغط «حاول مرة أخرى». لم يُحذف أي شيء.</p>
+        <button id="btn-retry" type="button">حاول مرة أخرى</button>
       </div>
 
       <div class="card">

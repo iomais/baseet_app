@@ -9,6 +9,8 @@
 struct UninstallerInfo {
     installed: bool,
     dir: String,
+    // البرنامج شغال دلوقتي؟ لو أيوه مفيش أي حاجة بتتشال، والواجهة بتقول له يقفله
+    running: bool,
 }
 
 fn current_paths() -> Result<(std::path::PathBuf, std::path::PathBuf), String> {
@@ -22,19 +24,23 @@ fn current_paths() -> Result<(std::path::PathBuf, std::path::PathBuf), String> {
 
 #[tauri::command]
 fn uninstaller_info() -> UninstallerInfo {
+    let running = baseet_core::install::program_is_running();
     match current_paths() {
         Ok((dir, exe)) => UninstallerInfo {
             installed: baseet_core::install::is_installed_in(&exe),
             dir: dir.display().to_string(),
+            running,
         },
         Err(_) => UninstallerInfo {
             installed: false,
             dir: String::new(),
+            running,
         },
     }
 }
 
-// الإزالة نفسها: كل ملفات المجلد ما عدا ملف التشغيل الشغال،
+// الإزالة نفسها: الأول بنتأكد إن البرنامج مش شغال (لو شغال بنرجع برسالة ومفيش أي حاجة بتتلمس)،
+// وبعدين كل ملفات المجلد ما عدا ملف التشغيل الشغال،
 // وملف التشغيل بيتشال بعد ما العملية تقفل. keep_data بيحمي قاعدة البيانات والنسخ والإعدادات.
 #[tauri::command]
 fn uninstall_run(keep_data: bool) -> Result<(), String> {
@@ -42,7 +48,7 @@ fn uninstall_run(keep_data: bool) -> Result<(), String> {
     if !baseet_core::install::is_installed_in(&exe) {
         return Err("الإزالة تتم من النسخة المثبَّتة فقط.".into());
     }
-    baseet_core::install::remove_program(&dir, &exe, keep_data)
+    baseet_core::install::remove_program_if_closed(&dir, &exe, keep_data)
 }
 
 #[tauri::command]

@@ -721,15 +721,41 @@ fn dir_size(dir: &Path) -> u64 {
 
 // ====================== الإزالة ======================
 
-// إزالة البرنامج: الاختصار، السجل، وملفات البرنامج.
+// رسالة «البرنامج مفتوح»: بتطلع قبل أي حذف، ومفيش أي حاجة بتتلمس قبلها.
+pub const ERR_PROGRAM_RUNNING: &str =
+    "البرنامج مفتوح الآن. أغلق نافذة «بسيط» أولًا، ثم اضغط «حاول مرة أخرى». لم يُحذف أي شيء.";
+
+// البرنامج شغال دلوقتي؟ بنسأل نفس قفل النسخة الواحدة اللي البرنامج نفسه بياخده،
+// فالإجابة هي نفسها اللي البرنامج بيعرفها: مفيش عملية تانية ولا ملف قفل قديم بيأثر.
+pub fn program_is_running() -> bool {
+    match crate::single::acquire() {
+        Some(lock) => {
+            drop(lock);
+            false
+        }
+        None => true,
+    }
+}
+
+// إزالة آمنة: بتتأكد الأول إن البرنامج مش شغال، وبتاخد القفل وتفضل ماسكاه لحد ما
+// الإزالة تخلص، فمستحيل البرنامج يفتح في نص الإزالة. لو البرنامج شغال بترجع
+// ERR_PROGRAM_RUNNING من غير ما تلمس أي ملف.
+pub fn remove_program_if_closed(dir: &Path, exe: &Path, keep_data: bool) -> Result<(), String> {
+    let Some(lock) = crate::single::acquire() else {
+        return Err(ERR_PROGRAM_RUNNING.to_string());
+    };
+    let result = remove_program(dir, exe, keep_data);
+    drop(lock);
+    result
+}
+
+// إزالة البرنامج: ملفاته، وبعد النجاح الاختصار والسجل.
 // البيانات (database و backups و baseet_settings.json) بتفضل مكانها إلا لو
 // المستخدم وافق صريح على مسحها.
 #[cfg(windows)]
 pub fn remove_program(dir: &Path, exe: &Path, keep_data: bool) -> Result<(), String> {
-    let _ = remove_shortcut(SHORTCUT_NAME);
-    let _ = unregister_uninstall();
-
-    // 1) ملفات البرنامج بتتشال على طول (مفيش منها حاجة شغالة دلوقتي)
+    // 1) ملفات البرنامج بتتشال الأول. الاختصار والسجل بيتشالوا بعد النجاح، عشان لو
+    //    ملف فشل يفضل للبرنامج مدخل في «البرامج والميزات» يقدر يعيد المحاولة منه.
     let mut failed: Vec<String> = Vec::new();
     if let Ok(entries) = fs::read_dir(dir) {
         for entry in entries.flatten() {
@@ -752,15 +778,19 @@ pub fn remove_program(dir: &Path, exe: &Path, keep_data: bool) -> Result<(), Str
         }
     }
 
-    // 2) ملف التشغيل نفسه بيتشال بعد ما العملية تقفل
-    schedule_delete(exe, dir, keep_data)?;
-
     if !failed.is_empty() {
         return Err(format!(
-            "أُزيل البرنامج، لكن هناك ملفات تعذّرت إزالتها: {}",
+            "تعذّرت إزالة بعض ملفات البرنامج، والبرنامج لسه مسجّل في «البرامج والميزات»: {}",
             failed.join(" | ")
         ));
     }
+
+    // 2) الاختصار والسجل بعد ما الملفات اتشالت
+    let _ = remove_shortcut(SHORTCUT_NAME);
+    let _ = unregister_uninstall();
+
+    // 3) ملف الإزالة نفسه بيتشال بعد ما العملية تقفل
+    schedule_delete(exe, dir, keep_data)?;
     Ok(())
 }
 
@@ -780,15 +810,23 @@ fn is_user_data(name: &str) -> bool {
         || name.ends_with("_settings.json")
 }
 
-// حذف ملف التشغيل بعد ما العملية تقفل: سكربت cmd صغير بيتشغل بعد ثانيتين
+// حذف ملف الإزالة نفسه بعد ما العملية تقفل: بيعيد المحاولة لحد ما الملف يتشال،
+// لأن الملف مقفول طول ما نافذة الإزالة مفتوحة (المستخدم ممكن يفضل على شاشة «تمت الإزالة»).
 #[cfg(windows)]
 fn schedule_delete(exe: &Path, dir: &Path, keep_data: bool) -> Result<(), String> {
     let script_path = std::env::temp_dir().join("baseet_uninstall.cmd");
-    let mut script = String::from("@echo off\r\n");
-    script.push_str("ping -n 3 127.0.0.1 >nul\r\n");
-    script.push_str(&format!("del /f /q \"{}\"\r\n", exe.display()));
+    let mut script = String::from("@echo off\r\nsetlocal\r\n");
+    script.push_str(&format!("set \"EXE={}\"\r\n", exe.display()));
+    script.push_str(&format!("set \"DIR={}\"\r\n", dir.display()));
+    // 40 محاولة (~ثانية بين كل واحدة) وبعدها منكمل: لو الملف اتشال بدري الحلقة بتخلص فورًا
+    script.push_str("for /l %%i in (1,1,40) do (\r\n");
+    script.push_str("  if exist \"%EXE%\" (\r\n");
+    script.push_str("    del /f /q \"%EXE%\" >nul 2>&1\r\n");
+    script.push_str("    ping -n 2 127.0.0.1 >nul\r\n");
+    script.push_str("  )\r\n");
+    script.push_str(")\r\n");
     if !keep_data {
-        script.push_str(&format!("rmdir /s /q \"{}\"\r\n", dir.display()));
+        script.push_str("rmdir /s /q \"%DIR%\" >nul 2>&1\r\n");
     }
     script.push_str("(goto) 2>nul & del \"%~f0\"\r\n");
     fs::write(&script_path, script.as_bytes())
