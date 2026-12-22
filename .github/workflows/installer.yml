@@ -55,6 +55,27 @@ jobs:
           set -o pipefail
           python tools/make_installer_payload.py 2>&1 | tee payload.log
 
+      # الحزمة اتعملت خلاص، فمجلد بناء البرنامج (كام جيجا مع lto) مش محتاجينه
+      - name: Free the app build dir
+        shell: bash
+        run: rm -rf src-tauri/target || true
+
+      - name: Build installer
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo build --release --manifest-path installer/Cargo.toml 2>&1 | tee installer.log
+
+      - name: List installer
+        run: dir installer\target\release\baseet_installer.exe
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: baseet-installer
+          path: installer/target/release/baseet_installer.exe
+          if-no-files-found: error
+
       - name: Attach to release
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
