@@ -39,6 +39,23 @@ function acSubs() {
   return rows.filter((r) => r.acc === acState.main);
 }
 
+// الحساب الرئيسي عنده حسابات فرعية؟ (السند على الفروع بس، مش على الرئيسي)
+function acMainHasSubs(id) {
+  const ls = typeof state !== 'undefined' && state.lists && state.lists.accounts ? state.lists.accounts : [];
+  const m = ls.find((a) => a.id === id);
+  if (m) return Array.isArray(m.subs) && m.subs.length > 0;
+  return acSubs().length > 0;
+}
+
+// السداد والتحصيل على حساب واحد بس: رئيسي بلا فروع (زي الفرع)، أو فرع محدد.
+// «كل الحسابات» والرئيسي اللي له فروع (تاج «الكل») مالهمش سند.
+function acVoucherTarget() {
+  const cur = acState.cur;
+  if (!cur || cur.acc === 0) return null;
+  if (cur.sub === 0 && acMainHasSubs(cur.acc)) return null;
+  return cur;
+}
+
 function renderAccounts() {
   const mains = acMains();
   const sel = el('acc-main');
@@ -168,7 +185,8 @@ function renderAccountStmt(dto) {
   setDateField('acc-to', dto.to);
   el('acc-stmt-title').textContent = 'كشف حساب: ' + dto.title;
   // السداد والتحصيل بيحصلوا على حساب واحد (رئيسي بلا فروع، أو فرع)، ومش متاحين في «كل الحسابات»
-  const onOne = !!(acState.cur && acState.cur.acc !== 0);
+  // ولا على حساب رئيسي له فروع — دي حالة تاج «الكل» (acc = الرئيسي، sub = 0)
+  const onOne = !!acVoucherTarget();
   el('acc-pay').disabled = !onOne;
   el('acc-collect').disabled = !onOne;
 
@@ -240,8 +258,17 @@ function acOpenAccount(acc, sub) {
 // سداد للحساب = سند صرف من الخزينة للحساب، وتحصيل من الحساب = سند قبض للحساب.
 // النافذة بتفتح والحساب محدد مسبقًا، وكل حركة بتاخد رقم سند.
 async function acSettle(dir) {
-  if (!acState.cur) return;
-  const { acc, sub } = acState.cur;
+  const target = acVoucherTarget();
+  if (!target) {
+    setStatus(
+      acState.main && acMainHasSubs(acState.main)
+        ? 'الحساب الرئيسي فيه فروع — اختر الفرع اللي السند عليه'
+        : 'اختر حسابًا أولاً',
+      true
+    );
+    return;
+  }
+  const { acc, sub } = target;
   try {
     const opts = await invoke('voucher_options');
     if (!opts.cash_key && !opts.bank_key) {

@@ -277,12 +277,101 @@ fn root_account_without_subs_appears_in_voucher_options_and_accepts_voucher() {
     assert_eq!(allocated_for(&db, 1), 400.0);
     assert_eq!(open_invoices(&db, 1, 0, 1)[0].remaining, 600.0);
 
-    // ٤) كشف الحساب الرئيسي بيوري السند
+    // ٤) كشف الحساب الرئيسي بيوري السند نفسه كسطر سند — مش بس ملاحظة سداد على سطر الفاتورة
     let st = account_statement(&db, 1, 0, "2026-12-01", "2026-12-31").expect("كشف الحساب");
-    assert!(st.rows.iter().any(|r| r.movement.contains("سند قبض")), "السند في كشف الحساب");
+    let voucher_row = st
+        .rows
+        .iter()
+        .find(|r| r.tx != -1)
+        .expect("سطر السند نفسه في كشف الحساب");
+    assert!(voucher_row.movement.contains("سند قبض رقم 1"), "{}", voucher_row.movement);
+    assert_eq!(voucher_row.credit, "400");
+    assert_eq!(voucher_row.debit, "0");
+    assert_eq!(voucher_row.inv, -1, "سطر السند مش تابع لفاتورة");
+    assert_eq!(st.balance, 600.0, "الرصيد اتغيّر بالسند");
 
     // ٥) حساب رئيسي عنده فروع ما بيتعاملش كحساب واحد
     let db2 = db_with_customer();
     let opts2 = baseet_core::treasury::voucher_options(&db2);
     assert!(opts2.accounts.iter().all(|a| a.key != "acc:1:0"), "الحساب اللي ليه فروع مش بيتضاف كحساب واحد");
+}
+
+// ====================== الحساب الرئيسي: بلا فروع / مع فروع ======================
+
+// حساب رئيسي بلا فروع: سند القبض وسند الصرف بيتسجّلوا عليه، وبيظهروا في كشفه كسطر
+// سند حقيقي (مش ملاحظة سداد على سطر فاتورة)، ورصيده بيتغيّر بيهم.
+#[test]
+fn root_without_subs_vouchers_show_in_statement_and_change_balance() {
+    let mut db = Db::default();
+    db.accounts.push(named(1, "مصروفات"));
+    db.treasuries.push(named(1, "درج النقدية"));
+
+    // قبل أي سند: كشفه فيه سطر الرصيد الافتتاحي بس، والرصيد صفر
+    let before = account_statement(&db, 1, 0, "2026-12-01", "2026-12-31").unwrap();
+    assert_eq!(before.rows.len(), 1, "رصيد افتتاحي بس");
+    assert_eq!(before.balance, 0.0);
+
+    // سند صرف 250 من الدرج للحساب (مدين — عليه)، وسند قبض 100 للحساب (دائن — له)
+    save_voucher(&mut db, None, 2, "2026-12-05", 1, 0, 1, "250", "مصروف", &[])
+        .expect("سند صرف على حساب رئيسي بلا فروع");
+    save_voucher(&mut db, None, 1, "2026-12-06", 1, 0, 1, "100", "رد جزء", &[])
+        .expect("سند قبض على حساب رئيسي بلا فروع");
+    assert_eq!(db.person_tx.len(), 2);
+
+    let st = account_statement(&db, 1, 0, "2026-12-01", "2026-12-31").unwrap();
+    assert_eq!(st.title, "مصروفات");
+    // سطرين سندات + سطر الافتتاحي
+    assert_eq!(st.rows.len(), 3);
+    let vouchers: Vec<_> = st.rows.iter().filter(|r| r.tx != -1).collect();
+    assert_eq!(vouchers.len(), 2, "السندين في كشف الحساب");
+    let pay = vouchers[0];
+    assert_eq!(pay.movement, "سند صرف رقم 1 — من خزينة درج النقدية");
+    assert_eq!(pay.debit, "250");
+    assert_eq!(pay.credit, "0");
+    assert_eq!(pay.treasury, "درج النقدية");
+    let rec = vouchers[1];
+    assert_eq!(rec.movement, "سند قبض رقم 1 — إلى خزينة درج النقدية");
+    assert_eq!(rec.debit, "0");
+    assert_eq!(rec.credit, "100");
+    // الرصيد: 250 عليه − 100 له = 150 عليه
+    assert_eq!(st.balance, 150.0);
+    assert_eq!(st.side, "عليه");
+    assert_eq!(st.balance_text, "150");
+    assert_eq!(st.debit_total_text, "250");
+    assert_eq!(st.credit_total_text, "100");
+
+    // الحركة لسه بتظهر في كشف الخزينة زي أي سند
+    let from = chrono::NaiveDate::from_ymd_opt(2026, 12, 1).unwrap();
+    let to = chrono::NaiveDate::from_ymd_opt(2026, 12, 31).unwrap();
+    let tr = statement_data(&db, 1, from, to);
+    assert_eq!(tr.iter().filter(|r| r.movement == "قبض").count(), 1);
+    assert_eq!(tr.iter().filter(|r| r.movement == "صرف").count(), 1);
+    // اسم الحساب في كشف الخزينة هو اسم الرئيسي نفسه
+    assert!(tr.iter().any(|r| r.account == "مصروفات"), "اسم الحساب في كشف الخزينة");
+}
+
+// حساب رئيسي له فروع: السند على الرئيسي نفسه مرفوض، والسند على الفرع شغال زي ما هو.
+#[test]
+fn root_with_subs_refuses_voucher_on_the_root() {
+    let mut db = db_with_customer();
+
+    // الرئيسي مش في كومبو بوكس الحسابات، وفروعه هي اللي فيه
+    let opts = baseet_core::treasury::voucher_options(&db);
+    assert!(opts.accounts.iter().all(|a| a.key != "acc:1:0"), "الرئيسي مش في الكومبو");
+    assert!(opts.accounts.iter().any(|a| a.key == "acc:1:11"), "الفرع في الكومبو");
+
+    // سند قبض على الرئيسي نفسه: مرفوض برسالة واضحة، ومفيش أي حركة اتسجلت
+    let err = save_voucher(&mut db, None, 1, "2026-12-05", 1, 0, 1, "400", "", &[]).unwrap_err();
+    assert!(err.contains("فروع"), "{}", err);
+    assert!(db.person_tx.is_empty(), "مفيش سند اتحفظ على الرئيسي");
+
+    // ونفس السند على الفرع بيتحفظ عادي
+    save_voucher(&mut db, None, 1, "2026-12-05", 1, 11, 1, "400", "", &[]).expect("سند على الفرع");
+    assert_eq!(view(&db).rows[0].balance, 600.0);
+
+    // كشف الرئيسي مع فروعه: سطر السند على الفرع، والرصيد الإجمالي صح
+    let st = account_statement(&db, 1, 0, "2026-12-01", "2026-12-31").unwrap();
+    let line = st.rows.iter().find(|r| r.tx != -1).expect("سطر السند في الكشف المجمّع");
+    assert_eq!(line.sub, 11, "السطر منسوب للفرع");
+    assert_eq!(st.balance, 600.0);
 }

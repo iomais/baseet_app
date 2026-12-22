@@ -864,6 +864,17 @@ pub fn save_voucher(
     if vkind != 1 && vkind != 2 {
         return Err("نوع السند غير معروف".into());
     }
+    // الحساب الرئيسي اللي له فروع مابياخدش سند على نفسه — السند بيتسجّل على الفروع بس
+    if sub == 0 {
+        if let Some(a) = db.accounts.iter().find(|a| a.id == acc) {
+            if !a.subs.is_empty() {
+                return Err(format!(
+                    "الحساب «{}» فيه حسابات فرعية — سجّل السند على أحد الفروع",
+                    a.name
+                ));
+            }
+        }
+    }
     ep_check(db, Ep::Per(acc, sub))?;
     ep_check(db, Ep::Tr(treasury))?;
     let d = parse_date(date).ok_or("التاريخ غير صحيح (مثال: 2026-11-12)")?;

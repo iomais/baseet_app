@@ -349,11 +349,16 @@ async function voucherDialog(vkind, existing, preset) {
     key: a.key,
     text: a.text + ' — ' + (VOUCHER_ROLE[a.role] || 'حساب'),
   }));
-  const acc = txFieldSelect(
-    'الحساب',
-    accOptions,
-    existing ? existing.account_key : ((preset && preset.accountKey) || (accOptions[0] && accOptions[0].key))
-  );
+  // سند قديم على حساب رئيسي بقى له فروع: بنخلي الحساب ظاهر في القايمة عشان ما يتغيّرش
+  // من غير ما المستخدم يشوفه، والحفظ هيطلب منه يختار فرع.
+  if (existing && existing.account_key && !accOptions.some((o) => o.key === existing.account_key)) {
+    accOptions.unshift({ key: existing.account_key, text: existing.account_text || existing.account_key });
+  }
+  // الحساب المطلوب (من التعديل أو من زرار السداد/التحصيل) لو مش في القايمة — زي رئيسي
+  // له فروع — بنختار أول حساب صالح بدل ما الكومبو يفضل فاضي والحفظ يفشل بـ«اختر الحساب»
+  const wantKey = (existing && existing.account_key) || (preset && preset.accountKey) || '';
+  const pickKey = accOptions.some((o) => o.key === wantKey) ? wantKey : (accOptions[0] && accOptions[0].key);
+  const acc = txFieldSelect('الحساب', accOptions, pickKey);
   const date = dateField('التاريخ', existing ? existing.date : def.date);
   const amount = field('المبلغ', existing ? existing.amount_text : '');
   const notes = field('البيان', existing ? existing.notes : '');
@@ -504,6 +509,13 @@ async function voucherDialog(vkind, existing, preset) {
 
   const frag = document.createDocumentFragment();
   frag.append(noLine, date.wrap, acc.wrap, amount.wrap, notes.wrap, cash.wrap, cashNote, effect, allocWrap);
+  // دفتر لسه مفيش فيه حسابات خالص: نوضّح بدل ما الكومبو يطلع فاضي والحفظ يفشل
+  if (!accOptions.length) {
+    const noAcc = document.createElement('div');
+    noAcc.className = 'dialog-note';
+    noAcc.textContent = 'مفيش حسابات — أضف حسابًا من تبويب الأصناف والحسابات والخزائن الأول.';
+    frag.insertBefore(noAcc, date.wrap);
+  }
   box.insertBefore(frag, err.nextSibling);
   loadOpenInvoices();
 
