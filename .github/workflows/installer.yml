@@ -55,36 +55,6 @@ jobs:
           set -o pipefail
           python tools/make_installer_payload.py 2>&1 | tee payload.log
 
-      # السجلات مش متاحة برة، فالمخرجات بتتحول لـissue نقدر نقراها
-      - name: Report payload failure
-        if: failure()
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          {
-            echo "ref: $GITHUB_REF_NAME"
-            echo ""
-            echo '```'
-            tail -60 payload.log 2>/dev/null || echo 'no payload.log'
-            echo '```'
-          } > issue.md
-          gh issue create --repo "$GITHUB_REPOSITORY" --title "payload failure $GITHUB_REF_NAME" --body-file issue.md || true
-
-      - name: Build installer
-        run: cargo build --release --manifest-path installer/Cargo.toml
-
-      - name: List installer
-        run: dir installer\target\release\baseet_installer.exe
-
-      - name: Upload installer
-        uses: actions/upload-artifact@v4
-        with:
-          name: baseet-installer
-          path: installer/target/release/baseet_installer.exe
-          if-no-files-found: error
-
-      # النشر: بيستنى الـ Release بتاع نفس الوسم يظهر، وبعدين يضيف المثبت جنبه
       - name: Attach to release
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
@@ -98,3 +68,22 @@ jobs:
             Start-Sleep -Seconds 10
           }
           gh release upload $tag installer/target/release/baseet_installer.exe --clobber
+
+      # السجلات مش متاحة برة، فمخرجات أي خطوة فاشلة بتتحول لـissue نقدر نقراها
+      - name: Report failure
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "ref: $GITHUB_REF_NAME"
+            echo ""
+            for f in payload.log installer.log; do
+              echo "### $f"
+              echo '```'
+              tail -60 "$f" 2>/dev/null || echo 'no log'
+              echo '```'
+            done
+          } > issue.md
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "installer failure $GITHUB_REF_NAME" --body-file issue.md || true
