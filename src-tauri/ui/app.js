@@ -480,7 +480,9 @@ function confirmDialog(title, text, okLabel) {
   });
 }
 
-// نافذة تأكيد قبل إغلاق البرنامج: «إغلاق» أساسي أخضر على اليمين و«إلغاء» أوت لاين على شماله، بنفس العرض
+// نافذة الإغلاق: «هل تود حفظ التعديلات؟»
+// نعم = يحفظ كل التعديلات ويخرج · لا = يخرج من غير حفظ أي تعديل في الجلسة · إلغاء = يفضل فاتح
+// الترتيب في RTL: نعم (أساسي) على اليمين، إلغاء في النص، لا على الشمال.
 function confirmQuit() {
   return new Promise((resolve) => {
     const layer = document.createElement('div');
@@ -493,18 +495,19 @@ function confirmQuit() {
     h.textContent = 'إغلاق البرنامج';
     const note = document.createElement('div');
     note.className = 'dialog-note';
-    note.textContent = 'هل تريد إغلاق البرنامج؟';
+    note.textContent = 'هل تود حفظ التعديلات؟';
     const actions = document.createElement('div');
     actions.className = 'dialog-actions eq';
 
-    const done = (ok) => {
+    const done = (answer) => {
       layer.remove();
-      resolve(ok);
+      resolve(answer);
     };
-    // الترتيب في RTL: أول زر بيظهر على اليمين — الأساسي يمين، «إلغاء» على شماله
+    // الترتيب في RTL: أول زر بيظهر على اليمين — «نعم» يمين، «إلغاء» في النص، «لا» على الشمال
     actions.append(
-      button('إغلاق', 'primary', () => done(true)),
-      button('إلغاء', '', () => done(false))
+      button('نعم', 'primary', () => done('save')),
+      button('إلغاء', '', () => done('cancel')),
+      button('لا', 'danger', () => done('discard'))
     );
     box.append(h, note, actions);
     makeWindowDraggable(box, h);
@@ -513,15 +516,28 @@ function confirmQuit() {
   });
 }
 
-// أي طلب إغلاق (زرار إغلاق جوه البرنامج) يمر من التأكيد، ولو حصل خطأ يقفل على طول
-async function requestClose() {
-  let ok = true;
-  try {
-    ok = await confirmQuit();
-  } catch (e) {
-    ok = true;
+// تنفيذ قرار الإغلاق: «نعم» بيحفظ الفاتورة المفتوحة الأول (ولو الحفظ فشل ما بنقفلش)،
+// «لا» بيقفل على طول (التعديلات في الذاكرة بس، والقرص ما اتلمسش)، «إلغاء» مفيش حاجة.
+async function quitNow(answer) {
+  if (answer === 'cancel') return;
+  if (answer === 'save') {
+    if (typeof invoiceHasPendingEdits === 'function' && invoiceHasPendingEdits()) {
+      const ok = await invSave();
+      if (!ok) return; // الحفظ فشل — بنسيب البرنامج فاتح عشان ما يضيعش الشغل
+    }
   }
-  if (ok) invoke('app_close');
+  invoke('app_close');
+}
+
+// أي طلب إغلاق (زرار إغلاق جوه البرنامج) يمر من التأكيد
+async function requestClose() {
+  let answer = 'discard';
+  try {
+    answer = await confirmQuit();
+  } catch (e) {
+    answer = 'discard';
+  }
+  await quitNow(answer);
 }
 
 // قفل النافذة من فوق (X) أو Alt+F4 بيسأل الأول قبل ما يقفل
@@ -534,14 +550,14 @@ async function requestClose() {
     if (asking) return;
     asking = true;
     event.preventDefault();
-    let ok = true;
+    let answer = 'discard';
     try {
-      ok = await confirmQuit();
+      answer = await confirmQuit();
     } catch (e) {
-      ok = true;
+      answer = 'discard';
     }
     asking = false;
-    if (ok) invoke('app_close');
+    await quitNow(answer);
   });
 })();
 

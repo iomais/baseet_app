@@ -438,10 +438,10 @@ function openLineDialog(l, cell) {
 async function invSave() {
   if (subRequired()) {
     showError('اختر الحساب الفرعي أولًا — هذا الحساب الرئيسي له فروع');
-    return;
+    return false;
   }
   const v = invState.view;
-  if (!v) return;
+  if (!v) return false;
   const invoice = {
     no: v.no,
     kind: v.kind,
@@ -456,9 +456,18 @@ async function invSave() {
   try {
     renderInvoice(await invoke('inv_save', { invoice }));
     setStatus('تم حفظ الفاتورة');
+    return true;
   } catch (e) {
     showError(e);
+    return false;
   }
+}
+
+// هل فيه فاتورة مفتوحة على الشاشة وفيها تعديلات لسه ما اتحفظتش؟
+function invoiceHasPendingEdits() {
+  const v = invState.view;
+  const view = el('view-invoice');
+  return !!(v && view && !view.hidden && v.dirty);
 }
 
 // «تفريغ الحقول»: بيفضي السطور والملاحظات ويرجّع الترويسة للافتراضي (فاتورة جديدة بس)
