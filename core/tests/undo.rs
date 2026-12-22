@@ -169,7 +169,7 @@ fn undo_snapshots_are_independent() {
 // أقصى ٢٠ خطوة: الأقدم بيتشال لوحده
 #[test]
 fn undo_keeps_only_the_last_twenty_steps() {
-    let mut db = db_with_customer();
+    let db = db_with_customer();
     let mut undo = UndoStack::new();
     for i in 0..(UNDO_MAX + 5) {
         undo.push(&db, &None);

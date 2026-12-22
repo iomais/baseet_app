@@ -848,7 +848,7 @@ pub(crate) fn is_misc_account(account: &str) -> bool {
 }
 
 pub(crate) fn account_sections(db: &Db, f: NaiveDate, t: NaiveDate) -> AccountSections {
-    let mut prep = |tid: Option<u32>| {
+    let prep = |tid: Option<u32>| {
         let mut rows = match tid {
             Some(id) => statement_data(db, id, f, t),
             None => Vec::new(),

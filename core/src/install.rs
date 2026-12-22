@@ -24,8 +24,7 @@ pub const SHORTCUT_NAME: &str = "بسيط";
 // ملف الإزالة اللي بيتحط جوه مجلد التثبيت (بيشاور عليه «البرامج والميزات»)
 pub const UNINSTALL_EXE: &str = "baseet_uninstall.exe";
 
-// اللي بيتنقل مع التثبيت
-const DATA_DIRS: [&str; 2] = ["database", "backups"];
+// اللي بيتنقل مع التثبيت (المجلدين نفسهم بيتنسخوا في copy_tree تحت)
 const DATA_FILES: [&str; 1] = [crate::paths::SETTINGS_FILE];
 
 // مفتاح «البرامج والميزات» في الكنترول بانل (للمستخدم الحالي)
@@ -680,6 +679,7 @@ pub fn unregister_uninstall() -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(windows)]
 fn dir_size(dir: &Path) -> u64 {
     let mut total = 0u64;
     let Ok(entries) = fs::read_dir(dir) else {
@@ -749,6 +749,7 @@ pub fn remove_program(_dir: &Path, _exe: &Path, _keep_data: bool) -> Result<(), 
 }
 
 // ملفات المستخدم اللي بتفضل بعد الإزالة لو طلب يحتفظ ببياناته
+#[cfg(windows)]
 fn is_user_data(name: &str) -> bool {
     // مجلد القاعدة والنسخ بيتحموا كاسم مجلد، وأي ملف إعدادات (جديد أو قديم) بيتحمى باسمه
     name == crate::paths::DB_DIR

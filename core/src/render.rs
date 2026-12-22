@@ -167,12 +167,6 @@ fn wrap_text(text: &str, col_w: f64) -> Vec<String> {
     lines
 }
 
-fn notes_lines(text: &str, col_w: f64) -> usize {
-    let w = measure(text, F_CELL, false);
-    let usable = (col_w - 2.0 * CELL_PAD).max(1.0);
-    ((w / usable).ceil() as usize).max(1)
-}
-
 fn head_row(heads: &[&str]) -> Row {
     Row {
         kind: Kind::Head,
