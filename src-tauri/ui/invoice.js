@@ -793,15 +793,6 @@ function openGotoDialog() {
 }
 el('inv-goto').addEventListener('click', openGotoDialog);
 
-// ====================== شيبا الفاتورة في الشريط السفلي ======================
-// بيظهروا بس وقت ما شاشة الفاتورة مفتوحة، وبيختفوا في باقي التبويبات (بتلاشي ٠٫٢ ثانية في CSS)
-function syncStatusChips() {
-  const chips = el('status-chips');
-  const inv = el('view-invoice');
-  if (!chips || !inv) return;
-  const on = !inv.hidden;
-  chips.classList.toggle('is-on', on);
-  chips.setAttribute('aria-hidden', on ? 'false' : 'true');
-}
-new MutationObserver(syncStatusChips).observe(el('view-invoice'), { attributes: true, attributeFilter: ['hidden'] });
-syncStatusChips();
+// ====================== شيبا الفاتورة ======================
+// مكانهم على يمين سطر الأزرار جوه شاشة الفاتورة، فبيظهروا ويختفوا مع الشاشة نفسها —
+// مفيش أنيميشن ولا مراقبة تبويب.

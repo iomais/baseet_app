@@ -116,6 +116,11 @@
       </div>
 
       <div class="inv-actions">
+        <!-- شيبا الفاتورة (الوضع + الحفظ): على يمين سطر الأزرار، بيظهروا ويختفوا مع الشاشة نفسها -->
+        <div class="status-chips" id="status-chips">
+          <span class="mode-banner" id="mode-banner">وضع الإدخال</span>
+          <span id="inv-saved" class="pill">محفوظة</span>
+        </div>
         <button class="btn-ghost" id="inv-clear">تفريغ الحقول</button>
         <button class="btn-danger" id="inv-delete">حذف الفاتورة</button>
         <button class="btn-primary" id="inv-save">حفظ الفاتورة</button>
@@ -271,11 +276,6 @@
   </main>
 
   <footer class="statusbar">
-    <!-- شيبا الفاتورة (الوضع + الحفظ): أقصى يمين الشريط السفلي، وبيظهروا وقت شاشة الفاتورة بس -->
-    <div class="status-chips" id="status-chips">
-      <span class="mode-banner" id="mode-banner">وضع الإدخال</span>
-      <span id="inv-saved" class="pill">محفوظة</span>
-    </div>
     <span id="status" class="status"></span>
     <div class="hdr-tools bottom">
       <button class="btn-ghost sm" id="db-export">نسخة احتياطية</button>

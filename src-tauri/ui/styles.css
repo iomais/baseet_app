@@ -719,19 +719,15 @@ html, body { font-size: 13.5px; background: var(--bg); }
    الظهور والاختفاء بتلاشي بس (٠٫٢ ثانية، ease-out، من غير أي حركة)،
    والمساحة محجوزة في الحالتين عشان باقي الشريط ما يتحركش ولا بكسل.
    --chips-w = عرض الشيبين + الفاصل: رسالة الحالة ما بتدخلش فيها أبدًا (بتتقص بنقط). */
-.statusbar { --chips-w: 194px; }
-body.viewer .statusbar { --chips-w: 0px; }
+.statusbar { --chips-w: 0px; }
 .status-chips {
   display: flex;
   align-items: center;
   gap: 6px;
   flex: 0 0 auto;
-  align-self: center;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity .2s cubic-bezier(.4, 0, .2, 1);
 }
-.status-chips.is-on { opacity: 1; pointer-events: auto; }
+/* الشيبان على يمين سطر الأزرار: الهامش الأوتو بيزقّهم لآخر اليمين ويسيب الأزرار مجمّعة على الشمال */
+.inv-actions .status-chips { margin-inline-end: auto; }
 .status {
   flex: 0 1 auto;
   font-weight: 600;
@@ -1137,7 +1133,7 @@ body.viewer .statusbar { --chips-w: 0px; }
 #view-invoice .inv-notes { flex: 0 0 auto; }
 #view-invoice .inv-notes .fld { flex: 0 0 auto; }
 #view-invoice .inv-notes input { height: 34px; min-height: 0; }
-.inv-actions { display: flex; gap: 8px; justify-content: flex-end; padding: 0 2px; }
+.inv-actions { display: flex; gap: 8px; justify-content: flex-end; align-items: center; padding: 0 2px; }
 
 /* أزرار الخزينة بقت جوه صف الحقول، فمفيش داعي لترتيبها في شريط الأزرار */
 #view-treasury .inv-nav #tx-transfer,
