@@ -5,6 +5,7 @@
 
 use std::sync::Mutex;
 
+use baseet_core::auth::Role;
 use baseet_core::invoice::InvoiceView;
 use baseet_core::recon::ReconView;
 use baseet_core::accounts::{AccountStmt, AccountView};
@@ -12,10 +13,20 @@ use baseet_core::store::{ItemInfoDto, ListsDto, StatementDto, StockViewDto, Stor
 use baseet_core::treasury::{EpOption, TxDto, VoucherDto, VoucherOptions};
 use tauri::{Manager, State};
 
-struct AppState(Mutex<Store>);
+struct AppState(Mutex<Store>, Mutex<Option<Role>>);
 
 fn lock<'a>(state: &'a State<'_, AppState>) -> Result<std::sync::MutexGuard<'a, Store>, String> {
     state.0.lock().map_err(|_| "تعذّر الوصول للبيانات (قفل داخلي)".to_string())
+}
+
+// الدور اللي دخل بيه المستخدم من شاشة الدخول (مفيش = لسه محدش دخل)
+fn current_role(state: &State<AppState>) -> Option<Role> {
+    state.1.lock().ok().and_then(|r| *r)
+}
+
+// بوابة الأوامر اللي بتغيّر بيانات: حساب «عرض» بيترفض هنا، مش في الشاشة بس.
+fn require_admin(state: &State<AppState>) -> Result<(), String> {
+    baseet_core::auth::require_admin(current_role(state))
 }
 
 #[tauri::command]
@@ -26,11 +37,13 @@ fn lists(state: State<AppState>) -> Result<ListsDto, String> {
 // تعليم حساب كـ«الحساب الرئيسي» (0 = إلغاء التعليم)
 #[tauri::command]
 fn set_main_account(state: State<AppState>, account: u32) -> Result<ListsDto, String> {
+    require_admin(&state)?;
     lock(&state)?.set_main_account(account)
 }
 
 #[tauri::command]
 fn add_entry(state: State<AppState>, kind: String, name: String) -> Result<ListsDto, String> {
+    require_admin(&state)?;
     lock(&state)?.add(&kind, &name)
 }
 
@@ -41,6 +54,7 @@ fn rename_entry(
     index: i32,
     name: String,
 ) -> Result<ListsDto, String> {
+    require_admin(&state)?;
     lock(&state)?.rename(&kind, index, &name)
 }
 
@@ -51,11 +65,13 @@ fn reorder_entry(
     from: i32,
     to: i32,
 ) -> Result<ListsDto, String> {
+    require_admin(&state)?;
     lock(&state)?.reorder(&kind, from, to)
 }
 
 #[tauri::command]
 fn delete_entry(state: State<AppState>, kind: String, index: i32) -> Result<ListsDto, String> {
+    require_admin(&state)?;
     lock(&state)?.delete(&kind, index)
 }
 
@@ -66,6 +82,7 @@ fn save_item(
     name: String,
     service: bool,
 ) -> Result<ListsDto, String> {
+    require_admin(&state)?;
     lock(&state)?.set_item(id, &name, service)
 }
 
@@ -78,6 +95,7 @@ fn save_person(
     customer: bool,
     employee: bool,
 ) -> Result<ListsDto, String> {
+    require_admin(&state)?;
     lock(&state)?.set_person(id, &name, supplier, customer, employee)
 }
 
@@ -88,6 +106,7 @@ fn add_sub(
     name: String,
     person: Option<u32>,
 ) -> Result<ListsDto, String> {
+    require_admin(&state)?;
     lock(&state)?.add_sub(account, &name, person)
 }
 
@@ -98,6 +117,7 @@ fn set_sub_person(
     sub: i32,
     person: Option<u32>,
 ) -> Result<ListsDto, String> {
+    require_admin(&state)?;
     lock(&state)?.set_sub_person(account, sub, person)
 }
 
@@ -108,6 +128,7 @@ fn rename_sub(
     sub: i32,
     name: String,
 ) -> Result<ListsDto, String> {
+    require_admin(&state)?;
     lock(&state)?.rename_sub(account, sub, &name)
 }
 
@@ -118,11 +139,13 @@ fn reorder_sub(
     from: i32,
     to: i32,
 ) -> Result<ListsDto, String> {
+    require_admin(&state)?;
     lock(&state)?.reorder_sub(account, from, to)
 }
 
 #[tauri::command]
 fn delete_sub(state: State<AppState>, account: usize, sub: i32) -> Result<ListsDto, String> {
+    require_admin(&state)?;
     lock(&state)?.delete_sub(account, sub)
 }
 
@@ -170,6 +193,7 @@ fn set_sub_opening(
     sub: i32,
     amount: String,
 ) -> Result<ListsDto, String> {
+    require_admin(&state)?;
     lock(&state)?.set_sub_opening(account, sub, amount)
 }
 
@@ -180,6 +204,7 @@ fn inv_add_line(
     qty: String,
     price: String,
 ) -> Result<InvoiceView, String> {
+    require_admin(&state)?;
     lock(&state)?.inv_add_line(item, qty, price)
 }
 
@@ -190,16 +215,19 @@ fn inv_edit_line(
     qty: String,
     price: String,
 ) -> Result<InvoiceView, String> {
+    require_admin(&state)?;
     lock(&state)?.inv_edit_line(row, qty, price)
 }
 
 #[tauri::command]
 fn inv_delete_line(state: State<AppState>, row: usize) -> Result<InvoiceView, String> {
+    require_admin(&state)?;
     lock(&state)?.inv_delete_line(row)
 }
 
 #[tauri::command]
 fn inv_undo(state: State<AppState>) -> Result<InvoiceView, String> {
+    require_admin(&state)?;
     lock(&state)?.inv_undo()
 }
 
@@ -208,16 +236,19 @@ fn inv_save(
     state: State<AppState>,
     invoice: baseet_core::invoice::InvoiceSave,
 ) -> Result<InvoiceView, String> {
+    require_admin(&state)?;
     lock(&state)?.inv_save(invoice)
 }
 
 #[tauri::command]
 fn inv_clear(state: State<AppState>) -> Result<InvoiceView, String> {
+    require_admin(&state)?;
     lock(&state)?.inv_clear()
 }
 
 #[tauri::command]
 fn inv_delete(state: State<AppState>) -> Result<InvoiceView, String> {
+    require_admin(&state)?;
     lock(&state)?.inv_delete()
 }
 
@@ -290,6 +321,7 @@ fn tx_save_add(
     amount: String,
     notes: String,
 ) -> Result<String, String> {
+    require_admin(&state)?;
     lock(&state)?.tx_save_add(cur, &treasury, &date, &amount, &notes)
 }
 
@@ -303,11 +335,13 @@ fn tx_save_transfer(
     amount: String,
     notes: String,
 ) -> Result<String, String> {
+    require_admin(&state)?;
     lock(&state)?.tx_save_transfer(cur, &from, &to, &date, &amount, &notes)
 }
 
 #[tauri::command]
 fn tx_delete(state: State<AppState>, no: u32) -> Result<String, String> {
+    require_admin(&state)?;
     lock(&state)?.tx_delete(no)
 }
 
@@ -342,6 +376,7 @@ fn voucher_save(
     notes: String,
     allocs: Option<Vec<AllocInput>>,
 ) -> Result<String, String> {
+    require_admin(&state)?;
     let list: Vec<(u32, String)> = allocs
         .unwrap_or_default()
         .into_iter()
@@ -377,6 +412,7 @@ fn undo_state(state: State<AppState>) -> Result<baseet_core::undo::UndoState, St
 
 #[tauri::command]
 fn undo_run(state: State<AppState>) -> Result<baseet_core::undo::UndoDone, String> {
+    require_admin(&state)?;
     lock(&state)?.undo_run()
 }
 
@@ -389,31 +425,37 @@ fn recon_view(state: State<AppState>) -> Result<ReconView, String> {
 
 #[tauri::command]
 fn recon_toggle(state: State<AppState>, index: usize) -> Result<ReconView, String> {
+    require_admin(&state)?;
     lock(&state)?.recon_toggle(index)
 }
 
 #[tauri::command]
 fn recon_set_name(state: State<AppState>, grp: u8, index: usize, name: String) -> Result<ReconView, String> {
+    require_admin(&state)?;
     lock(&state)?.recon_set_name(grp, index, &name)
 }
 
 #[tauri::command]
 fn recon_set_amount(state: State<AppState>, grp: u8, index: usize, amount: String) -> Result<ReconView, String> {
+    require_admin(&state)?;
     lock(&state)?.recon_set_amount(grp, index, &amount)
 }
 
 #[tauri::command]
 fn recon_set_field(state: State<AppState>, which: u8, value: String) -> Result<ReconView, String> {
+    require_admin(&state)?;
     lock(&state)?.recon_set_field(which, &value)
 }
 
 #[tauri::command]
 fn recon_add(state: State<AppState>, grp: u8) -> Result<ReconView, String> {
+    require_admin(&state)?;
     lock(&state)?.recon_add(grp)
 }
 
 #[tauri::command]
 fn recon_remove(state: State<AppState>, grp: u8, index: usize) -> Result<ReconView, String> {
+    require_admin(&state)?;
     lock(&state)?.recon_remove(grp, index)
 }
 
@@ -454,6 +496,7 @@ fn matching_commit(
     // مفاتيح أيام قديمة اتغيّرت والمستخدم علّم عليها (يتضاف الفرق بس)
     changed: Vec<String>,
 ) -> Result<baseet_core::matching::ImportOutcome, String> {
+    require_admin(&state)?;
     lock(&state)?.matching_commit(
         &date,
         &lines,
@@ -482,6 +525,7 @@ fn matching_commit_opening(
     opening: Vec<baseet_core::matching::OpeningLine>,
     treasury: Vec<baseet_core::matching::OpeningTreasuryLine>,
 ) -> Result<baseet_core::matching::OpeningOutcome, String> {
+    require_admin(&state)?;
     lock(&state)?.matching_commit_opening(std::path::Path::new(&path), &opening, &treasury)
 }
 
@@ -505,6 +549,7 @@ fn ask_save(name: &str) -> Option<std::path::PathBuf> {
 
 #[tauri::command]
 fn export_stock_xlsx(state: State<AppState>, from: String, to: String) -> Result<String, String> {
+    require_admin(&state)?;
     let name = baseet_core::xlsx::stock_file_name(&from, &to)?;
     let Some(path) = ask_save(&name) else {
         return Ok(String::new()); // المستخدم ألغى
@@ -521,6 +566,7 @@ fn export_statement_xlsx(
     from: String,
     to: String,
 ) -> Result<String, String> {
+    require_admin(&state)?;
     let name = {
         let s = lock(&state)?;
         baseet_core::xlsx::statement_file_name(&s.db, tid, &from, &to)?
@@ -555,6 +601,7 @@ fn export_account_xlsx(
     from: String,
     to: String,
 ) -> Result<String, String> {
+    require_admin(&state)?;
     let name = baseet_core::xlsx::account_file_name(&from, &to)?;
     let Some(path) = with_dir(
         rfd::FileDialog::new()
@@ -582,6 +629,7 @@ fn export_account_xlsx(
 
 #[tauri::command]
 fn db_export(state: State<AppState>) -> Result<String, String> {
+    require_admin(&state)?;
     let Some(path) = with_dir(
         rfd::FileDialog::new()
             .set_title("تصدير قاعدة البيانات")
@@ -601,6 +649,7 @@ fn db_export(state: State<AppState>) -> Result<String, String> {
 
 #[tauri::command]
 fn db_import(state: State<AppState>) -> Result<String, String> {
+    require_admin(&state)?;
     let Some(path) = with_dir(
         rfd::FileDialog::new()
             .set_title("استيراد قاعدة بيانات")
@@ -629,6 +678,7 @@ fn db_import(state: State<AppState>) -> Result<String, String> {
 
 #[tauri::command]
 fn names_export(state: State<AppState>) -> Result<String, String> {
+    require_admin(&state)?;
     let Some(path) = with_dir(
         rfd::FileDialog::new()
             .set_title("تصدير الأسماء")
@@ -655,6 +705,7 @@ fn names_export(state: State<AppState>) -> Result<String, String> {
 
 #[tauri::command]
 fn names_import(state: State<AppState>) -> Result<String, String> {
+    require_admin(&state)?;
     let Some(path) = with_dir(
         rfd::FileDialog::new()
             .set_title("استيراد الأسماء")
@@ -682,6 +733,7 @@ fn reset_state(state: State<AppState>) -> Result<Vec<bool>, String> {
 
 #[tauri::command]
 fn db_reset(state: State<AppState>) -> Result<String, String> {
+    require_admin(&state)?;
     let sure = rfd::MessageDialog::new()
         .set_level(rfd::MessageLevel::Warning)
         .set_title("تهيئة البرنامج")
@@ -702,6 +754,7 @@ fn db_reset(state: State<AppState>) -> Result<String, String> {
 
 #[tauri::command]
 fn update_run(app: tauri::AppHandle, state: State<AppState>) -> Result<String, String> {
+    require_admin(&state)?;
     let Some(zip) = rfd::FileDialog::new()
         .set_title("ملف التحديث")
         .add_filter("حزمة التحديث", &["zip"])
@@ -789,11 +842,12 @@ fn auth_login(state: State<AppState>, account: String, password: String) -> Resu
     s.auth_login(&account, &password)?;
     // بداية جلسة العمل: نسخة من القاعدة عشان «لا» في نافذة الإغلاق ترجّع كل اللي اتعمل
     let _ = s.begin_session();
-    Ok(if account == "viewer" {
-        "viewer".to_string()
-    } else {
-        "admin".to_string()
-    })
+    // الدور بيتسجل هنا وبس، وكل أمر بيعدّل بيقارن عليه قبل ما ينفّذ
+    let role = if account == "viewer" { Role::Viewer } else { Role::Admin };
+    if let Ok(mut slot) = state.1.lock() {
+        *slot = Some(role);
+    }
+    Ok(role.as_str().to_string())
 }
 
 #[derive(serde::Serialize)]
@@ -812,6 +866,7 @@ fn session_state(state: State<AppState>) -> Result<SessionStateDto, String> {
 // ترجيع كل اللي اتعمل في الجلسة (من بعد الدخول)
 #[tauri::command]
 fn session_rollback(state: State<AppState>) -> Result<String, String> {
+    require_admin(&state)?;
     let mut s = lock(&state)?;
     s.rollback_session()?;
     Ok("تم التراجع عن كل ما تم في هذه الجلسة".to_string())
@@ -989,7 +1044,7 @@ fn main() {
     };
 
     let result = tauri::Builder::default()
-        .manage(AppState(Mutex::new(store)))
+        .manage(AppState(Mutex::new(store), Mutex::new(None)))
         // قفل النافذة (X فوق أو Alt+F4) قبل ما البرنامج يخرج
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { .. } = event {

@@ -1,19 +1,7 @@
-[package]
-name = "accounting"
-version = "0.1.0"
-edition = "2021"
-build = "build.rs"
-
-[dependencies]
-slint = "1"
-chrono = "0.4"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-rust_xlsxwriter = "0.79"
-rfd = "0.15"
-rusqlite = { version = "0.32", features = ["bundled"] }
-zip = { version = "2", default-features = false, features = ["deflate"] }
-baseet_core = { path = "core" }
-
-[build-dependencies]
-slint-build = "1"
+# مساحة العمل هنا للطبقة المشتركة (core) بس: منها بيتشغّل البناء والاختبارات.
+# واجهة سطح المكتب (src-tauri) والمثبت والمزيل وأداة كلمات المرور حزم مستقلة،
+# ليها ملف قفل خاص بيها، وبتتبني بـ--manifest-path زي ما الـworkflows بتعمل.
+[workspace]
+members = ["core"]
+exclude = ["src-tauri", "installer", "uninstaller", "tools/sahl_passwords"]
+resolver = "2"

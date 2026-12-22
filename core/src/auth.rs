@@ -18,13 +18,13 @@ const K: [u32; 64] = [
 const ROUNDS: usize = 1500;
 
 // قواعد كلمة المرور: ٦ خانات بالكتير، وحروف وأرقام إنجليزي بس.
-pub const PW_MAX: usize = 6;
+pub const PW_MAX: usize = 20;
 
 // بترجع رسالة الخطأ لو كلمة المرور مش مطابقة للقواعد. بتتفحص زي ما اتكتبت
 // بالظبط (مفيش trim): المسافة والرمز بيخلّوها مرفوضة، مش بيتشالوا في الخفا.
 pub fn check_password(password: &str) -> Result<(), String> {
     if password.chars().count() > PW_MAX {
-        return Err("كلمة المرور ٦ خانات كحد أقصى".to_string());
+        return Err("كلمة المرور ٢٠ خانة كحد أقصى".to_string());
     }
     if !password.chars().all(|c| c.is_ascii_alphanumeric()) {
         return Err("كلمة المرور حروف وأرقام إنجليزية فقط".to_string());
@@ -167,4 +167,69 @@ pub fn verify_password(stored: &str, password: &str) -> bool {
         diff |= a[i] ^ b[i];
     }
     diff == 0
+}
+
+// ====================== الدور: مدير أو عرض ======================
+// الحماية هنا في طبقة البيانات، مش في الشاشة بس: أي أمر بيعدّل لازم يعدّي على
+// require_admin قبل ما يلمس أي حاجة، حتى لو اتنادى من بره الواجهة.
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Role {
+    Admin,
+    Viewer,
+}
+
+impl Role {
+    pub fn parse(s: &str) -> Option<Role> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            ROLE_ADMIN_NAME => Some(Role::Admin),
+            ROLE_VIEWER_NAME => Some(Role::Viewer),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Role::Admin => ROLE_ADMIN_NAME,
+            Role::Viewer => ROLE_VIEWER_NAME,
+        }
+    }
+}
+
+const ROLE_ADMIN_NAME: &str = "admin";
+const ROLE_VIEWER_NAME: &str = "viewer";
+
+pub const DENIED_VIEWER: &str = "حساب عرض — الشاشات للقراءة فقط";
+pub const DENIED_NO_LOGIN: &str = "سجّل الدخول بحساب المدير أولًا";
+
+/// بوابة أي أمر بيغيّر بيانات أو بيصدّر ملفات: المدير بس.
+pub fn require_admin(role: Option<Role>) -> Result<(), String> {
+    match role {
+        Some(Role::Admin) => Ok(()),
+        Some(Role::Viewer) => Err(DENIED_VIEWER.to_string()),
+        None => Err(DENIED_NO_LOGIN.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod role_tests {
+    use super::*;
+
+    #[test]
+    fn admin_passes_and_viewer_is_refused() {
+        assert!(require_admin(Some(Role::Admin)).is_ok());
+        assert_eq!(require_admin(Some(Role::Viewer)), Err(DENIED_VIEWER.to_string()));
+        assert_eq!(require_admin(None), Err(DENIED_NO_LOGIN.to_string()));
+    }
+
+    #[test]
+    fn role_parsing_is_exact() {
+        assert_eq!(Role::parse("admin"), Some(Role::Admin));
+        assert_eq!(Role::parse("viewer"), Some(Role::Viewer));
+        assert_eq!(Role::parse(" ADMIN "), Some(Role::Admin));
+        assert_eq!(Role::parse("owner"), None);
+        assert_eq!(Role::parse(""), None);
+        assert_eq!(Role::Admin.as_str(), "admin");
+        assert_eq!(Role::Viewer.as_str(), "viewer");
+    }
 }

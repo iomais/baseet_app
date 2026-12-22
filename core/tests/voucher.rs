@@ -72,7 +72,8 @@ fn receipt_voucher_adds_to_treasury_and_settles_account() {
     let st = account_statement(&db, 1, 11, "2026-12-01", "2026-12-31").unwrap();
     let line = st.rows.iter().find(|r| r.movement.contains("سند قبض")).expect("سطر السند في كشف الحساب");
     assert_eq!(line.credit, "400");
-    assert_eq!(line.debit, "");
+    // خانة مدين الفاضية بتظهر «0» زي عمود الرصيد (قرار مقصود: كل خلايا الكشف فيها رقم)
+    assert_eq!(line.debit, "0");
     assert!(line.movement.contains("سند قبض رقم 1 — إلى خزينة درج النقدية"));
     assert_eq!(st.balance, 600.0);
 }
