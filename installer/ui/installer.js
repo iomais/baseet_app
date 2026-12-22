@@ -83,9 +83,7 @@ async function dragOut() {
 function wireDrag() {
   const icon = el('install-icon');
   const folder = el('install-apps');
-  // مسار النسخة المحمولة: بيتفك من الحزمة مرة واحدة أول ما النافذة تفتح
-  portablePathOnce();
-
+  // ملاحظة: مفيش أي فك للحزمة وقت الفتح — بيتفك أول ما يبدأ سحب فعلًا (dragOut)
   // سحب حقيقي بنظام التشغيل: WebView2 مش بيعمل ملف من DownloadURL (اتجرب على ويندوز
   // ومفيش حاجة بتتنسخ)، فبنستخدم إضافة drag (CrabNebula) اللي بتنادي DoDragDrop
   // بـCF_HDROP — يعني ويندوز نفسه هو اللي بينقل الملف لسطح المكتب أو أي فولدر.
@@ -244,3 +242,8 @@ wireWindowButtons();
 loadDragIcon();
 wireDrag();
 checkInstalled();
+
+// أول ما الصفحة ترسم: بنبلغ البرنامج عشان حرس الفتح ميطّلعش رسالة غلط
+requestAnimationFrame(() => {
+  invoke('frontend_ready').catch(() => {});
+});
