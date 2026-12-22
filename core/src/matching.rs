@@ -171,7 +171,7 @@ pub struct MatchingCounts {
 
 pub fn parse_file(text: &str) -> Result<MatchingFile, String> {
     serde_json::from_str(text)
-        .map_err(|_| "الملف ليس ملف matching المتوقع (hesabat_data.json)".to_string())
+        .map_err(|_| "الملف ليس ملف الحسابات الخارجي المتوقع (hesabat_data.json)".to_string())
 }
 
 // ====================== أدوات ======================

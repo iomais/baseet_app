@@ -466,8 +466,8 @@ fn recon_remove(state: State<AppState>, grp: u8, index: usize) -> Result<ReconVi
 fn matching_open(state: State<AppState>) -> Result<Option<baseet_core::matching::ImportPreview>, String> {
     let Some(path) = with_dir(
         rfd::FileDialog::new()
-            .set_title("استيراد من matching")
-            .add_filter("ملف matching", &["json"]),
+            .set_title("استيراد من ملف الحسابات الخارجي")
+            .add_filter("ملف الحسابات الخارجي", &["json"]),
         false,
     )
     .pick_file()

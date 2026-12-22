@@ -153,12 +153,6 @@ function openOpeningDialog(prev) {
   addMeta('لن تُنشأ أي فواتير');
   content.appendChild(meta);
 
-  const hint = document.createElement('div');
-  hint.className = 'imp-hint';
-  hint.textContent =
-    'تُقرأ الحيوانات من الملف (المشتريات − الذبح). الرز والمصاحف غير موجودين في matching، فأدخل كميتها بنفسك. أرصدة الخزائن من صفحة الملخص، ولكل بند أن تغيّر الخزينة التي سيُسجَّل عليها.';
-  content.appendChild(hint);
-
   const { tbody } = impTable([
     { text: 'النوع', cls: '' },
     { text: 'الكمية', cls: 'imp-num' },
@@ -185,9 +179,7 @@ function openOpeningDialog(prev) {
     inputs.push({ r, inp });
     const tdFlag = document.createElement('td');
     tdFlag.className = r.manual ? 'imp-inv' : '';
-    tdFlag.textContent = r.manual
-      ? 'غير موجود في matching — أدخلها بنفسك'
-      : (r.existing ? 'من الملف — موجود' : 'من الملف — سيُضاف');
+    if (!r.manual) tdFlag.textContent = r.existing ? 'من الملف — موجود' : 'من الملف — سيُضاف';
     tr.append(tdName, tdQty, tdFlag);
     tbody.appendChild(tr);
   });
@@ -207,7 +199,7 @@ function openOpeningDialog(prev) {
     t.textContent = 'حساب الرصيد';
     const h = document.createElement('span');
     h.className = 'imp-sect-hint';
-    h.textContent = 'نفس معادلة matching — قارنها بصفحة الملخص';
+    h.textContent = 'نفس معادلة ملف الحسابات الخارجي — قارنها بصفحة الملخص';
     sect.append(t, h);
     content.appendChild(sect);
     const { tbody: partsBody } = impTable([
@@ -242,7 +234,7 @@ function openOpeningDialog(prev) {
   trTitle.textContent = 'أرصدة الخزائن الافتتاحية';
   const trHint = document.createElement('span');
   trHint.className = 'imp-sect-hint';
-  trHint.textContent = 'من صفحة الملخص في matching — غيّر الخزينة إن أردت';
+  trHint.textContent = 'من صفحة الملخص في ملف الحسابات الخارجي — غيّر الخزينة إن أردت';
   trSect.append(trTitle, trHint);
   content.appendChild(trSect);
 
@@ -305,12 +297,6 @@ function openOpeningDialog(prev) {
   refresh();
 
   const confirmBtn = button('تأكيد الرصيد الافتتاحي', 'primary', async () => {
-    // الرز والمصاحف لازم يكتبهم بنفسه (حتى لو صفر) — مش بنفترض عنهم
-    const missing = inputs.filter(({ r, inp }) => r.manual && String(inp.value).trim() === '');
-    if (missing.length) {
-      err.textContent = 'اكتب كمية ' + missing.map(({ r }) => r.label).join(' و') + ' (أدخل 0 إن لم يوجد)';
-      return;
-    }
     const noTr = trInputs.filter(({ t, inp }) => mParse(inp.value) !== 0 && !t.treasury);
     if (noTr.length) {
       err.textContent = 'اختر الخزينة التي سيُسجَّل عليها مبلغ «' + noTr.map(({ t }) => t.label).join('» و«') + '»';
@@ -320,7 +306,7 @@ function openOpeningDialog(prev) {
     try {
       const out = await invoke('matching_commit_opening', {
         path: prev.path || '',
-        opening: inputs.map(({ r, inp }) => ({ kind: r.kind, qty: String(inp.value) })),
+        opening: inputs.map(({ r, inp }) => ({ kind: r.kind, qty: String(inp.value).trim() === '' ? '0' : String(inp.value) })),
         treasury: trInputs.map(({ t, inp }) => ({ key: t.key, amount: String(inp.value), treasury: t.treasury || 0 })),
       });
       closeDialog();
@@ -657,7 +643,7 @@ function openMatchingDialog(prev) {
     noteInput.className = 'imp-note';
     noteInput.value = r.note;
     noteInput.readOnly = true;
-    noteInput.title = 'ملاحظات السطر من matching — قابلة للتحديد';
+    noteInput.title = 'ملاحظات السطر من ملف الحسابات الخارجي — قابلة للتحديد';
     tdNote.appendChild(noteInput);
 
     tr.append(tdOn, tdDate, tdNo, tdWho, tdKind, qty.td, price.td, total.td, tdAcc, tdTre, tdNote);
@@ -815,7 +801,7 @@ function openMatchingDialog(prev) {
   }));
   if (changedDays.length) {
     content.appendChild(
-      impSection('أيام قديمة تغيّرت', 'سُبق استيرادها وتغيّرت أرقامها في matching — حدد إن أردت إضافة الفرق فقط')
+      impSection('أيام قديمة تغيّرت', 'سُبق استيرادها وتغيّرت أرقامها في ملف الحسابات الخارجي — حدد إن أردت إضافة الفرق فقط')
     );
     const ch = impTable([
       { text: 'تعديل', cls: 'c-on' },

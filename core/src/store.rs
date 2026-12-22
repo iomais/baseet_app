@@ -369,7 +369,7 @@ impl Store {
 
         let mut msg = String::from("تم الاستيراد");
         if memory.is_some() {
-            msg.push_str("، وذاكرة الاستيراد من matching اتنسخت معاه");
+            msg.push_str("، وذاكرة الاستيراد من ملف الحسابات الخارجي اتنسخت معاه");
         }
         msg.push_str(&format!("، ونسخة أمان قبل الاستيراد: {}", safety));
         Ok(msg)

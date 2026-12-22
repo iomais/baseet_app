@@ -304,7 +304,7 @@ function renderRow(cfg, item, index) {
       const b = document.createElement('span');
       b.className = 'badge' + (marked ? '' : ' grey');
       b.textContent = marked ? 'رئيسي' : 'افتراضي';
-      b.title = 'الحساب الرئيسي — يسير عليه الاستيراد من matching والفواتير الجديدة';
+      b.title = 'الحساب الرئيسي — يسير عليه الاستيراد من ملف الحسابات الخارجي والفواتير الجديدة';
       row.appendChild(b);
     }
   }
