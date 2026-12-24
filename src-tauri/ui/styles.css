@@ -1663,7 +1663,8 @@ input.bad { border-color: var(--danger); background: var(--danger-soft); }
   background: transparent;
   border-color: transparent;
   box-shadow: none;
-  color: var(--muted);
+  /* لون الترس نفسه (--ink): #23231f في الفاتح و#e7e9ec في الغامق */
+  color: var(--ink);
 }
 #theme-toggle::before {
   content: '';

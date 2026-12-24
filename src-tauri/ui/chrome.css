@@ -88,7 +88,8 @@ html[data-theme="dark"] .topbar #theme-toggle:active { background: rgba(255, 255
 
 /* وزن الأيقونات: الترس أصغر من القمر شوية عشان التلاتة يبانوا مجموعة واحدة */
 .topbar > .gear-wrap > .gear svg { width: 18px; height: 18px; }
-#theme-toggle svg { width: 20px; height: 20px; }
+/* +10% على مقاسها القديم (20px)، عشان تبان بنفس وزن الترس */
+#theme-toggle svg { width: 22px; height: 22px; }
 #undo svg { width: 18px; height: 19.7px; }
 
 /* ================= أزرار النافذة: تصغير / تكبير / إغلاق ================= */
