@@ -16,6 +16,7 @@
     })();
   </script>
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="chrome.css" />
 </head>
 <body class="locked">
   <!-- شاشة الدخول: بتغطي البرنامج كله لحد ما حد يدخل -->
@@ -30,11 +31,14 @@
     </div>
   </div>
 
-  <header class="topbar">
-    <div class="brand">
-      <span class="logo">بسيط</span>
-      <span class="brand-sub">برنامج المحاسبة</span>
+  <!-- الشريط العلوي: بديل شريط النافذة الأصلي (مفيش شريط أصلي خالص).
+       من اليمين: أيقونة البرنامج، فاصل رمادي، التبويبات، أدوات البرنامج،
+       وفي الطرف الشمال أزرار النافذة: تصغير وتكبير وإغلاق. -->
+  <header class="topbar" id="titlebar">
+    <div class="title-brand">
+      <img class="title-ico" src="app-icon.png" alt="" draggable="false" />
     </div>
+    <span class="title-sep" aria-hidden="true"></span>
     <nav class="tabs">
       <button class="tab active" data-tab="0">البيانات الأساسية</button>
       <button class="tab" data-tab="1">فاتورة الشراء</button>
@@ -58,6 +62,11 @@
       <span class="undo-tip" id="undo-tip" hidden></span>
     </span>
     <span class="gear-wrap"><button class="btn-ghost sm gear" id="settings" title="إعدادات" aria-label="إعدادات"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></span>
+    <div class="winbtns">
+      <button class="wbtn" id="win-min" type="button" title="تصغير" aria-label="تصغير"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5.5h10" stroke="currentColor" stroke-width="1"/></svg></button>
+      <button class="wbtn" id="win-max" type="button" title="تكبير" aria-label="تكبير"><svg class="ico-max" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect x="0.5" y="0.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1"/></svg><svg class="ico-restore" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect x="0.5" y="2.5" width="7" height="7" fill="none" stroke="currentColor" stroke-width="1"/><path d="M2.6 2.4V1.5a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-.9" fill="none" stroke="currentColor" stroke-width="1"/></svg></button>
+      <button class="wbtn close" id="win-close" type="button" title="إغلاق" aria-label="إغلاق"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M0.5 0.5l9 9M9.5 0.5l-9 9" stroke="currentColor" stroke-width="1"/></svg></button>
+    </div>
   </header>
 
   <main class="page">
@@ -321,5 +330,6 @@
   <script src="settings.js"></script>
   <script src="auth.js"></script>
   <script src="theme.js"></script>
+  <script src="chrome.js"></script>
 </body>
 </html>

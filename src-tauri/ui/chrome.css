@@ -1,0 +1,117 @@
+/* ================= شريط النافذة الخاص بالبرنامج ================= */
+/* النافذة بقت من غير شريط نافذة أصلي (decorations: false في tauri.conf.json)،
+   والشريط ده بيمسك مكانه: أيقونة البرنامج يمين، بعدها فاصل رمادي، التبويبات،
+   أدوات البرنامج (الوضع الليلي والتراجع والإعدادات)، وأزرار النافذة في الطرف
+   الشمال. السحب والدبل كليك للتكبير وحدود الحجم في chrome.js. */
+
+.topbar {
+  --bar-h: 48px;
+  --btn-h-ratio: 0.62;
+  height: 48px;
+  min-height: 48px;
+  padding: 0;
+  gap: 0;
+  align-items: stretch;
+  user-select: none;
+  -webkit-user-select: none;
+  /* من غير شريط أصلي، البرنامج هو اللي بيحدد إطار النافذة */
+  border-top: 1px solid var(--border);
+}
+
+/* أيقونة البرنامج في الطرف اليمين: لوحدها، من غير اسم */
+.title-brand {
+  display: flex;
+  align-items: center;
+  padding-inline-start: 12px;
+  padding-inline-end: 2px;
+}
+.title-ico {
+  width: 30px;
+  height: 30px;
+  display: block;
+  pointer-events: none;
+}
+
+/* الفاصل الرمادي بين الأيقونة وأول تبويب */
+.title-sep {
+  width: 1px;
+  height: 22px;
+  align-self: center;
+  background: var(--title-sep);
+  margin-inline: 2px 4px;
+}
+:root { --title-sep: #cbc7ba; }
+html[data-theme="dark"] { --title-sep: #3c444c; }
+
+/* التبويبات: نفس الشكل، بس أقرب للأيقونة وبمساحة أطول شوية للسطر */
+.topbar .tabs {
+  margin-inline-start: 8px;
+  margin-inline-end: auto;
+  gap: 2px;
+  align-items: stretch;
+}
+.topbar .tab { padding: 14px 13px 10px; }
+
+/* أدوات البرنامج: بنفس ارتفاع الشريط الجديد */
+.topbar .theme-wrap,
+.topbar .undo-wrap,
+.topbar .gear-wrap { align-self: center; }
+
+/* وزن الأيقونات: الترس أصغر من القمر شوية عشان التلاتة يبانوا مجموعة واحدة */
+.topbar > .gear-wrap > .gear svg { width: 18px; height: 18px; }
+#theme-toggle svg { width: 20px; height: 20px; }
+#undo svg { width: 18px; height: 19.7px; }
+
+/* ================= أزرار النافذة: تصغير / تكبير / إغلاق ================= */
+.winbtns {
+  display: flex;
+  align-self: stretch;
+  border-inline-start: 1px solid var(--border);
+  margin-inline-start: 4px;
+}
+.wbtn {
+  width: 46px;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  transition: background-color .09s linear, color .09s linear;
+}
+.wbtn svg { display: block; }
+.wbtn:hover { background: rgba(0, 0, 0, .07); }
+.wbtn:active { background: rgba(0, 0, 0, .12); }
+html[data-theme="dark"] .wbtn:hover { background: rgba(255, 255, 255, .08); }
+html[data-theme="dark"] .wbtn:active { background: rgba(255, 255, 255, .13); }
+.wbtn.close:hover { background: #c42b1c; color: #fff; }
+.wbtn.close:active { background: #b0261a; color: #fff; }
+.wbtn:focus-visible { outline: 2px solid var(--green); outline-offset: -4px; }
+
+/* التكبير والاستعادة: أيقونة واحدة بس بتظهر حسب حالة النافذة */
+.wbtn .ico-restore { display: none; }
+body.maximized .wbtn .ico-max { display: none; }
+body.maximized .wbtn .ico-restore { display: block; }
+
+/* ================= حدود تغيير الحجم ================= */
+/* شريط النافذة الأصلي هو اللي كان بيدي حدود السحب للحجم؛ من غيره الحواف دي
+   شفافة وفوق المحتوى، وبتنادي startResizeDragging من chrome.js.
+   فوق شاشة الدخول (9000) وتحت الدايلوجات (9500) عشان الدايلوج ما يتغطاش. */
+.resize-edge {
+  position: fixed;
+  z-index: 9100;
+}
+.re-n, .re-s { left: 0; right: 0; height: 5px; cursor: ns-resize; }
+.re-n { top: 0; }
+.re-s { bottom: 0; }
+.re-w, .re-e { top: 0; bottom: 0; width: 5px; cursor: ew-resize; }
+.re-w { left: 0; }
+.re-e { right: 0; }
+.re-nw, .re-ne, .re-sw, .re-se { width: 12px; height: 12px; }
+.re-nw { top: 0; left: 0; cursor: nwse-resize; }
+.re-se { bottom: 0; right: 0; cursor: nwse-resize; }
+.re-ne { top: 0; right: 0; cursor: nesw-resize; }
+.re-sw { bottom: 0; left: 0; cursor: nesw-resize; }
