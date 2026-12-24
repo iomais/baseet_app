@@ -52,10 +52,39 @@ html[data-theme="dark"] { --title-sep: #3c444c; }
 }
 .topbar .tab { padding: 14px 13px 10px; }
 
-/* أدوات البرنامج: بنفس ارتفاع الشريط الجديد */
+/* أدوات البرنامج: خلية بارتفاع الشريط كله، زي أزرار النافذة بالظبط —
+   من غير حدود ومن غير تدوير، والخلفية على الخلية نفسها. */
 .topbar .theme-wrap,
 .topbar .undo-wrap,
-.topbar .gear-wrap { align-self: center; }
+.topbar .gear-wrap { align-self: stretch; height: 100%; }
+.topbar #theme-toggle,
+.topbar #undo,
+.topbar > .gear-wrap > .gear {
+  height: 100%;
+  width: 46px;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+}
+/* الخلفية بقت على الخلية، فمفيش لازمة للخلفية المزوّدة اللي كانت حوالين الأيقونة */
+.topbar > .gear-wrap > .gear::before,
+.topbar #undo::before,
+.topbar #theme-toggle::before { display: none; }
+.topbar > .gear-wrap > .gear:hover,
+.topbar > .gear-wrap > .gear:active,
+.topbar #undo:hover:not(:disabled),
+.topbar #undo:active:not(:disabled),
+.topbar #theme-toggle:hover,
+.topbar #theme-toggle:active { background: rgba(0, 0, 0, .07); }
+html[data-theme="dark"] .topbar > .gear-wrap > .gear:hover,
+html[data-theme="dark"] .topbar > .gear-wrap > .gear:active,
+html[data-theme="dark"] .topbar #undo:hover:not(:disabled),
+html[data-theme="dark"] .topbar #undo:active:not(:disabled),
+html[data-theme="dark"] .topbar #theme-toggle:hover,
+html[data-theme="dark"] .topbar #theme-toggle:active { background: rgba(255, 255, 255, .08); }
 
 /* وزن الأيقونات: الترس أصغر من القمر شوية عشان التلاتة يبانوا مجموعة واحدة */
 .topbar > .gear-wrap > .gear svg { width: 18px; height: 18px; }
@@ -67,7 +96,10 @@ html[data-theme="dark"] { --title-sep: #3c444c; }
   display: flex;
   align-self: stretch;
   border-inline-start: 1px solid var(--border);
-  margin-inline-start: 4px;
+  /* كان 4 بكسل فاضلة بين أزرار النافذة والترس؛ اتشالت عشان خلفية الترس
+     تبقى ملاصقة للفاصل — الأيقونات التلاتة اتحركت ناحية الفاصل،
+     وأزرار النافذة والفاصل ما اتحركوش. */
+  margin-inline-start: 0;
 }
 .wbtn {
   width: 46px;

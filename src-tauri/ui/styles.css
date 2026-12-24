@@ -1783,7 +1783,12 @@ html.login-win .resize-edge { display: none; }
   display: flex;
   flex-direction: column;
   overflow-y: auto;
+  /* السكرول بار مش بيظهر أبدًا: عرضه صفر. المحتوى بيفضل قابل للتمرير لو احتاج،
+     بس مفيش شريط بيتقفل ويفتح مع الكيبورد ولا بيزحّ المحتوى ولا بكسل. */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
+.login-col::-webkit-scrollbar { width: 0; height: 0; }
 .login-col .login-brand { text-align: center; }
 .login-col .login-rule { margin: 16px 0 18px; }
 .login-col .login-title { margin-bottom: 14px; }
