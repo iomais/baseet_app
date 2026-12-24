@@ -1743,46 +1743,76 @@ select,
 .imp-table select { padding: 6px 11px 6px 21px; }
 .subs-add select.person-pick { padding: 5px 10px 5px 22px; }
 
-/* ===== شاشة الدخول =====
-   بتغطي البرنامج كله لحد ما حد يدخل. النصوص والأحجام زي الموك أب المعتمد. */
+/* ===== نافذة الدخول =====
+   نافذة صغيرة من غير إطار، بنفس بناء نافذة التثبيت بالحرف:
+   حواليها 26 بكسل شفافة (هي اللي بتخفي الحدود اللي ويندوز بيرسمها)،
+   والبطاقة هي النافذة نفسها: 430×444، شادو المثبت عليها، من غير أي حدود.
+   الكيبورد بيفتح فالنافذة بتطول 160 (496 → 656) من تحت والباقي كله ثابت. */
 .login-screen {
   position: fixed;
   inset: 0;
   z-index: 9000;
   background: var(--bg);
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 .login-screen[hidden] { display: none; }
-.login-card {
-  position: relative;
-  width: 430px;
+/* نافذة الدخول شفافة من حواليها، فالصفحة كلها شفافة */
+html.login-win,
+html.login-win body,
+html.login-win .login-screen { background: transparent; }
+html.login-win body { overflow: hidden; }
+/* حدود تغيير الحجم بتاعت النافذة الرئيسية ملهاش لازمة هنا (النافذة مش بتتكبر بالسحب) */
+html.login-win .resize-edge { display: none; }
+
+/* البطاقة = النافذة: 430×444 وحواليها 26 من كل ناحية */
+.login-box {
+  position: absolute;
+  inset: 26px;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  box-shadow: 0 10px 30px rgba(34, 49, 43, .08);
-  padding: 26px 30px 20px;
+  border-radius: 10px;
+  box-shadow: 0 10px 26px rgba(4, 18, 12, .34), 0 2px 6px rgba(4, 18, 12, .18);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
-/* X على ركن البطاقة: نصه جوه ونصه بره */
+/* شريط السحب: 44 زي المثبت، وفاضي زي المثبت */
+.login-bar { height: 44px; flex: 0 0 44px; }
+.login-col {
+  flex: 1;
+  min-height: 0;
+  padding: 0 30px 24px;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+.login-col .login-brand { text-align: center; }
+.login-col .login-rule { margin: 16px 0 18px; }
+.login-col .login-title { margin-bottom: 14px; }
+.login-col .login-actions { margin-top: 16px; }
+
+/* X على كورنر البطاقة، بنفس قواعد المثبت: 34 بكسل، 9 من فوق و9 من اليمين،
+   فمركزها بالظبط على كورنر البطاقة (26,26) — ربعها جوه وتلات تربعها بره */
 .login-x {
   position: absolute;
-  top: -17px;
-  right: -17px;
+  top: 9px;
+  right: 9px;
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: var(--surface);
-  border: 1px solid var(--soft-line);
+  background: #fff;
+  border: 1px solid #d8d3c4;
   box-shadow: 0 5px 14px rgba(34, 49, 43, .20);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--muted);
+  color: #6f6a5e;
   padding: 0;
   cursor: pointer;
+  z-index: 20;
 }
-.login-x:hover { background: var(--danger-soft); border-color: var(--danger-line); color: var(--danger); }
+.login-x:hover { background: #fbeae7; border-color: #e7c4bd; color: var(--danger); }
+/* المثبت مالوش وضع ليلي؛ في الغامق بناخد ألوان البرنامج الغامقة بس */
+html[data-theme="dark"] .login-x { background: var(--surface); border-color: var(--soft-line); color: var(--muted); }
+html[data-theme="dark"] .login-x:hover { background: var(--danger-soft); border-color: var(--danger-line); color: var(--danger); }
 .login-brand { text-align: center; margin-bottom: 6px; }
 .login-logo { font-size: 34px; font-weight: 800; color: var(--green); letter-spacing: -.5px; }
 .login-sub { display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px; }

@@ -11,7 +11,7 @@ use baseet_core::recon::ReconView;
 use baseet_core::accounts::{AccountStmt, AccountView};
 use baseet_core::store::{ItemInfoDto, ListsDto, StatementDto, StockViewDto, Store, TxDefaults};
 use baseet_core::treasury::{EpOption, TxDto, VoucherDto, VoucherOptions};
-use tauri::{Manager, State};
+use tauri::{Emitter, Manager, State};
 
 struct AppState(Mutex<Store>, Mutex<Option<Role>>);
 
@@ -857,6 +857,72 @@ fn auth_login(state: State<AppState>, account: String, password: String) -> Resu
     Ok(role.as_str().to_string())
 }
 
+// الدور اللي دخل بيه المستخدم. نافذة الدخول هي اللي بتسجّله، والنافذة الرئيسية
+// بتسأل عليه أول ما تفتح عشان تعرف تبدأ على طول من غير شاشة دخول تانية.
+#[tauri::command]
+fn auth_role(state: State<AppState>) -> Option<String> {
+    current_role(&state).map(|r| r.as_str().to_string())
+}
+
+// مقاسات نافذة الدخول: البطاقة 430×444 وحواليها 26 بكسل شفافة زي نافذة التثبيت،
+// والكيبورد بيزوّد 160 (150 كيبورد + 10 مسافة). 496 = 444 + 52.
+const LOGIN_MIN_H: f64 = 496.0;
+
+// نافذة الدخول خلصت: النافذة الرئيسية تظهر ونافذة الدخول تتقفل.
+// destroy مش close: close بيعدي على onCloseRequested اللي في الواجهة، والواجهة
+// هناك شايفاها «إغلاق البرنامج» فتقفل البرنامج كله.
+#[tauri::command]
+fn login_done(app: tauri::AppHandle) {
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = main.show();
+        let _ = main.set_focus();
+    }
+    // النافذة الرئيسية بتقرا الدور بنفسها؛ الرسالة دي بس بتقولها «افتح»
+    let _ = app.emit_to("main", "baseet-login", ());
+    if let Some(login) = app.get_webview_window("login") {
+        let _ = login.destroy();
+    }
+}
+
+// طول نافذة الدخول. الشاشات التلاتة (الدخول، أول تشغيل، البرنامج مقفول) مش بنفس
+// الطول، فالنافذة بتاخد طول المحتوى بالظبط — والدخول نفسه 496 زي الموك أب.
+// الكيبورد بيفتح فالنافذة تطول 160 من تحت، والحركة ١٨ خطوة × ١٠ مللي = ١٨٠ مللي.
+#[tauri::command]
+fn login_height(app: tauri::AppHandle, height: f64, animate: bool) {
+    let Some(win) = app.get_webview_window("login") else {
+        return;
+    };
+    let target = height.max(LOGIN_MIN_H);
+    std::thread::spawn(move || {
+        let scale = win.scale_factor().unwrap_or(1.0);
+        let (width, from) = match win.inner_size() {
+            Ok(s) => {
+                let l = s.to_logical::<f64>(scale);
+                (l.width, l.height)
+            }
+            Err(_) => (482.0, LOGIN_MIN_H),
+        };
+        // تغيير فوري (شاشة أطول من غير حركة) أو حركة قصيرة
+        if !animate || (from - target).abs() < 1.0 {
+            let _ = win.set_size(tauri::LogicalSize::new(width, target));
+            return;
+        }
+        let steps = 18;
+        for i in 1..=steps {
+            let t = i as f64 / steps as f64;
+            // نفس إحساس الحركة اللي في الكيبورد: ease، من غير ارتداد
+            let e = if t < 0.5 {
+                2.0 * t * t
+            } else {
+                1.0 - (-2.0 * t + 2.0).powi(2) / 2.0
+            };
+            let h = from + (target - from) * e;
+            let _ = win.set_size(tauri::LogicalSize::new(width, h));
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+    });
+}
+
 #[derive(serde::Serialize)]
 struct SessionStateDto {
     work: bool,
@@ -1095,7 +1161,10 @@ fn main() {
         // قفل النافذة (X فوق أو Alt+F4) قبل ما البرنامج يخرج
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { .. } = event {
-                close_db_now(window.app_handle());
+                // نافذة الدخول بتتقفل لوحدها بعد الدخول؛ القاعدة بتتقفل مع الرئيسية بس
+                if window.label() == "main" {
+                    close_db_now(window.app_handle());
+                }
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -1112,7 +1181,8 @@ fn main() {
             matching_open, matching_commit, matching_commit_opening, matching_service_item,
             names_export, names_import, reset_state, db_reset, update_run,
             backup_status, export_account_xlsx, app_version,
-            auth_state, auth_setup, auth_login, auth_set_password, open_keyboard, app_close,
+            auth_state, auth_setup, auth_login, auth_set_password, auth_role,
+            login_done, login_height, open_keyboard, app_close,
             session_state, session_rollback,
             settings_view,
             theme_set

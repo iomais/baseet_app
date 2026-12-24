@@ -5,6 +5,10 @@
 
 let VIEWER = false;
 
+// شاشة الدخول بقت نافذة صغيرة لوحدها. النافذة الرئيسية مش بتعرض شاشة دخول خالص،
+// وبعد الدخول نافذة الدخول بتقفل والنافذة الرئيسية هي اللي بتفتح.
+const LOGIN_WIN = document.documentElement.classList.contains('login-win');
+
 // كل الأوامر اللي بتغيّر بيانات أو بتصدّر ملفات: حساب العرض ممنوع منها.
 // المفتاح هنا واحد لكل البرنامج، فأي زرار أو صف أو اختصار بيحاول يغيّر حاجة
 // بيترفض حتى لو كان مخفي بالـ CSS.
@@ -199,12 +203,34 @@ function oskWire(box, target) {
   return box;
 }
 
-// فتح/قفل الكيبورد. البطاقة في وسط الشاشة، فبما إن الكيبورد جواها البطاقة
-// بتطلع لفوق لوحدها والاتنين بيفضلوا في النص.
+// ====================== طول نافذة الدخول ======================
+// النافذة بتاخد طول المحتوى بالظبط: شاشة الدخول 496 (زي الموك أب)، وشاشة أول
+// تشغيل وشاشة «البرنامج مقفول» أطول على قد محتواهم. والكيبورد بيزوّد 160.
+const LOGIN_OSK_H = 160;
+let loginBase = 496;
+
+function loginHeight(height, animate) {
+  if (!LOGIN_WIN) return;
+  tauriInvoke('login_height', { height: height, animate: !!animate }).catch(() => {});
+}
+
+// بنقيس والمحتوى مقفول (الكيبورد لو مفتوح بيتشال من الحساب) عشان الأساس يثبت
+function loginMeasure() {
+  if (!LOGIN_WIN) return;
+  const col = document.querySelector('.login-col');
+  if (!col) return;
+  const osk = col.querySelector('.osk.open');
+  const extra = osk ? osk.offsetHeight + 10 : 0;
+  loginBase = Math.max(496, Math.ceil(52 + 44 + col.scrollHeight - extra));
+  loginHeight(loginBase + (osk ? LOGIN_OSK_H : 0), false);
+}
+
+// فتح/قفل الكيبورد: النافذة تطول معاه وتقصر بنفس الحركة (180 مللي)
 function oskToggle(box, btn) {
   const open = !box.classList.contains('open');
   box.classList.toggle('open', open);
   if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  loginHeight(loginBase + (open ? LOGIN_OSK_H : 0), true);
   return open;
 }
 
@@ -286,6 +312,7 @@ function renderLogin(st) {
     if (free) {
       osk.classList.remove('open');
       kbBtn.setAttribute('aria-expanded', 'false');
+      requestAnimationFrame(loginMeasure);
       pw.value = '';
       loginError('');
       el('login-go').focus();
@@ -295,6 +322,7 @@ function renderLogin(st) {
   };
   acc.addEventListener('change', syncAccount);
   syncAccount();
+  requestAnimationFrame(loginMeasure);
 }
 
 function renderSetup(withData) {
@@ -374,6 +402,10 @@ function renderSetup(withData) {
       await tauriInvoke('auth_setup', { password: a.value });
       // بعد ما كلمة المرور اتعيّنت، الدخول بيتم بالحساب المدير عشان الجلسة تتسجّل في البرنامج
       const role = await tauriInvoke('auth_login', { account: 'admin', password: a.value });
+      if (LOGIN_WIN) {
+        await tauriInvoke('login_done');
+        return;
+      }
       await enterApp(role);
     } catch (e) {
       loginError(typeof e === 'string' ? e : (e && e.message) || 'تعذّر حفظ كلمة المرور');
@@ -386,6 +418,7 @@ function renderSetup(withData) {
     });
   });
   a.focus();
+  requestAnimationFrame(loginMeasure);
 }
 
 // البيانات موجودة وكلمة المرور ضايعة: البرنامج يقفل، مش يعمل كلمة مرور جديدة
@@ -398,6 +431,7 @@ function renderRefused() {
     <button class="login-btn wide" id="refuse-close" type="button">إغلاق</button>
   `);
   el('refuse-close').addEventListener('click', () => requestClose());
+  requestAnimationFrame(loginMeasure);
 }
 
 // ====================== الدخول ======================
@@ -409,6 +443,11 @@ async function doLogin() {
   const password = el('login-pw').value;
   try {
     const role = await tauriInvoke('auth_login', { account, password });
+    // نافذة الدخول بتقول للبرنامج يفتح نافذته الرئيسية وتقفل هي
+    if (LOGIN_WIN) {
+      await tauriInvoke('login_done');
+      return;
+    }
     await enterApp(role);
   } catch (e) {
     // لو الخانة كانت مخفية (حساب من غير كلمة مرور) نرجّعها عشان يكتب
@@ -435,11 +474,39 @@ async function enterApp(role) {
 // ====================== البداية ======================
 
 el('login-x').addEventListener('click', () => requestClose());
-// بطاقة الدخول تتسحب من هيدر «بسيط / برنامج المحاسبة»
-makeWindowDraggable(document.querySelector('.login-card'), document.querySelector('.login-brand'));
+
+// النافذة الرئيسية: شاشة الدخول بقت نافذة لوحدها، فمفيش شاشة دخول هنا خالص.
+// بنسأل بس: فيه حد داخل؟ لو أيوه نفتح البرنامج على طول، ولو لأ بنستنى إشارة
+// نافذة الدخول (baseet-login) — ومعاها بنسأل تاني مع أي تركيز للنافذة كضمان.
+async function sessionReady() {
+  if (!document.body.classList.contains('locked')) return;
+  let role = null;
+  try {
+    role = await tauriInvoke('auth_role');
+  } catch (e) {
+    role = null;
+  }
+  if (role) await enterApp(role);
+}
+
+function watchLoginWindow() {
+  sessionReady();
+  const api = window.__TAURI__;
+  if (api && api.event && api.event.listen) {
+    api.event.listen('baseet-login', sessionReady).catch(() => {});
+  }
+  window.addEventListener('focus', sessionReady);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) sessionReady();
+  });
+}
 
 (async function loginStart() {
   document.body.classList.add('locked');
+  if (!LOGIN_WIN) {
+    watchLoginWindow();
+    return;
+  }
   el('login-screen').hidden = false;
   let st;
   try {

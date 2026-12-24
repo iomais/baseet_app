@@ -72,8 +72,8 @@
   bindDrag(document.getElementById('titlebar'),
     'button, a, input, select, textarea, label, .tab, .wbtn');
 
-  // شاشة الدخول بتغطي البرنامج كله، فخلفيتها هي اللي بتسحب النافذة
-  bindDrag(document.getElementById('login-screen'), '.login-card, button, input');
+  // نافذة الدخول: البطاقة كلها بتسحب النافذة ما عدا الخانات والأزرار
+  bindDrag(document.getElementById('login-screen'), 'button, a, input, select, textarea, label');
 
   // ---------- أزرار النافذة ----------
   const btnMin = document.getElementById('win-min');

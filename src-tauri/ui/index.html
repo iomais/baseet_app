@@ -4,31 +4,46 @@
   <meta charset="utf-8" />
   <title>برنامج المحاسبة</title>
   <!-- الوضع الليلي بيتطبق قبل أول رسم: القيمة المحفوظة من آخر مرة (نسخة سريعة
-       من الإعدادات) عشان مفيش وميض فاتح، وبعد الفتح بتتظبط من ملف الإعدادات -->
+       من الإعدادات) عشان مفيش وميض فاتح، وبعد الفتح بتتظبط من ملف الإعدادات.
+       نافذة الدخول غير: هي نافذة صغيرة شفافة حواليها، وبتاخد وضع النظام نفسه. -->
   <script>
     (function () {
+      var loginWin = false;
       try {
-        var t = localStorage.getItem('baseet-theme');
-        document.documentElement.dataset.theme = t === 'dark' ? 'dark' : 'light';
-      } catch (e) {
-        document.documentElement.dataset.theme = 'light';
-      }
+        var api = window.__TAURI__ && window.__TAURI__.window;
+        loginWin = !!(api && api.getCurrentWindow && api.getCurrentWindow().label === 'login');
+      } catch (e) {}
+      if (loginWin) document.documentElement.classList.add('login-win');
+      var t = 'light';
+      try {
+        if (loginWin) {
+          t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+        } else {
+          t = localStorage.getItem('baseet-theme') === 'dark' ? 'dark' : 'light';
+        }
+      } catch (e) {}
+      document.documentElement.dataset.theme = t;
     })();
   </script>
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="chrome.css" />
 </head>
 <body class="locked">
-  <!-- شاشة الدخول: بتغطي البرنامج كله لحد ما حد يدخل -->
+  <!-- نافذة الدخول: نافذة صغيرة من غير إطار، بنفس بناء نافذة التثبيت.
+       شريط سحب فاضي فوق، وبطاقة هي النافذة نفسها، وزر الإكس مركزه على كورنرها:
+       ربع الدايرة جوه البطاقة وثلاثة أرباعها بره، في الـ26 بكسل الشفافة حواليها. -->
   <div class="login-screen" id="login-screen" hidden>
-    <div class="login-card">
-      <button class="login-x" id="login-x" type="button" title="إغلاق" aria-label="إغلاق">
-        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 3l8 8M11 3l-8 8"/></svg>
-      </button>
-      <div class="login-brand"><span class="login-logo">بسيط</span><span class="login-sub">برنامج المحاسبة</span></div>
-      <div class="login-rule"></div>
-      <div id="login-body"></div>
+    <div class="login-box">
+      <div class="login-bar"></div>
+      <div class="login-col">
+        <div class="login-brand"><span class="login-logo">بسيط</span><span class="login-sub">برنامج المحاسبة</span></div>
+        <div class="login-rule"></div>
+        <div id="login-body"></div>
+      </div>
     </div>
+    <button class="login-x" id="login-x" type="button" title="إغلاق" aria-label="إغلاق">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 3l8 8M11 3l-8 8"/></svg>
+    </button>
   </div>
 
   <!-- الشريط العلوي: بديل شريط النافذة الأصلي (مفيش شريط أصلي خالص).

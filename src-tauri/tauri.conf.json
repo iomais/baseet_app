@@ -21,6 +21,23 @@
         "shadow": true,
         "dragDropEnabled": false,
         "generalAutofillEnabled": false,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,AutofillServerCommunication",
+        "visible": false
+      },
+      {
+        "label": "login",
+        "title": "بسيط",
+        "width": 482,
+        "height": 496,
+        "resizable": false,
+        "maximizable": false,
+        "minimizable": false,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "center": true,
+        "dragDropEnabled": false,
+        "generalAutofillEnabled": false,
         "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,AutofillServerCommunication"
       }
     ],

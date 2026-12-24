@@ -27,6 +27,21 @@ function applyTheme(theme) {
 }
 
 async function themeInit() {
+  // نافذة الدخول بتاخد وضع النظام (فاتح/غامق) وبتتغير معاه، ومش بتكتب في
+  // الاختيار المحفوظ — الاختيار ده بتاع البرنامج نفسه، بيتظبط من جواه.
+  if (document.documentElement.classList.contains('login-win')) {
+    if (window.matchMedia) {
+      const mq = window.matchMedia('(prefers-color-scheme: dark)');
+      const sync = (dark) => {
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      };
+      if (mq.addEventListener) {
+        mq.addEventListener('change', (e) => sync(e.matches));
+      }
+      sync(mq.matches);
+    }
+    return;
+  }
   const btn = document.getElementById('theme-toggle');
   if (btn) {
     btn.addEventListener('click', async () => {

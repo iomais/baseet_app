@@ -1,9 +1,10 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "الصلاحيات الأساسية للنافذة الرئيسية",
+  "description": "الصلاحيات الأساسية لنافذتي البرنامج: الرئيسية والدخول",
   "windows": [
-    "main"
+    "main",
+    "login"
   ],
   "permissions": [
     "core:default",
@@ -14,6 +15,8 @@
     "core:window:allow-maximize",
     "core:window:allow-unmaximize",
     "core:window:allow-close",
-    "core:window:allow-is-maximized"
+    "core:window:allow-is-maximized",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten"
   ]
 }
