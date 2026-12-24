@@ -1237,8 +1237,17 @@ function makeDraggable(row, opts) {
 // لو النافذة فقدت التركيز في نص سحب، ننضّف السحب والشبح
 window.addEventListener('blur', () => resetDrag());
 
+// الإغلاق بالضغط على الخلفية: بنفتكر مكان بداية الضغط، ونقفل بس لو الضغط
+// بدأ على الخلفية نفسها. من غير كده، أي سحب لتحديد نص بيبدأ جوّه الصندوق
+// وينتهي برّه بيتحسب ضغطة على الخلفية (المتصفح بيبلّغ الضغطة على أقرب أب
+// مشترك بين بداية الضغط ونهايته) فالنافذة كانت بتقفل في نص التحديد.
+let backdropPressStarted = false;
+el('backdrop').addEventListener('mousedown', (e) => {
+  backdropPressStarted = e.target === el('backdrop');
+});
 el('backdrop').addEventListener('click', (e) => {
-  if (e.target === el('backdrop')) closeDialog();
+  if (e.target === el('backdrop') && backdropPressStarted) closeDialog();
+  backdropPressStarted = false;
 });
 
 // ====================== التراجع العام ======================
