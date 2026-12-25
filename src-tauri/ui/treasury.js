@@ -307,6 +307,20 @@ el('tx-transfer').addEventListener('click', () => txTransferDialog(null).catch(s
 
 const VOUCHER_ROLE = { customer: 'عميل', supplier: 'مورد', other: 'حساب' };
 
+// قراءة مبلغ في نافذة السند بنفس قاعدة البرنامج (core/src/text.rs):
+// الفاصلة فاصل آلاف بس — لازم بعدها ٣ أرقام، وأول مجموعة ١..٣ أرقام.
+// أي فاصلة تانية (زي «12,5» أو «١٢،٥») بترجع null، فالرسالة بتظهر بدل ما
+// الرقم يتحول في الخفا. dateDigits بتحوّل الأرقام العربية لإنجليزية الأول.
+function voucherNum(text) {
+  const s = dateDigits(String(text == null ? '' : text)).trim();
+  if (!s || /[،]/.test(s)) return null;
+  const m = /^([+-]?)(\d{1,3}(?:[,٬]\d{3})*|\d+)(?:[.٫](\d+))?$/.exec(s);
+  if (!m) return null;
+  const n = Number(m[2].replace(/[,٬]/g, '') + (m[3] !== undefined ? '.' + m[3] : ''));
+  if (!Number.isFinite(n)) return null;
+  return m[1] === '-' ? -n : n;
+}
+
 // اختيار نقدي / بنك جوه نافذة السند
 function voucherRadio(labelText, options, value) {
   const wrap = document.createElement('div');
@@ -411,13 +425,14 @@ async function voucherDialog(vkind, existing, preset) {
   function allocTotal() {
     let t = 0;
     allocInputs.forEach((inp) => {
-      t += mParse(inp.value) || 0;
+      t += voucherNum(inp.value) || 0;
     });
     return t;
   }
 
   function updateAllocSum() {
-    const amt = mParse(amount.input.value) || 0;
+    const parsed = voucherNum(amount.input.value);
+    const amt = parsed === null ? 0 : parsed;
     const used = allocTotal();
     const rest = amt - used;
     allocSum.textContent = '';
@@ -428,7 +443,7 @@ async function voucherDialog(vkind, existing, preset) {
       return s;
     };
     allocSum.append(
-      sp('المبلغ: ' + mNum(amt)),
+      sp(parsed === null ? 'المبلغ غير صحيح' : 'المبلغ: ' + mNum(amt), parsed === null ? 'over' : ''),
       sp('المخصص: ' + mNum(used)),
       sp(rest >= 0 ? 'الباقي ' + mNum(rest) : 'المخصص أكبر من مبلغ السند', rest >= 0 ? 'rest' : 'over')
     );
@@ -462,7 +477,11 @@ async function voucherDialog(vkind, existing, preset) {
         updateAllocSum();
       });
       inp.addEventListener('blur', () => {
-        inp.value = inp.value.trim() ? mNum(mParse(inp.value)) : '';
+        const raw = inp.value.trim();
+        const v = raw ? voucherNum(raw) : null;
+        // بنعيد تنسيق المبلغ بس لو مفهوم. النص الغلط بيفضل زي ما هو عشان
+        // الحفظ يوقّف ويقول عليه، بدل ما يتحول لرقم تاني في الخفا.
+        inp.value = v === null ? raw : mNum(v);
         inp.classList.toggle('on', !!inp.value);
         updateAllocSum();
       });
@@ -485,7 +504,7 @@ async function voucherDialog(vkind, existing, preset) {
       return;
     }
     try {
-      openList = await invoke('voucher_open_invoices', { account: key, vkind: vkind });
+      openList = await invoke('voucher_open_invoices', { account: key, vkind: vkind, cur: existing ? existing.no : null });
     } catch (e) {
       openList = [];
     }
@@ -529,12 +548,27 @@ async function voucherDialog(vkind, existing, preset) {
     button('إلغاء', '', closeDialog),
     button('حفظ', 'primary', async () => {
       try {
-        // التخصيصات اللي فيها مبلغ بس هي اللي بتتبعت
+        if (voucherNum(amount.input.value) === null) {
+          err.textContent = 'المبلغ غير صحيح. الفاصلة فاصل آلاف بس (مثال: 1,000).';
+          return;
+        }
+        // التخصيصات اللي فيها مبلغ بس هي اللي بتتبعت، وأي مبلغ مش مفهوم بيوقف الحفظ
         const allocs = [];
+        let bad = '';
         allocInputs.forEach((inp, no) => {
-          const v = mParse(inp.value) || 0;
-          if (v > 0) allocs.push({ no: no, amount: inp.value.trim() });
+          const raw = inp.value.trim();
+          if (!raw) return;
+          const v = voucherNum(raw);
+          if (v === null) {
+            bad = raw;
+            return;
+          }
+          if (v > 0) allocs.push({ no: no, amount: raw });
         });
+        if (bad) {
+          err.textContent = 'مبلغ التخصيص غير صحيح: ' + bad + '. الفاصلة فاصل آلاف بس (مثال: 1,000).';
+          return;
+        }
         const msg = await invoke('voucher_save', {
           cur: existing ? existing.no : null,
           vkind: vkind,

@@ -1362,16 +1362,19 @@ impl Store {
         voucher_detail(&self.db, no)
     }
 
-    // الفواتير المفتوحة على الحساب اللي السند يخصص عليها
+    // الفواتير المفتوحة على الحساب اللي السند يخصص عليها.
+    // cur: السند اللي بيتعدّل — بيتحسب من غير تخصيصه هو، وإلا الفاتورة اللي سددها
+    // بالكامل مش هتظهر في جدول التخصيص والسداد بيضيع وقت الحفظ.
     pub fn voucher_open_invoices(
         &self,
         account: &str,
         vkind: u8,
+        cur: Option<u32>,
     ) -> Result<Vec<crate::treasury::OpenInvoice>, String> {
         let Ep::Per(acc, sub) = ep_parse(account).ok_or("اختر الحساب")? else {
             return Err("اختر الحساب من القائمة".into());
         };
-        Ok(crate::treasury::open_invoices(&self.db, acc, sub, vkind))
+        Ok(crate::treasury::open_invoices(&self.db, acc, sub, vkind, cur))
     }
 
     pub fn voucher_save(

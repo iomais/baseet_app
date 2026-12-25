@@ -59,7 +59,7 @@ fn voucher_allocation_survives_closing_and_reopening() {
     // سند قبض 400 مخصص على الفاتورة رقم 1
     save_voucher(&mut db, None, 1, "2026-12-05", 1, 11, 1, "400", "دفعة من العميل", &[(1, "400".to_string())])
         .expect("حفظ السند");
-    assert_eq!(db.person_tx[0].allocs, vec![Alloc { no: 1, amount: 400.0 }]);
+    assert_eq!(db.person_tx[0].allocs, vec![Alloc { no: 1, kind: 1, amount: 400.0 }]);
 
     // الحفظ على ملف، وبعدين قفل نضيف وفتح من جديد (زي ما بيحصل لما البرنامج يتقفل)
     {
@@ -73,12 +73,12 @@ fn voucher_allocation_survives_closing_and_reopening() {
     assert_eq!(back.person_tx.len(), 1, "السند لازم يفضل موجود");
     assert_eq!(
         back.person_tx[0].allocs,
-        vec![Alloc { no: 1, amount: 400.0 }],
+        vec![Alloc { no: 1, kind: 1, amount: 400.0 }],
         "تخصيص السند على الفاتورة لازم يرجع زي ما اتحفظ"
     );
-    assert_eq!(allocated_for(&back, 1), 400.0, "المخصص للفاتورة بعد إعادة الفتح");
+    assert_eq!(allocated_for(&back, 1, 1), 400.0, "المخصص للفاتورة بعد إعادة الفتح");
     // المتبقي على الفاتورة بعد إعادة الفتح = 1000 − 400
-    let open = baseet_core::treasury::open_invoices(&back, 1, 11, 1);
+    let open = baseet_core::treasury::open_invoices(&back, 1, 11, 1, None);
     assert_eq!(open.len(), 1, "الفاتورة لسه مفتوحة");
     assert_eq!(open[0].remaining, 600.0, "المتبقي بعد إعادة الفتح");
     let dto = voucher_detail(&back, 1).expect("بيانات السند");
@@ -93,7 +93,7 @@ fn voucher_allocation_survives_closing_and_reopening() {
     }
     let conn3 = open_db(path.to_str().unwrap()).expect("فتح تالت");
     let again = load_db(&conn3).expect("تحميل تاني");
-    assert_eq!(again.person_tx[0].allocs, vec![Alloc { no: 1, amount: 400.0 }]);
+    assert_eq!(again.person_tx[0].allocs, vec![Alloc { no: 1, kind: 1, amount: 400.0 }]);
 
     let _ = fs::remove_dir_all(path.parent().unwrap());
 }

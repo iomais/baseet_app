@@ -736,22 +736,30 @@ pub struct OpenInvoice {
     pub remaining_text: String,
 }
 
-// كل اللي اتخصّص على فاتورة من كل السندات
-pub fn allocated_for(db: &Db, inv_no: u32) -> f64 {
+// كل اللي اتخصّص على فاتورة من كل السندات.
+// الفاتورة بتتعرف بالنوع والرقم مع بعض: أرقام المبيعات وأرقام المشتريات مستقلة،
+// فمبيعات رقم 1 ومشتريات رقم 1 فاتورتين مختلفين.
+pub fn allocated_for(db: &Db, kind: u8, inv_no: u32) -> f64 {
+    allocated_for_ex(db, kind, inv_no, None)
+}
+
+// نفس الحساب مع تجاهل سند واحد (السند اللي بيتعدّل): بنفحص كأنه اتشال فعلًا
+pub fn allocated_for_ex(db: &Db, kind: u8, inv_no: u32, skip_tx: Option<u32>) -> f64 {
     db.person_tx
         .iter()
+        .filter(|t| skip_tx != Some(t.no))
         .flat_map(|t| t.allocs.iter())
-        .filter(|a| a.no == inv_no)
+        .filter(|a| a.no == inv_no && a.kind == kind)
         .map(|a| a.amount)
         .sum()
 }
 
 // نص السداد اللي بيظهر جنب الفاتورة في كشف الحساب
-pub fn settlement_text(db: &Db, inv_no: u32) -> String {
+pub fn settlement_text(db: &Db, kind: u8, inv_no: u32) -> String {
     let mut parts: Vec<String> = Vec::new();
     for t in &db.person_tx {
         for a in &t.allocs {
-            if a.no != inv_no {
+            if a.no != inv_no || a.kind != kind {
                 continue;
             }
             parts.push(format!(
@@ -767,7 +775,9 @@ pub fn settlement_text(db: &Db, inv_no: u32) -> String {
 
 // الفواتير المفتوحة على الحساب اللي السند يقدر يخصص عليها:
 // سند قبض → فواتير البيع، سند صرف → فواتير الشراء.
-pub fn open_invoices(db: &Db, acc: u32, sub: u32, vkind: u8) -> Vec<OpenInvoice> {
+// skip_tx: السند اللي بيتعدّل — بنحسب المتبقي كأنه اتشال، وإلا الفاتورة اللي
+// السند سددها بالكامل مش بتظهر في جدول التخصيص وقت التعديل والسداد بيضيع.
+pub fn open_invoices(db: &Db, acc: u32, sub: u32, vkind: u8, skip_tx: Option<u32>) -> Vec<OpenInvoice> {
     let want_kind: u8 = if vkind == 1 { 1 } else { 0 };
     let mut out: Vec<OpenInvoice> = Vec::new();
     for inv in &db.invoices {
@@ -783,7 +793,7 @@ pub fn open_invoices(db: &Db, acc: u32, sub: u32, vkind: u8) -> Vec<OpenInvoice>
             continue;
         }
         let total: f64 = inv.lines.iter().map(|l| l.qty * l.price).sum();
-        let remaining = total - allocated_for(db, inv.no);
+        let remaining = total - allocated_for_ex(db, inv.kind, inv.no, skip_tx);
         if remaining <= 0.005 {
             continue;
         }
@@ -883,12 +893,12 @@ pub fn save_voucher(
         .ok_or("اكتب مبلغًا صحيحًا أكبر من صفر")?;
     let ds = d.format("%Y-%m-%d").to_string();
     let notes = notes.trim().to_string();
-    // التعديل: بنشيل الحركة القديمة ونحفظها بنفس رقم الحركة ورقم السند
+    // التعديل: بنحفظ الحركة بنفس رقم الحركة ورقم السند. الحركة القديمة ما بتتشالش
+    // هنا: كل الفحوص تحت لازم تعدي الأول، وإلا رفض واحد كان بيسيب السند متمسوح من
+    // الذاكرة، وأول حفظ بعده بيمسحه من القرص كمان.
     let (no, vno) = match cur {
         Some(n) => {
             let old = db.person_tx.iter().find(|t| t.no == n).map(|t| t.vno).unwrap_or(0);
-            db.person_tx.retain(|t| t.no != n);
-            db.transactions.retain(|t| t.no != n);
             (n, if old > 0 { old } else { next_voucher_no(db, vkind) })
         }
         None => (next_tx_no(db), next_voucher_no(db, vkind)),
@@ -899,7 +909,13 @@ pub fn save_voucher(
     let mut allocs: Vec<Alloc> = Vec::new();
     let mut alloc_total = 0.0f64;
     for (ino, txt) in alloc_list {
-        let a = parse_num(txt).unwrap_or(0.0);
+        let txt = txt.trim();
+        if txt.is_empty() {
+            continue;
+        }
+        // مبلغ مش مفهوم (زي فاصلة في مكان غلط) بيتقال عليه، ما بيتحوّلش لصفر في الخفا
+        let a = parse_num(txt)
+            .ok_or_else(|| format!("مبلغ التخصيص لفاتورة رقم {} غير صحيح", ino))?;
         if a <= 0.0 {
             continue;
         }
@@ -916,11 +932,12 @@ pub fn save_voucher(
         }) else {
             return Err(format!("الفاتورة رقم {} مش مفتوحة على الحساب ده", ino));
         };
-        if allocs.iter().any(|x| x.no == *ino) {
+        if allocs.iter().any(|x| x.no == *ino && x.kind == want_kind) {
             return Err(format!("الفاتورة رقم {} مكرّرة في التخصيص", ino));
         }
         let total: f64 = inv.lines.iter().map(|l| l.qty * l.price).sum();
-        let remaining = total - allocated_for(db, *ino);
+        // المتبقي من غير السند اللي بيتعدّل: هو ده اللي بيتوزّع من جديد
+        let remaining = total - allocated_for_ex(db, want_kind, *ino, cur);
         if a > remaining + 0.005 {
             return Err(format!(
                 "المخصص لفاتورة رقم {} أكبر من المتبقي ({})",
@@ -929,7 +946,7 @@ pub fn save_voucher(
             ));
         }
         alloc_total += a;
-        allocs.push(Alloc { no: *ino, amount: a });
+        allocs.push(Alloc { no: *ino, kind: want_kind, amount: a });
     }
     if alloc_total > amt + 0.005 {
         return Err("مجموع المخصص أكبر من مبلغ السند".into());
@@ -941,6 +958,11 @@ pub fn save_voucher(
         // سند صرف: من الخزينة إلى الحساب
         (0, 0, acc, sub, Some(treasury), None)
     };
+    // كل الفحوص عدّت: دلوقتي بس بنشيل الحركة القديمة ونحط الجديدة
+    if cur.is_some() {
+        db.person_tx.retain(|t| t.no != no);
+        db.transactions.retain(|t| t.no != no);
+    }
     db.person_tx.push(PersonTx {
         no,
         date: ds,

@@ -386,13 +386,15 @@ fn voucher_save(
 }
 
 // الفواتير المفتوحة على الحساب لعرضها في قسم التخصيص
+// cur: السند اللي بيتعدّل (اختياري) — بيتحسب من غير تخصيصه هو
 #[tauri::command]
 fn voucher_open_invoices(
     state: State<AppState>,
     account: String,
     vkind: u8,
+    cur: Option<u32>,
 ) -> Result<Vec<baseet_core::treasury::OpenInvoice>, String> {
-    lock(&state)?.voucher_open_invoices(&account, vkind)
+    lock(&state)?.voucher_open_invoices(&account, vkind, cur)
 }
 
 // ---------- حركة المخزن ----------

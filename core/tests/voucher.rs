@@ -157,8 +157,8 @@ fn db_with_two_invoices() -> Db {
 fn voucher_allocation_reduces_invoice_remaining() {
     let mut db = db_with_customer();
     save_voucher(&mut db, None, 1, "2026-12-05", 1, 11, 1, "700", "", &[(1, "700".into())]).unwrap();
-    assert_eq!(allocated_for(&db, 1), 700.0);
-    let open = open_invoices(&db, 1, 11, 1);
+    assert_eq!(allocated_for(&db, 1, 1), 700.0);
+    let open = open_invoices(&db, 1, 11, 1, None);
     assert_eq!(open.len(), 1);
     assert_eq!(open[0].no, 1);
     assert_eq!(open[0].remaining, 300.0);
@@ -169,8 +169,8 @@ fn voucher_allocation_reduces_invoice_remaining() {
 fn voucher_extra_becomes_prepayment() {
     let mut db = db_with_customer();
     save_voucher(&mut db, None, 1, "2026-12-05", 1, 11, 1, "1200", "", &[(1, "1000".into())]).unwrap();
-    assert_eq!(allocated_for(&db, 1), 1000.0);
-    assert!(open_invoices(&db, 1, 11, 1).is_empty());
+    assert_eq!(allocated_for(&db, 1, 1), 1000.0);
+    assert!(open_invoices(&db, 1, 11, 1, None).is_empty());
     assert_eq!(view(&db).rows[0].balance, -200.0);
 }
 
@@ -190,10 +190,10 @@ fn voucher_allocation_is_validated() {
 fn deleting_voucher_frees_the_allocation() {
     let mut db = db_with_customer();
     save_voucher(&mut db, None, 1, "2026-12-05", 1, 11, 1, "700", "", &[(1, "700".into())]).unwrap();
-    assert_eq!(open_invoices(&db, 1, 11, 1)[0].remaining, 300.0);
+    assert_eq!(open_invoices(&db, 1, 11, 1, None)[0].remaining, 300.0);
     delete_tx(&mut db, 1).unwrap();
-    assert_eq!(open_invoices(&db, 1, 11, 1)[0].remaining, 1000.0);
-    assert_eq!(allocated_for(&db, 1), 0.0);
+    assert_eq!(open_invoices(&db, 1, 11, 1, None)[0].remaining, 1000.0);
+    assert_eq!(allocated_for(&db, 1, 1), 0.0);
 }
 
 #[test]
@@ -215,7 +215,7 @@ fn cash_invoice_cannot_be_allocated_to_a_voucher() {
     db.invoices[0].treasury = Some(1);
 
     // مش بتظهر في «الفواتير المفتوحة» جوه السند
-    assert!(open_invoices(&db, 1, 11, 1).is_empty(), "الفاتورة النقدية مش مفتوحة");
+    assert!(open_invoices(&db, 1, 11, 1, None).is_empty(), "الفاتورة النقدية مش مفتوحة");
 
     // ومحاولة تخصيصها مرفوضة برسالة واضحة، ومفيش أي حركة اتسجلت
     let err = save_voucher(&mut db, None, 1, "2026-12-05", 1, 11, 1, "400", "", &[(1, "400".into())])
@@ -266,7 +266,7 @@ fn root_account_without_subs_appears_in_voucher_options_and_accepts_voucher() {
     assert_eq!(opts.accounts[0].text, "العملاء");
 
     // ٢) الفاتورة المفتوحة بتظهر للسند على الحساب الرئيسي
-    let open = open_invoices(&db, 1, 0, 1);
+    let open = open_invoices(&db, 1, 0, 1, None);
     assert_eq!(open.len(), 1, "فاتورة الحساب الرئيسي ظاهرة");
     assert_eq!(open[0].remaining, 1000.0);
 
@@ -274,8 +274,8 @@ fn root_account_without_subs_appears_in_voucher_options_and_accepts_voucher() {
     let msg = save_voucher(&mut db, None, 1, "2026-12-05", 1, 0, 1, "400", "دفعة", &[(1, "400".into())])
         .expect("سند على حساب رئيسي");
     assert!(msg.contains("سند قبض"), "{}", msg);
-    assert_eq!(allocated_for(&db, 1), 400.0);
-    assert_eq!(open_invoices(&db, 1, 0, 1)[0].remaining, 600.0);
+    assert_eq!(allocated_for(&db, 1, 1), 400.0);
+    assert_eq!(open_invoices(&db, 1, 0, 1, None)[0].remaining, 600.0);
 
     // ٤) كشف الحساب الرئيسي بيوري السند نفسه كسطر سند — مش بس ملاحظة سداد على سطر الفاتورة
     let st = account_statement(&db, 1, 0, "2026-12-01", "2026-12-31").expect("كشف الحساب");

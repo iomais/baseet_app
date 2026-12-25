@@ -228,6 +228,19 @@ pub fn invoice_removal_checks(db: &Db, cur: usize) -> Result<(), String> {
             check_purchase_reduction(db, item, q)?;
         }
     }
+    // فاتورة عليها سداد في سند ما بتتحذفش: السداد بيفضل معلق في الفراغ،
+    // ولو الرقم رجع يوم ما (استيراد أو استرجاع نسخة قديمة) الفاتورة الجديدة تورثه.
+    if db
+        .person_tx
+        .iter()
+        .flat_map(|t| t.allocs.iter())
+        .any(|a| a.no == inv.no && a.kind == inv.kind)
+    {
+        return Err(format!(
+            "الفاتورة رقم {} عليها سداد مسجّل في سند. احذف السند أو عدّله أولًا.",
+            inv.no
+        ));
+    }
     Ok(())
 }
 

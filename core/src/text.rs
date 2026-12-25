@@ -67,11 +67,53 @@ pub fn digits_only(s: &str) -> String {
 }
 
 // يقبل الأرقام العربية، وفواصل الآلاف (1,000,000)، والفاصلة العشرية (. أو ٫)
+//
+// الفاصلة العادية (أو ٬) مقبولة كفاصل آلاف بس: لازم بعدها ٣ أرقام بالظبط
+// والأول قبلها ١..٣ أرقام. أي فاصلة تانية بترجع None بدل ما تتشال في الخفا —
+// «12,5» كانت بتتقرا ١٢٥، و«1.234,56» كانت بتتقرا حوالي جنيه.
+// الفاصلة العربية «،» مش فاصل آلاف، فبترفض على طول (يعني «١٢،٥» مرفوضة).
 pub fn parse_num(s: &str) -> Option<f64> {
-    let t: String = norm_digits(s)
-        .chars()
-        .filter(|c| !matches!(c, ',' | '\u{066c}' | '\u{060c}'))
-        .map(|c| if c == '\u{066b}' { '.' } else { c })
-        .collect();
-    t.parse::<f64>().ok().filter(|v| v.is_finite())
+    let t = norm_digits(s).trim().to_string();
+    if t.is_empty() || t.contains('\u{060c}') {
+        return None;
+    }
+    // نفصل العلامة والجزء العشري قبل ما نفحص فواصل الآلاف
+    let (sign, body) = match t.strip_prefix('-') {
+        Some(r) => ("-", r),
+        None => ("", t.as_str()),
+    };
+    let body = body.strip_prefix('+').unwrap_or(body);
+    let (int_part, frac_part) = match body.char_indices().find(|(_, c)| *c == '.' || *c == '\u{066b}') {
+        Some((i, c)) => (&body[..i], Some(&body[i + c.len_utf8()..])),
+        None => (body, None),
+    };
+    let digits = |x: &str| !x.is_empty() && x.chars().all(|c| c.is_ascii_digit());
+    if let Some(f) = frac_part {
+        if !digits(f) {
+            return None;
+        }
+    }
+    let groups: Vec<&str> = int_part.split([',', '\u{066c}']).collect();
+    if groups.len() == 1 {
+        if !digits(groups[0]) {
+            return None;
+        }
+    } else {
+        // أول مجموعة ١..٣ أرقام، والباقي ٣ أرقام بالظبط
+        if groups[0].is_empty() || groups[0].len() > 3 || !digits(groups[0]) {
+            return None;
+        }
+        if groups[1..].iter().any(|g| g.len() != 3 || !digits(g)) {
+            return None;
+        }
+    }
+    let mut num = String::from(sign);
+    for g in &groups {
+        num.push_str(g);
+    }
+    if let Some(f) = frac_part {
+        num.push('.');
+        num.push_str(f);
+    }
+    num.parse::<f64>().ok().filter(|v| v.is_finite())
 }

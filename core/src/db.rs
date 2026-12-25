@@ -10,7 +10,8 @@ pub const ROLE_VIEWER: &str = "viewer";
 pub fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
     conn.execute_batch(
         "PRAGMA journal_mode = WAL;
-         PRAGMA synchronous = NORMAL;
+         -- FULL مش NORMAL: دفتر محاسبة، والحفظ اللي رجع بعد قطع الكهربا لازم يكون على القرص فعلًا
+         PRAGMA synchronous = FULL;
          CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
          CREATE TABLE IF NOT EXISTS items (
              pos INTEGER NOT NULL, id INTEGER PRIMARY KEY, name TEXT NOT NULL,
@@ -45,8 +46,10 @@ pub fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
              vkind INTEGER NOT NULL DEFAULT 0, vno INTEGER NOT NULL DEFAULT 0);
          -- تخصيص السند على فواتير مفتوحة: صف لكل (سند، فاتورة).
          -- من غير الجدول ده كان التخصيص بيضيع مع إعادة فتح البرنامج، والفاتورة ترجع مفتوحة.
+         -- inv_kind: نوع الفاتورة (1 مبيعات، 0 مشتريات) — أرقام النوعين مستقلة.
          CREATE TABLE IF NOT EXISTS person_tx_allocs (
              tx_no INTEGER NOT NULL, pos INTEGER NOT NULL, inv_no INTEGER NOT NULL,
+             inv_kind INTEGER NOT NULL DEFAULT 0,
              amount REAL NOT NULL, PRIMARY KEY (tx_no, pos));
          -- كلمات مرور الحسابين: صف لكل دور، والصفين بيتعملوا هنا عشان أي أداة
          -- خارجية تلاقيهم على طول. صيغة البصمة في auth.rs، والشرح في docs/password-reset.md.
@@ -77,6 +80,18 @@ pub fn init_schema(conn: &Connection) -> rusqlite::Result<()> {
     let _ = conn.execute("ALTER TABLE person_tx ADD COLUMN vno INTEGER NOT NULL DEFAULT 0", []);
     // قواعد قديمة: رصيد افتتاحي للخزينة (بيجي من matching أو بيتكتب بإيد)
     let _ = conn.execute("ALTER TABLE treasuries ADD COLUMN opening REAL NOT NULL DEFAULT 0", []);
+    // قواعد قديمة: نوع الفاتورة جوه التخصيص. السداد القديم كان بيتخزن برقم الفاتورة بس،
+    // والنوع بيستنتج من السند نفسه: save_voucher مكانش بيقبل غير فواتير من نوع السند،
+    // فسند القبض (vkind = 1) تخصيصه على مبيعات (kind = 1) وسند الصرف على مشتريات (kind = 0).
+    // الاستنتاج ده مؤكد مش تخمين، فمفيش صف بيضيع في الترقية.
+    if has_table(conn, "person_tx_allocs") && !has_column(conn, "person_tx_allocs", "inv_kind") {
+        let _ = conn.execute("ALTER TABLE person_tx_allocs ADD COLUMN inv_kind INTEGER NOT NULL DEFAULT 0", []);
+        let _ = conn.execute(
+            "UPDATE person_tx_allocs SET inv_kind = COALESCE(
+                 (SELECT CASE WHEN p.vkind = 1 THEN 1 ELSE 0 END FROM person_tx p WHERE p.no = person_tx_allocs.tx_no), 0)",
+            [],
+        );
+    }
     Ok(())
 }
 
@@ -190,11 +205,11 @@ pub fn save_db_pending(
             "INSERT INTO person_tx (no, date, from_acc, from_sub, to_acc, to_sub, amount, notes, from_tr, to_tr, vkind, vno)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
         )?;
-        let mut spta = tx.prepare("INSERT INTO person_tx_allocs (tx_no, pos, inv_no, amount) VALUES (?1, ?2, ?3, ?4)")?;
+        let mut spta = tx.prepare("INSERT INTO person_tx_allocs (tx_no, pos, inv_no, inv_kind, amount) VALUES (?1, ?2, ?3, ?4, ?5)")?;
         for t in &db.person_tx {
             spt.execute(params![t.no, t.date, t.from_acc, t.from_sub, t.to_acc, t.to_sub, t.amount, t.notes, t.from_tr, t.to_tr, t.vkind, t.vno])?;
             for (q, a) in t.allocs.iter().enumerate() {
-                spta.execute(params![t.no, q as i64, a.no, a.amount])?;
+                spta.execute(params![t.no, q as i64, a.no, a.kind, a.amount])?;
             }
         }
     }
@@ -383,10 +398,10 @@ pub fn load_db(conn: &Connection) -> rusqlite::Result<Db> {
     // تخصيص السندات على الفواتير: قاعدة قديمة (قبل ما التخصيص يتخزن) مالهاش الجدول ده،
     // فبنعتبر التخصيص فاضي فيها بدل ما نرفض فتحها.
     if has_table(conn, "person_tx_allocs") {
-        let mut sa = conn.prepare("SELECT inv_no, amount FROM person_tx_allocs WHERE tx_no = ?1 ORDER BY pos")?;
+        let mut sa = conn.prepare("SELECT inv_no, inv_kind, amount FROM person_tx_allocs WHERE tx_no = ?1 ORDER BY pos")?;
         for t in &mut db.person_tx {
             t.allocs = sa
-                .query_map(params![t.no], |r| Ok(Alloc { no: r.get(0)?, amount: r.get(1)? }))?
+                .query_map(params![t.no], |r| Ok(Alloc { no: r.get(0)?, kind: r.get(1)?, amount: r.get(2)? }))?
                 .collect::<Result<Vec<_>, _>>()?;
         }
     }

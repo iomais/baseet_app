@@ -324,7 +324,7 @@ pub fn account_statement(db: &Db, acc: u32, sub: u32, from: &str, to: &str) -> R
             };
             let mut movement = format!("فاتورة {} رقم {}", kind, inv.no);
             // لو السند اتخصّص على الفاتورة، بنكتب السداد جنب سطر الفاتورة
-            let settle = crate::treasury::settlement_text(db, inv.no);
+            let settle = crate::treasury::settlement_text(db, inv.kind, inv.no);
             if !settle.is_empty() {
                 movement = format!("{} — {}", movement, settle);
             }
