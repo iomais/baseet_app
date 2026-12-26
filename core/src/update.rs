@@ -479,7 +479,11 @@ pub fn apply_package(
     for (src, rel) in files {
         let dest = app_dir.join(rel);
         if let Some(p) = dest.parent() {
-            fs::create_dir_all(p).map_err(|e| format!("تعذّر إنشاء مجلد: {}", e))?;
+            if let Err(e) = fs::create_dir_all(p) {
+                // فشل إنشاء مجلد في نص الطريق: بنرجّع كل اللي اتغيّر قبل كده
+                let _ = backup.rollback();
+                return Err(format!("تعذّر إنشاء مجلد: {}", e));
+            }
         }
         // ملف التشغيل الشغّال: rename ثم نسخ الجديد مكانه
         if rel == exe_rel && dest.is_file() {
@@ -724,5 +728,59 @@ mod tests {
         let staging = root.join("staging");
         let r = stage_files(&[picked], &staging);
         assert!(r.is_err());
+    }
+
+    #[test]
+    fn apply_package_rolls_back_when_a_folder_cannot_be_created() {
+        let app = tmp("app");
+        let src = tmp("src");
+        // ملف موجود في البرنامج هيتغيّر
+        fs::write(app.join("baseet.exe"), b"old-exe").unwrap();
+        // «sub» ملف مش مجلد، فـ create_dir_all جواه بيفشل
+        fs::write(app.join("sub"), b"i am a file").unwrap();
+        // الحزمة: ملف سليم الأول، وبعده ملف جوه sub
+        fs::write(src.join("new.exe"), b"new-exe").unwrap();
+        fs::write(src.join("x.txt"), b"new-x").unwrap();
+        let files = vec![
+            (src.join("new.exe"), "baseet.exe".to_string()),
+            (src.join("x.txt"), "sub/x.txt".to_string()),
+        ];
+        let err = match apply_package(&app, &files, "baseet.exe") {
+            Ok(_) => panic!("التحديث كان لازم يفشل"),
+            Err(e) => e,
+        };
+        assert!(err.contains("تعذّر إنشاء مجلد"), "{}", err);
+        // ملف التشغيل رجع زي ما كان
+        assert_eq!(fs::read(app.join("baseet.exe")).unwrap(), b"old-exe", "ملف التشغيل ما رجعش");
+        assert!(!app.join("sub/x.txt").exists());
+    }
+
+    #[test]
+    fn apply_package_copies_and_backs_up() {
+        let app = tmp("app-ok");
+        let src = tmp("src-ok");
+        fs::write(app.join("baseet.exe"), b"old").unwrap();
+        fs::write(src.join("new.exe"), b"new").unwrap();
+        fs::write(src.join("index.html"), b"<html>").unwrap();
+        let files = vec![
+            (src.join("new.exe"), "baseet.exe".to_string()),
+            (src.join("index.html"), "ui/index.html".to_string()),
+        ];
+        let backup = apply_package(&app, &files, "baseet.exe").expect("التحديث لازم ينجح");
+        assert_eq!(fs::read(app.join("baseet.exe")).unwrap(), b"new");
+        assert_eq!(fs::read(app.join("ui/index.html")).unwrap(), b"<html>");
+        // النسخة الاحتياطية فيها القديم
+        let mut found = false;
+        for (orig, copy) in &backup.backed {
+            if orig.ends_with("baseet.exe") {
+                assert_eq!(fs::read(copy).unwrap(), b"old");
+                found = true;
+            }
+        }
+        assert!(found, "مفيش نسخة احتياطية لملف التشغيل");
+        // والـ rollback بيرجّع الكل
+        backup.rollback().unwrap();
+        assert_eq!(fs::read(app.join("baseet.exe")).unwrap(), b"old");
+        assert!(!app.join("ui/index.html").exists(), "الملف الجديد ما اتشالش في الـrollback");
     }
 }

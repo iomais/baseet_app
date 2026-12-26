@@ -810,9 +810,40 @@ fn update_run(app: tauri::AppHandle, state: State<AppState>) -> Result<String, S
     drop(lock(&state)?);
     let backup = baseet_core::update::apply_package(&app_dir, &files, &exe_name)?;
 
-    // تشغيل النسخة الجديدة، وبعدين نقفل القديمة
-    match std::process::Command::new(app_dir.join(&exe_name)).spawn() {
-        Ok(_) => {
+    // تشغيل النسخة الجديدة، وبعدين نقفل القديمة.
+    // BASEET_UPDATE_START بيقول للنسخة الجديدة تستنى القفل بدل ما تقفل
+    // برسالة «البرنامج مفتوح بالفعل» وهي بتستنى القديمة تخرج.
+    let start = || {
+        std::process::Command::new(app_dir.join(&exe_name))
+            .env(baseet_core::single::UPDATE_WAIT_ENV, "1")
+            .spawn()
+    };
+    match start() {
+        Ok(mut child) => {
+            // لو النسخة الجديدة وقعت في أول لحظتين، نرجّع القديمة بدل ما نسيب
+            // المستخدم من غير برنامج شغال
+            let mut died = None;
+            for _ in 0..20 {
+                std::thread::sleep(std::time::Duration::from_millis(100));
+                match child.try_wait() {
+                    // أي خروج في أول لحظتين معناه إن البرنامج مش شغال: نرجّع القديمة
+                    Ok(Some(status)) => {
+                        died = Some(format!("{:?}", status));
+                        break;
+                    }
+                    Ok(None) => {}
+                    Err(_) => break,
+                }
+            }
+            if let Some(why) = died {
+                let _ = backup.rollback();
+                let _ = start(); // نرجّع تشغيل النسخة القديمة اللي رجعت مكانها
+                app.exit(0);
+                return Err(format!(
+                    "النسخة الجديدة ما اشتغلتش ({}), والملفات رجعت زي ما كانت والبرنامج فتح تاني.",
+                    why
+                ));
+            }
             baseet_core::update::cleanup(&backup);
             app.exit(0);
             Ok(String::new())
@@ -1119,7 +1150,13 @@ fn main() {
     // نسخة واحدة بس: القفل بيتاخد قبل فتح قاعدة البيانات، فالنسخة التانية
     // بتقفل على طول من غير ما تلمس الدفتر
     // _instance بيتساب حي لحد آخر main: القفل بيتفك لما البرنامج يقفل
-    let _instance = match baseet_core::single::acquire() {
+    // لو البرنامج اتفتح من التحديث، القديمة لسه بتقفل: نستنى القفل بدل ما نقفل
+    let update_start = baseet_core::single::started_by_update();
+    let _instance = match if update_start {
+        baseet_core::single::acquire_waiting(baseet_core::single::UPDATE_WAIT)
+    } else {
+        baseet_core::single::acquire()
+    } {
         Some(lock) => lock,
         None => {
             rfd::MessageDialog::new()
@@ -1132,7 +1169,14 @@ fn main() {
         }
     };
     // الطبقة التانية: قفل حصري على ملف جوه مجلد البيانات نفسه، قبل فتح القاعدة
-    let _data_lock = match baseet_core::single::lock_data_dir(&baseet_core::paths::db_paths().dir) {
+    let _data_lock = match if update_start {
+        baseet_core::single::lock_data_dir_waiting(
+            &baseet_core::paths::db_paths().dir,
+            baseet_core::single::UPDATE_WAIT,
+        )
+    } else {
+        baseet_core::single::lock_data_dir(&baseet_core::paths::db_paths().dir)
+    } {
         Some(lock) => lock,
         None => {
             rfd::MessageDialog::new()

@@ -1740,7 +1740,14 @@ impl Store {
                 Ok(v)
             }
             Err(e) => {
-                self.undo.drop_last();
+                // الحركة فشلت: بنرجّع البيانات زي ما كانت بالظبط من الصورة اللي
+                // اتاخدت قبلها، بدل ما نشيل اللقطة ونسيب نص الاستيراد في الدفتر.
+                if let Some((_label, db, mi)) = self.undo.pop() {
+                    self.db = db;
+                    self.matching = mi;
+                    self.sess.discard(&mut self.db);
+                    let _ = self.save_matching();
+                }
                 Err(e)
             }
         }
@@ -1788,6 +1795,27 @@ impl Store {
             check_import_numbers(&sale_given, crate::invoice::next_no(&self.db, 1), "فواتير البيع (الذبح)")?;
         if groups.is_empty() && slaughter.is_empty() {
             return Err("لا توجد سطور مختارة للاستيراد".into());
+        }
+        // فحص كل حاجة قبل أي كتابة: تواريخ الذبح، خطط الذبح، والأصناف المطلوبة.
+        // كده أي خطأ بيظهر قبل ما الدفتر يتلمس أصلًا.
+        for day in slaughter.iter() {
+            crate::text::parse_date(&day.date)
+                .ok_or("يجب أن يكون تاريخ الذبح بالشكل يوم/شهر/سنة")?;
+            slaughter_plan(day)?;
+            slaughter_notes(day)?;
+        }
+        for o in opening.iter() {
+            let Some(t) = TYPES.iter().find(|t| t.kind == o.kind && !t.service) else {
+                continue;
+            };
+            existing_type_item(&self.db, t.kind)?;
+        }
+        for g in groups.iter() {
+            for (kind, _qty, _price, is_service) in group_plan(g) {
+                if !is_service {
+                    existing_type_item(&self.db, &kind)?;
+                }
+            }
         }
         // صنف الخدمات: «خدمات» لو موجود، وإلا اللي المستخدم اختاره. مفيش إنشاء صنف في أي حالة.
         let has_services = groups.iter().any(|g| !g.services.is_empty());

@@ -240,36 +240,79 @@ fn is_user_file(name: &str) -> bool {
         || name == SKIP_FILE
 }
 
-// تنضيف وقت التحديث: أي ملف في مجلد التثبيت مش في الحزمة بيتشال (ما عدا بيانات المستخدم)
+// ملف بيقول البرنامج حطّ إيه بنفسه في مجلد التثبيت. التنضيف بيمسح الملفات اللي
+// البرنامج نفسه حطّها زمان ومش في النسخة الجديدة — وأي حاجة تانية للمستخدم بتفضل.
+pub const INSTALLED_MANIFEST: &str = "installed_files.json";
+
+fn read_manifest(target: &Path) -> HashSet<String> {
+    let path = target.join(INSTALLED_MANIFEST);
+    let Ok(text) = fs::read_to_string(&path) else {
+        return HashSet::new();
+    };
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) else {
+        return HashSet::new();
+    };
+    v.get("files")
+        .and_then(|f| f.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|x| x.as_str())
+                .map(|x| x.replace('\\', "/"))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn write_manifest(target: &Path, files: &HashSet<String>) -> std::io::Result<()> {
+    let mut list: Vec<&String> = files.iter().collect();
+    list.sort();
+    let body = serde_json::json!({ "files": list });
+    let path = target.join(INSTALLED_MANIFEST);
+    let tmp = target.join(format!("{}.tmp", INSTALLED_MANIFEST));
+    fs::write(&tmp, serde_json::to_string_pretty(&body)?)?;
+    fs::rename(&tmp, &path)
+}
+
+// تنضيف وقت التثبيت: بيمسح بس الملفات اللي البرنامج نفسه حطّها في نسخة قديمة
+// (المسجلة في المانيفست) ومش موجودة في النسخة الجديدة. ملفات المستخدم ما بتتلمسش،
+// ولو مفيش مانيفست (نسخة قديمة) مفيش أي حاجة بتتشال.
 fn cleanup_stale(target: &Path, keep: &HashSet<String>) -> u64 {
+    let previous = read_manifest(target);
+    if previous.is_empty() {
+        return 0;
+    }
+    cleanup_stale_list(target, &previous, keep)
+}
+
+fn cleanup_stale_list(target: &Path, previous: &HashSet<String>, keep: &HashSet<String>) -> u64 {
     let mut removed = 0u64;
-    let mut dirs: Vec<PathBuf> = Vec::new();
-    let mut stack: Vec<(PathBuf, String)> = vec![(target.to_path_buf(), String::new())];
-    while let Some((dir, rel)) = stack.pop() {
-        let Ok(entries) = fs::read_dir(&dir) else {
+    let mut dirs: std::collections::HashSet<PathBuf> = std::collections::HashSet::new();
+    for rel in previous {
+        if keep.contains(rel) || rel.is_empty() {
             continue;
-        };
-        for entry in entries.flatten() {
-            let name = entry.file_name().to_string_lossy().to_string();
-            if rel.is_empty() && is_user_file(&name) {
-                continue;
-            }
-            let path = entry.path();
-            let child = if rel.is_empty() {
-                name.clone()
-            } else {
-                format!("{}/{}", rel, name)
-            };
-            let Ok(md) = entry.metadata() else { continue };
-            if md.is_dir() {
-                dirs.push(path.clone());
-                stack.push((path, child));
-            } else if !keep.contains(&child) && fs::remove_file(&path).is_ok() {
-                removed += 1;
+        }
+        // حماية زيادة: بيانات المستخدم ما بتتشال حتى لو اتكتبت في المانيفست بالغلط
+        let base = rel.rsplit('/').next().unwrap_or(rel);
+        let top = rel.split('/').next().unwrap_or(rel);
+        if is_user_file(base)
+            || top == crate::paths::DB_DIR
+            || top == crate::paths::BACKUP_DIR
+        {
+            continue;
+        }
+        let path = target.join(rel);
+        if !path.is_file() {
+            continue;
+        }
+        if fs::remove_file(&path).is_ok() {
+            removed += 1;
+            if let Some(p) = path.parent() {
+                dirs.insert(p.to_path_buf());
             }
         }
     }
-    // المجلدات اللي فضلت فاضية بتتشال (الأعمق الأول)
+    // المجلدات اللي فضلت فاضية من ملفات البرنامج بتتشال (الأعمق الأول)
+    let mut dirs: Vec<PathBuf> = dirs.into_iter().collect();
     dirs.sort_by_key(|p| std::cmp::Reverse(p.components().count()));
     for d in dirs {
         let _ = fs::remove_dir(&d);
@@ -574,8 +617,13 @@ pub fn install_payload(
         return Err("ملفات البرنامج في الحزمة ناقصة (لا يوجد ui)".into());
     }
 
-    // تنضيف: ملفات النسخة القديمة اللي مش في الحزمة دي بتتشال (بيانات المستخدم مستثناة)
+    // تنضيف: ملفات النسخة القديمة اللي البرنامج نفسه حطّها ومش في الحزمة دي بتتشال.
+    // ملفات المستخدم (أي حاجة مش في مانيفست التثبيت) ما بتتلمسش خالص.
     rep.removed = cleanup_stale(target, &keep);
+    // مانيفست النسخة الجديدة: بيسجّل اللي البرنامج حطّه، وعليه بيتحدد تنضيف المرة الجاية
+    if write_manifest(target, &keep).is_err() {
+        // مش مشكلة توقف التثبيت: أسوأ حاجة إن تنضيف النسخة الجاية ما يحصلش
+    }
 
     // الاختصار على سطح المكتب
     progress(76, "عمل الاختصار");
@@ -886,4 +934,78 @@ pub fn launch(exe: &Path) -> Result<(), String> {
     cmd.spawn()
         .map_err(|e| format!("تعذّر فتح النسخة المثبَّتة: {}", e))?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tmp(tag: &str) -> PathBuf {
+        let mut d = std::env::temp_dir();
+        d.push(format!("baseet-cleanup-{}-{}", tag, std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn touch(dir: &Path, rel: &str) {
+        let p = dir.join(rel);
+        if let Some(parent) = p.parent() {
+            fs::create_dir_all(parent).unwrap();
+        }
+        fs::write(&p, b"x").unwrap();
+    }
+
+    #[test]
+    fn cleanup_removes_only_what_the_program_installed() {
+        let dir = tmp("manifest");
+        // النسخة القديمة: البرنامج حط الملفين دول
+        touch(&dir, "baseet.exe");
+        touch(&dir, "ui/old.html");
+        // المستخدم حط الملفين دول بنفسه
+        touch(&dir, "كشف الحساب.xlsx");
+        touch(&dir, "ملفاتي/يناير.xlsx");
+
+        let previous: HashSet<String> = ["baseet.exe", "ui/old.html"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let keep: HashSet<String> = ["baseet.exe"].iter().map(|s| s.to_string()).collect();
+
+        let removed = cleanup_stale_list(&dir, &previous, &keep);
+
+        assert_eq!(removed, 1, "لازم يتشال ملف واحد بس (اللي البرنامج حطه)");
+        assert!(dir.join("baseet.exe").is_file(), "الملف اللي في النسخة الجديدة اتشال");
+        assert!(!dir.join("ui/old.html").exists(), "ملف قديم من البرنامج ما اتشالش");
+        assert!(dir.join("كشف الحساب.xlsx").is_file(), "ملف المستخدم في الجذر اتشال");
+        assert!(dir.join("ملفاتي/يناير.xlsx").is_file(), "ملف المستخدم جوه مجلد اتشال");
+    }
+
+    #[test]
+    fn no_manifest_means_nothing_is_deleted() {
+        let dir = tmp("nomanifest");
+        touch(&dir, "baseet.exe");
+        touch(&dir, "أي حاجة.xlsx");
+        let keep: HashSet<String> = ["baseet.exe"].iter().map(|s| s.to_string()).collect();
+        // من غير مانيفست: نسخة قديمة، فمفيش أي حاجة بتتشال
+        assert_eq!(cleanup_stale(&dir, &keep), 0);
+        assert!(dir.join("أي حاجة.xlsx").is_file());
+    }
+
+    #[test]
+    fn manifest_round_trip_and_protected_names() {
+        let dir = tmp("roundtrip");
+        let files: HashSet<String> = ["baseet.exe", "ui/index.html"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        write_manifest(&dir, &files).unwrap();
+        assert_eq!(read_manifest(&dir), files);
+        // حتى لو اسم محمي دخل المانيفست، ما بيتشالش
+        touch(&dir, "backups/old.json");
+        let previous: HashSet<String> = ["backups/old.json"].iter().map(|s| s.to_string()).collect();
+        let keep: HashSet<String> = HashSet::new();
+        assert_eq!(cleanup_stale_list(&dir, &previous, &keep), 0);
+        assert!(dir.join("backups/old.json").is_file());
+    }
 }
