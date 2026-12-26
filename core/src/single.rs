@@ -148,17 +148,22 @@ mod tests {
         drop(again);
     }
 
-    // النسخة اللي جاية من التحديث بتستنى القديمة تقفل، مش تقفل هي
+    // النسخة اللي جاية من التحديث بتستنى القديمة تقفل، مش تقفل هي.
+    // القفل بيفضل جوه الثريد اللي خده: الهاندل بتاع ويندوز مش Send.
     #[test]
     fn update_start_waits_for_the_old_instance_to_close() {
         let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
         let old = acquire().expect("النسخة القديمة");
-        let waiter = std::thread::spawn(|| acquire_waiting(Duration::from_secs(10)));
+        let waiter = std::thread::spawn(|| {
+            let got = acquire_waiting(Duration::from_secs(10));
+            got.is_some()
+        });
         std::thread::sleep(Duration::from_millis(400));
         drop(old); // القديمة قفلت
-        let got = waiter.join().unwrap();
-        assert!(got.is_some(), "النسخة الجديدة كان لازم تاخد القفل بعد ما القديمة تقفل");
-        drop(got);
+        assert!(
+            waiter.join().unwrap(),
+            "النسخة الجديدة كان لازم تاخد القفل بعد ما القديمة تقفل"
+        );
     }
 
     // لو القديمة لسه شغالة، بعد الوقت المحدد بيقول مشغول
@@ -182,13 +187,16 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let first = lock_data_dir(&dir).expect("أول قفل");
         let d2 = dir.clone();
-        let waiter =
-            std::thread::spawn(move || lock_data_dir_waiting(&d2, Duration::from_secs(10)));
+        let waiter = std::thread::spawn(move || {
+            let got = lock_data_dir_waiting(&d2, Duration::from_secs(10));
+            got.is_some()
+        });
         std::thread::sleep(Duration::from_millis(300));
         drop(first);
-        let got = waiter.join().unwrap();
-        assert!(got.is_some(), "قفل البيانات كان لازم يتاخد بعد ما اتفك");
-        drop(got);
+        assert!(
+            waiter.join().unwrap(),
+            "قفل البيانات كان لازم يتاخد بعد ما اتفك"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
