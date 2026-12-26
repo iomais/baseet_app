@@ -8,6 +8,10 @@ use baseet_core::matching::{ImportLine, SlaughterLine};
 use baseet_core::model::{Db, Named};
 use baseet_core::store::Store;
 
+// متغير مجلد البرنامج على مستوى العملية كلها، فالاختبارين لازم يمشوا واحد ورا التاني
+// (وإلا الاتنين بيفتحوا نفس قاعدة البيانات وواحد يقول «database is locked»)
+static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn tmp_app_dir(tag: &str) -> PathBuf {
     let mut d = std::env::temp_dir();
     d.push(format!("baseet-atomic-{}-{}", tag, std::process::id()));
@@ -76,6 +80,7 @@ fn bad_day() -> SlaughterLine {
 
 #[test]
 fn failed_import_restores_the_book() {
+    let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     let mut st = seeded_store("restore");
     let before = st.db.invoices.len();
     let undo_before = st.undo.len();
@@ -105,6 +110,7 @@ fn failed_import_restores_the_book() {
 
 #[test]
 fn good_import_still_works() {
+    let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     let mut st = seeded_store("ok");
     let out = st
         .matching_commit(
