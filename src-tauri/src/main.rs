@@ -759,13 +759,18 @@ fn db_reset(state: State<AppState>) -> Result<String, String> {
 #[tauri::command]
 fn update_run(app: tauri::AppHandle, state: State<AppState>) -> Result<String, String> {
     require_admin(&state)?;
-    let Some(zip) = rfd::FileDialog::new()
+    let Some(picked) = rfd::FileDialog::new()
         .set_title("ملف التحديث")
         .add_filter("حزمة التحديث", &["zip"])
+        .add_filter("توقيع الحزمة", &["sig"])
         .pick_file()
     else {
         return Ok(String::new()); // المستخدم ألغى
     };
+
+    // التوقيع بيتأكد الأول، قبل فك الحزمة وقبل أي ملف يتغيّر:
+    // حزمة من غير توقيع أو بتوقيع مفتاح تاني بتترفض هنا وخلاص.
+    let zip = baseet_core::signing::check_picked(&picked)?;
 
     let app_dir = baseet_core::update::exe_dir().ok_or("تعذّر تحديد مجلد البرنامج")?;
     let exe_name = std::env::current_exe()
