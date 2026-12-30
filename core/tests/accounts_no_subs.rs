@@ -2,7 +2,7 @@
 //  ١) رصيده بيدخل إجمالي تبويب الحسابات (كان بيختفي، والكشف بيوريه).
 //  ٢) ما ينفعش يتفرّع وهو عليه حركات مسجّلة على نفسه (السند القديم كان بيختفي من الكشف).
 
-use baseet_core::accounts::view;
+use baseet_core::accounts::{account_statement, view};
 use baseet_core::lists::add_sub;
 use baseet_core::model::{Db, Invoice, Line, Named, PersonTx};
 
@@ -58,9 +58,9 @@ fn branchless_account_opening_is_in_the_total() {
     assert_eq!(view(&db).net, 400.0);
 }
 
-// عليه سند على نفسه: إضافة فرع مرفوضة
+// عليه سند وفاتورة على نفسه: إضافة فرع بتتنقل الحركات للفرع والرصيد ما بيتغيّرش
 #[test]
-fn adding_a_branch_to_an_account_with_vouchers_is_refused() {
+fn adding_a_branch_moves_the_main_account_movements() {
     let mut db = db_branchless(0.0);
     db.person_tx.push(PersonTx {
         no: 1,
@@ -77,9 +77,31 @@ fn adding_a_branch_to_an_account_with_vouchers_is_refused() {
         vno: 1,
         allocs: Vec::new(),
     });
-    let err = add_sub(&mut db, 0, "فرع", None).expect_err("التفريع لازم يترفض");
-    assert!(err.contains("ما ينفعش يتفرّع"), "{}", err);
-    assert!(db.accounts[0].subs.is_empty(), "الفرع اتضاف رغم الرفض");
+    let before = view(&db).net;
+    assert_eq!(before, 100.0, "٣٠٠ آجل − ٢٠٠ سداد");
+
+    add_sub(&mut db, 0, "فرع", None).expect("التفريع");
+    let sid = db.accounts[0].subs[0].id;
+    assert_eq!(db.person_tx[0].from_sub, sid, "السند ما اتنقلش للفرع");
+    assert_eq!(db.invoices[0].sub, Some(sid), "الفاتورة ما اتنقلتش للفرع");
+    assert_eq!(view(&db).net, before, "الرصيد اتغيّر بعد النقل");
+
+    // والكشف على الفرع بيوريهم
+    let st = account_statement(&db, 1, sid, "2026-12-01", "2026-12-31").unwrap();
+    assert!(st.rows.iter().any(|r| r.tx == 1), "السند مش ظاهر على الفرع");
+    assert!(st.rows.iter().any(|r| r.inv == 0), "الفاتورة مش ظاهرة على الفرع");
+}
+
+// رصيد افتتاحي على الرئيسي نفسه: بيتنقل للفرع مع الحركات
+#[test]
+fn adding_a_branch_moves_the_main_opening() {
+    let mut db = db_branchless(150.0);
+    let before = view(&db).net;
+    assert_eq!(before, 450.0);
+    add_sub(&mut db, 0, "فرع", None).expect("التفريع");
+    assert_eq!(db.accounts[0].subs[0].opening, 150.0, "الرصيد الافتتاحي ما اتنقلش");
+    assert_eq!(db.accounts[0].opening, 0.0);
+    assert_eq!(view(&db).net, before, "الرصيد اتغيّر بعد النقل");
 }
 
 // حساب نضيف: التفريع عادي

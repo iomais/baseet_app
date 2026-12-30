@@ -237,33 +237,49 @@ pub fn sub_used(db: &Db, acc: u32, sid: u32) -> bool {
 }
 
 pub fn add_sub(db: &mut Db, acc_pos: usize, name: &str, person: Option<u32>) -> Result<(), String> {
-    // حساب عليه حركات مسجّلة على نفسه (سندات أو فواتير بلا فرع) ما ينفعش يتفرّع:
-    // الحركات دي بتفضل على الرئيسي ومابتفضلش ظاهرة في أي كشف بعد كده.
-    let (acc_id, acc_name) = {
-        let acc = db.accounts.get(acc_pos).ok_or("الحساب غير موجود")?;
-        (acc.id, acc.name.clone())
+    let acc_id = db
+        .accounts
+        .get(acc_pos)
+        .ok_or("الحساب غير موجود")?
+        .id;
+    // الفرع الجديد بياخد معرّف جديد جوه الحساب
+    let new_id = {
+        let acc = db.accounts.get_mut(acc_pos).ok_or("الحساب غير موجود")?;
+        let main_opening = acc.opening;
+        let mut next_sub_id = acc.subs.iter().map(|x| x.id).max().unwrap_or(0).saturating_add(1).max(1);
+        add_named(&mut acc.subs, name, &mut next_sub_id)?;
+        let id = acc.subs.last().map(|s| s.id).unwrap_or(0);
+        if let Some(last) = acc.subs.last_mut() {
+            last.person = person;
+            // رصيد افتتاحي مسجّل على الرئيسي نفسه بيتنقل للفرع الأول
+            if main_opening.abs() > 0.005 {
+                last.opening += main_opening;
+            }
+        }
+        acc.opening = 0.0;
+        id
     };
-    let has_moves = db
-        .person_tx
-        .iter()
-        .any(|t| (t.from_acc == acc_id && t.from_sub == 0) || (t.to_acc == acc_id && t.to_sub == 0))
-        || db
-            .invoices
-            .iter()
-            .any(|i| i.account == Some(acc_id) && i.sub.is_none());
-    if has_moves {
-        return Err(format!(
-            "الحساب «{}» عليه حركات مسجّلة على نفسه — ما ينفعش يتفرّع. حوّل حركاته لفرع أولًا.",
-            acc_name
-        ));
-    }
-    let acc = db.accounts.get_mut(acc_pos).ok_or("الحساب غير موجود")?;
-    let mut next_sub_id = acc.subs.iter().map(|x| x.id).max().unwrap_or(0).saturating_add(1).max(1);
-    add_named(&mut acc.subs, name, &mut next_sub_id)?;
-    if let Some(last) = acc.subs.last_mut() {
-        last.person = person;
-    }
+    // الحركات اللي كانت مسجّلة على الرئيسي نفسه بتتنقل للفرع الجديد: بعد ما بقى
+    // للحساب فروع، الكشوف والتبويب بيتعاملوا مع الفروع بس، فالحركات دي كانت هتختفي.
+    move_main_moves_to_sub(db, acc_id, new_id);
     Ok(())
+}
+
+// نقل حركات الحساب الرئيسي المسجّلة على نفسه (sub = 0) لفرع معيّن
+fn move_main_moves_to_sub(db: &mut Db, acc_id: u32, sub_id: u32) {
+    for t in db.person_tx.iter_mut() {
+        if t.from_acc == acc_id && t.from_sub == 0 {
+            t.from_sub = sub_id;
+        }
+        if t.to_acc == acc_id && t.to_sub == 0 {
+            t.to_sub = sub_id;
+        }
+    }
+    for inv in db.invoices.iter_mut() {
+        if inv.account == Some(acc_id) && inv.sub.is_none() {
+            inv.sub = Some(sub_id);
+        }
+    }
 }
 
 // ربط الحساب الفرعي بشخص من قائمة الأشخاص (أو فك الربط)
