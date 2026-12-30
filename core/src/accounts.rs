@@ -51,8 +51,14 @@ pub fn sub_opening(db: &Db, acc: u32, sub: u32) -> f64 {
     db.accounts
         .iter()
         .find(|a| a.id == acc)
-        .and_then(|a| a.subs.iter().find(|s| s.id == sub))
-        .map(|s| s.opening)
+        .and_then(|a| {
+            if sub == 0 {
+                // الحساب الرئيسي اللي مالهوش فروع بيتحسب حساب واحد (sub = 0)
+                Some(a.opening)
+            } else {
+                a.subs.iter().find(|s| s.id == sub).map(|s| s.opening)
+            }
+        })
         .unwrap_or(0.0)
 }
 
@@ -60,8 +66,10 @@ pub fn sub_opening(db: &Db, acc: u32, sub: u32) -> f64 {
 pub fn sub_totals(db: &Db, acc: u32, sub: u32) -> (f64, f64) {
     let mut debit = 0.0; // عليه
     let mut credit = 0.0; // له
+    // sub = 0 يعني الحساب الرئيسي نفسه (اللي مالهوش فروع): فواتيره متسجلة بـ sub = None
+    let want_sub = if sub == 0 { None } else { Some(sub) };
     for inv in db.invoices.iter().filter(|i| i.saved && i.credit) {
-        if inv.account != Some(acc) || inv.sub != Some(sub) {
+        if inv.account != Some(acc) || inv.sub != want_sub {
             continue;
         }
         let total: f64 = inv.lines.iter().map(|l| l.qty * l.price).sum();
@@ -146,6 +154,14 @@ pub fn view(db: &Db) -> AccountView {
     let (mut debit, mut credit, mut net) = (0.0, 0.0, 0.0);
     let mut index = 0;
     for a in &db.accounts {
+        // حساب رئيسي مالهوش فروع: مالهوش صف (مفيش تاجات)، بس رصيده لازم يدخل
+        // الإجمالي زي ما كشفه بيعرضه — قبل كده كان بيختفي من صافي التبويب.
+        if a.subs.is_empty() {
+            let (d, c) = sub_totals(db, a.id, 0);
+            debit += d;
+            credit += c;
+            net += d - c + a.opening;
+        }
         for s in &a.subs {
             let (d, c) = sub_totals(db, a.id, s.id);
             let b = d - c + s.opening;

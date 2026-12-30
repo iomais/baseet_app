@@ -182,6 +182,17 @@ pub fn delete_from_list(db: &mut Db, kind: i32, idx: i32) -> Result<(), String> 
     if used || used_tx {
         return Err(format!("لا يمكن حذف «{}» لأنه مستخدم في فواتير أو حركات خزينة", name));
     }
+    if kind == KIND_ACCOUNTS {
+        let acc = &db.accounts[idx as usize];
+        let opening = acc.opening + acc.subs.iter().map(|s| s.opening).sum::<f64>();
+        if opening.abs() > 0.005 {
+            return Err(format!(
+                "لا يمكن حذف «{}» وعليه رصيد افتتاحي ({}). صفّر الرصيد الافتتاحي الأول.",
+                name,
+                crate::text::fmt_money(opening)
+            ));
+        }
+    }
 
     // الفواتير الفاضية (المسودات) بنفك ارتباطها بالعنصر
     for inv in &mut db.invoices {
@@ -226,6 +237,26 @@ pub fn sub_used(db: &Db, acc: u32, sid: u32) -> bool {
 }
 
 pub fn add_sub(db: &mut Db, acc_pos: usize, name: &str, person: Option<u32>) -> Result<(), String> {
+    // حساب عليه حركات مسجّلة على نفسه (سندات أو فواتير بلا فرع) ما ينفعش يتفرّع:
+    // الحركات دي بتفضل على الرئيسي ومابتفضلش ظاهرة في أي كشف بعد كده.
+    let (acc_id, acc_name) = {
+        let acc = db.accounts.get(acc_pos).ok_or("الحساب غير موجود")?;
+        (acc.id, acc.name.clone())
+    };
+    let has_moves = db
+        .person_tx
+        .iter()
+        .any(|t| (t.from_acc == acc_id && t.from_sub == 0) || (t.to_acc == acc_id && t.to_sub == 0))
+        || db
+            .invoices
+            .iter()
+            .any(|i| i.account == Some(acc_id) && i.sub.is_none());
+    if has_moves {
+        return Err(format!(
+            "الحساب «{}» عليه حركات مسجّلة على نفسه — ما ينفعش يتفرّع. حوّل حركاته لفرع أولًا.",
+            acc_name
+        ));
+    }
     let acc = db.accounts.get_mut(acc_pos).ok_or("الحساب غير موجود")?;
     let mut next_sub_id = acc.subs.iter().map(|x| x.id).max().unwrap_or(0).saturating_add(1).max(1);
     add_named(&mut acc.subs, name, &mut next_sub_id)?;
@@ -289,6 +320,14 @@ pub fn delete_sub(db: &mut Db, acc_pos: usize, idx: i32) -> Result<(), String> {
     };
     if sub_used(db, acc_id, sid) {
         return Err(format!("لا يمكن حذف «{}» لأنه مستخدم في فواتير أو تحويلات", name));
+    }
+    let opening = db.accounts[acc_pos].subs[real].opening;
+    if opening.abs() > 0.005 {
+        return Err(format!(
+            "لا يمكن حذف «{}» وعليه رصيد افتتاحي ({}). صفّر الرصيد الافتتاحي الأول.",
+            name,
+            crate::text::fmt_money(opening)
+        ));
     }
     for inv in &mut db.invoices {
         if inv.account == Some(acc_id) && inv.sub == Some(sid) {

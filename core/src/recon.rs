@@ -16,20 +16,10 @@ pub fn recon_subs(db: &Db) -> Vec<(u32, u32)> {
 
 // رصيد الحساب الفرعي = اللي دخله من تحويلات − اللي خرج منه (موجب = فلوس معاه، يعني مستحق لينا)
 pub fn sub_balance(db: &Db, acc: u32, sub: u32) -> f64 {
-    let ep = Ep::Per(acc, sub);
-    db.person_tx
-        .iter()
-        .map(|t| {
-            let mut d = 0.0;
-            if t.to_ep() == ep {
-                d += t.amount;
-            }
-            if t.from_ep() == ep {
-                d -= t.amount;
-            }
-            d
-        })
-        .sum()
+    // نفس رقم تبويب الحسابات بالظبط: فواتير آجلة + تحويلات + رصيد افتتاحي.
+    // قبل كده كان بيجمع التحويلات بس، فالفاتورة الآجلة والرصيد الافتتاحي ما كانوش
+    // ظاهرين في المركز المالي، والرصيد يطلع مخالف للتبويب.
+    crate::accounts::sub_net(db, acc, sub)
 }
 
 #[derive(Clone, Copy)]

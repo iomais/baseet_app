@@ -616,6 +616,36 @@ impl InvSession {
             lines.push(Line { item: l.item, qty: l.qty, price: l.price });
         }
 
+        // فاتورة عليها سداد مسجّل في سند ما بتتحوّلش نقدي ولا بيتغيّر حسابها ولا إجماليها
+        // ينزل تحت المسدد: السند بيفضل على حاله، فبتتحسب مرتين أو تسيب رصيد وهمي.
+        let (cur_kind, cur_no, cur_acc, cur_sub, cur_credit) = {
+            let inv = db.invoices.get(self.cur).ok_or("الفاتورة غير موجودة")?;
+            (inv.kind, inv.no, inv.account, inv.sub, inv.credit)
+        };
+        let allocated = crate::treasury::allocated_for(db, cur_kind, cur_no);
+        if allocated > 0.005 {
+            let new_total: f64 = lines.iter().map(|l| l.qty * l.price).sum();
+            if p.credit != cur_credit {
+                return Err(format!(
+                    "الفاتورة رقم {} عليها سداد مسجّل في سند. لا يمكن تغيير نقدي/آجل — احذف السند أو عدّله أولًا.",
+                    cur_no
+                ));
+            }
+            if p.account != cur_acc.unwrap_or(0) || p.sub != cur_sub.unwrap_or(0) {
+                return Err(format!(
+                    "الفاتورة رقم {} عليها سداد مسجّل في سند. لا يمكن تغيير الحساب — احذف السند أو عدّله أولًا.",
+                    cur_no
+                ));
+            }
+            if new_total + 0.005 < allocated {
+                return Err(format!(
+                    "الفاتورة رقم {} عليها سداد مسجّل في سند ({}) — الإجمالي الجديد أقل من المسدد. احذف السند أو عدّله أولًا.",
+                    cur_no,
+                    crate::text::fmt_money(allocated)
+                ));
+            }
+        }
+
         let inv = db.invoices.get_mut(self.cur).ok_or("الفاتورة غير موجودة")?;
         inv.date = date.format("%Y-%m-%d").to_string();
         inv.account = if p.account == 0 { None } else { Some(p.account) };

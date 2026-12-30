@@ -1117,6 +1117,9 @@ impl Store {
         let v0 = self.sess.view(&self.db);
         let label = format!("حفظ {} رقم {}", inv_kind_ar(v0.kind), v0.no);
         self.undo.push(&self.db, &self.matching);
+        // الحفظ المرفوض ما بيسيبش الفاتورة معدّلة في الذاكرة: قبل كده أي حفظ بعد
+        // كده (إضافة صنف مثلًا) كان بيكتبها على القرص وهي ناقصة الحساب.
+        let before = self.db.invoices.get(self.sess.cur).cloned();
         let saved = self
             .sess
             .apply_save_payload(&mut self.db, &p)
@@ -1124,6 +1127,9 @@ impl Store {
             .and_then(|_| self.persist());
         if let Err(e) = saved {
             self.undo.drop_last();
+            if let (Some(b), Some(slot)) = (before, self.db.invoices.get_mut(self.sess.cur)) {
+                *slot = b;
+            }
             return Err(e);
         }
         let v = self.sess.view(&self.db);
@@ -1990,16 +1996,17 @@ impl Store {
                     crate::matching::buy_day_sums(&parsed, day)
                 };
                 let mut diff: Vec<crate::matching::ChangedLine> = Vec::new();
-                for (kind, oq, nq, nt) in [
-                    (crate::matching::KIND_SHEEP, snap.sheep, now.sheep, now.sheep_total),
-                    (crate::matching::KIND_GOATS, snap.goats, now.goats, now.goats_total),
-                    (crate::matching::KIND_COWS, snap.cows, now.cows, now.cows_total),
+                for (kind, oq, nq, ot, nt) in [
+                    (crate::matching::KIND_SHEEP, snap.sheep, now.sheep, snap.sheep_total, now.sheep_total),
+                    (crate::matching::KIND_GOATS, snap.goats, now.goats, snap.goats_total, now.goats_total),
+                    (crate::matching::KIND_COWS, snap.cows, now.cows, snap.cows_total, now.cows_total),
                 ] {
                     let dq = nq - oq;
                     if dq <= 0.0005 {
                         continue;
                     }
-                    let price = if sale { 0.0 } else if nq > 0.0 { nt / nq } else { 0.0 };
+                    // سعر الزيادة من فرق الإجمالي، مش متوسط سعر اليوم كله
+                    let price = if sale { 0.0 } else { ((nt - ot) / dq).max(0.0) };
                     diff.push(crate::matching::ChangedLine {
                         kind: kind.to_string(),
                         qty: dq,
@@ -2089,7 +2096,14 @@ impl Store {
                 .unwrap_or_default();
             if let Ok(text) = fs::read_to_string(path) {
                 if let Ok(parsed) = crate::matching::parse_file(&text) {
+                    // يوم متغيّر سيبه المستخدم من غير استيراد: بصمته تفضل زي ما هي
+                    // عشان الفرق يظهر له تاني. اللي بيتحدّث: الأيام اللي اتستوردت
+                    // النهارده + الأيام المتغيّرة اللي اختارها.
+                    let picked_days = crate::matching::seen_keys(lines, slaughter, opening);
                     for key in &all {
+                        if !picked_days.iter().any(|k| k == key) && !changed.iter().any(|k| k == key) {
+                            continue;
+                        }
                         if !crate::matching::has_day(&parsed, key) {
                             continue;
                         }

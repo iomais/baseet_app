@@ -414,14 +414,16 @@ pub fn changed_days(file: &MatchingFile, snaps: &[crate::settings::SeenDay]) -> 
         let mut diff_parts: Vec<String> = Vec::new();
         let mut less_parts: Vec<String> = Vec::new();
         let mut diff_total = 0.0f64;
-        for (k, label, oq, nq, nt) in [
-            (KIND_SHEEP, "خراف", s.sheep, now.sheep, now.sheep_total),
-            (KIND_GOATS, "معز", s.goats, now.goats, now.goats_total),
-            (KIND_COWS, "أبقار", s.cows, now.cows, now.cows_total),
+        for (k, label, oq, nq, ot, nt) in [
+            (KIND_SHEEP, "خراف", s.sheep, now.sheep, s.sheep_total, now.sheep_total),
+            (KIND_GOATS, "معز", s.goats, now.goats, s.goats_total, now.goats_total),
+            (KIND_COWS, "أبقار", s.cows, now.cows, s.cows_total, now.cows_total),
         ] {
             let dq = nq - oq;
             if dq > 0.0005 {
-                let price = if nq > 0.0 { nt / nq } else { 0.0 };
+                // سعر الزيادة = (إجمالي النوع الجديد − القديم) ÷ الكمية الزيادة.
+                // قبل كده كان متوسط سعر اليوم كله: ١٠×١٠٠ + ٢×٢٠٠ كان بيسجّل ٢×١١٦٫٦٧.
+                let price = ((nt - ot) / dq).max(0.0);
                 let line_total = dq * price;
                 diff_total += line_total;
                 diff_parts.push(format!("+{} {}", fmt_qty(dq), label));
