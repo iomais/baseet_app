@@ -840,6 +840,10 @@ html, body { font-size: 13.5px; background: var(--bg); }
 .inv-nav { flex: 0 0 auto; gap: 6px; padding-bottom: 1px; }
 /* أزرار التنقّل: 10px من حرف الكارت الشمال زي ما رقم الفاتورة 10px من حرفه اليمين */
 #view-invoice .inv-nav { margin-inline-end: 10px; }
+/* زر «تصدير Excel» في الفاتورة: نفس مكان زر الخزينة وحركة المخزن (على حافة الكارت الشمال)، مش زي بلوك أسهم التنقل */
+#view-invoice .inv-nav.inv-nav-export { margin-inline-end: 0; }
+/* شريط الحسابات: حقول التصفية مش بتتمدد زي الخزينة، فبنزق زر التصدير على حافة الشريط الشمال */
+#view-accounts .inv-head .inv-nav { margin-inline-start: auto; }
 .pos { font-size: 13px; color: var(--ink); }
 .pill { background: var(--green-soft); color: var(--green-dark); border-radius: 3px; font-size: 11.5px; padding: 2px 8px; }
 /* ليبل حالة الفاتورة: نفس مقاس شيب الوضع بالظبط (87×22) — النص بيتغيّر والمكان ثابت */
