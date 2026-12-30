@@ -306,3 +306,135 @@ fn account_sheet_keeps_all_eight_columns_and_fits_each_one() {
         expected
     );
 }
+
+// تصدير كشف الحساب: نفس أعمدة الشاشة + سطر الإجمالي
+#[test]
+fn export_account_statement_sheet() {
+    use std::io::Read;
+    let dir = std::env::temp_dir().join("sahl_xlsx_out");
+    let _ = std::fs::create_dir_all(&dir);
+    let p = dir.join("acc_stmt.xlsx");
+
+    let mut d = Db::default();
+    d.items.push(named(1, "خراف"));
+    let mut acc = named(1, "العملاء");
+    let mut sub = named(11, "عيسى");
+    sub.opening = 0.0;
+    acc.subs.push(sub);
+    d.accounts.push(acc);
+    d.treasuries.push(named(1, "درج النقدية"));
+    d.invoices.push(Invoice {
+        kind: 1,
+        no: 12,
+        date: "2026-12-01".into(),
+        account: Some(1),
+        sub: Some(11),
+        treasury: None,
+        notes: "".into(),
+        credit: true,
+        lines: vec![Line { item: 1, qty: 1.0, price: 1500.0 }],
+        saved: true,
+        draft: false,
+    });
+
+    let name = xlsx::account_statement_file_name(&d, 1, 11, "2026-12-01", "2026-12-31").unwrap();
+    assert!(name.contains("كشف حساب"), "{}", name);
+    assert!(name.contains("العملاء"), "{}", name);
+
+    xlsx::export_account_statement(&d, 1, 11, "2026-12-01", "2026-12-31", &p).expect("account stmt");
+    assert!(p.exists());
+
+    let f = std::fs::File::open(&p).unwrap();
+    let mut zip = zip::ZipArchive::new(f).unwrap();
+    let mut xml = String::new();
+    zip.by_name("xl/sharedStrings.xml")
+        .map(|mut s| { s.read_to_string(&mut xml).unwrap(); })
+        .ok();
+    for want in [
+        "كشف حساب",
+        "العملاء / عيسى",
+        "البيان",
+        "مدين (عليه)",
+        "دائن (له)",
+        "فاتورة بيع رقم 12",
+        "الإجمالي",
+    ] {
+        assert!(xml.contains(want), "ناقص: {} — {}", want, &xml.chars().take(300).collect::<String>());
+    }
+    assert!(xml.contains("\u{200E}01/12/2026"), "التاريخ لازم يوم/شهر/سنة بعلامة LTR");
+}
+
+// تصدير الفاتورة: نفس أعمدتها + بياناتها + الإجمالي
+#[test]
+fn export_invoice_sheet() {
+    use baseet_core::invoice::{InvoiceView, LineView};
+    use std::io::Read;
+
+    let dir = std::env::temp_dir().join("sahl_xlsx_out");
+    let _ = std::fs::create_dir_all(&dir);
+    let p = dir.join("invoice.xlsx");
+
+    let mut d = Db::default();
+    d.items.push(named(1, "خراف"));
+    let mut acc = named(1, "الموردين");
+    acc.subs.push(named(11, "التاجر الأول"));
+    d.accounts.push(acc);
+    d.treasuries.push(named(1, "درج النقدية"));
+
+    let v = InvoiceView {
+        kind: 0,
+        no: 41,
+        date: "2026-12-29".into(),
+        account: Some(1),
+        sub: Some(11),
+        treasury: Some(1),
+        notes: "شراء من التاجر الأول".into(),
+        credit: false,
+        saved: true,
+        lines: vec![LineView {
+            row: 0,
+            item: 1,
+            code: 1,
+            name: "خراف".into(),
+            service: false,
+            qty: 12.0,
+            price: 6500.0,
+            total: 78000.0,
+            stock: 40.0,
+            qty_text: "12".into(),
+            price_text: "6,500.00".into(),
+            total_text: "78,000.00".into(),
+        }],
+        total: 78000.0,
+        total_text: "78,000.00".into(),
+        count: 1,
+        pos: 0,
+        can_undo: false,
+        can_delete: true,
+        dirty: false,
+    };
+
+    let name = xlsx::invoice_file_name(&v);
+    assert!(name.contains("فاتورة شراء رقم 41"), "{}", name);
+
+    xlsx::export_invoice(&d, &v, &p).expect("invoice");
+    assert!(p.exists());
+
+    let f = std::fs::File::open(&p).unwrap();
+    let mut zip = zip::ZipArchive::new(f).unwrap();
+    let mut xml = String::new();
+    zip.by_name("xl/sharedStrings.xml")
+        .map(|mut s| { s.read_to_string(&mut xml).unwrap(); })
+        .ok();
+    for want in [
+        "فاتورة شراء",
+        "رقم الفاتورة: 41",
+        "اسم الصنف",
+        "خراف",
+        "إجمالي الفاتورة",
+        "الموردين / التاجر الأول",
+        "نقدي",
+    ] {
+        assert!(xml.contains(want), "ناقص: {} — {}", want, &xml.chars().take(300).collect::<String>());
+    }
+}

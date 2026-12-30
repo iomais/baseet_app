@@ -537,6 +537,44 @@ fn export_statement_xlsx(
     Ok("تم التصدير".to_string())
 }
 
+#[tauri::command]
+fn export_account_statement_xlsx(
+    state: State<AppState>,
+    acc: u32,
+    sub: u32,
+    from: String,
+    to: String,
+) -> Result<String, String> {
+    require_admin(&state)?;
+    let name = {
+        let s = lock(&state)?;
+        baseet_core::xlsx::account_statement_file_name(&s.db, acc, sub, &from, &to)?
+    };
+    let Some(path) = ask_save(&name) else {
+        return Ok(String::new()); // المستخدم ألغى
+    };
+    let s = lock(&state)?;
+    baseet_core::xlsx::export_account_statement(&s.db, acc, sub, &from, &to, &path)?;
+    Ok("تم التصدير".to_string())
+}
+
+// تصدير الفاتورة اللي مفتوحة على الشاشة (بما فيها تعديلاتها اللي لسه ماتحفظتش)
+#[tauri::command]
+fn export_invoice_xlsx(state: State<AppState>) -> Result<String, String> {
+    require_admin(&state)?;
+    let (name, view) = {
+        let s = lock(&state)?;
+        let v = s.sess.view(&s.db);
+        (baseet_core::xlsx::invoice_file_name(&v), v)
+    };
+    let Some(path) = ask_save(&name) else {
+        return Ok(String::new()); // المستخدم ألغى
+    };
+    let s = lock(&state)?;
+    baseet_core::xlsx::export_invoice(&s.db, &view, &path)?;
+    Ok("تم التصدير".to_string())
+}
+
 // ---------- نسخة احتياطية من قاعدة البيانات ----------
 
 // ====================== النسخة اليومية التلقائية ======================
@@ -1183,7 +1221,8 @@ fn main() {
             statement, item_statement, tx_options, tx_detail, tx_defaults, tx_save_add, tx_save_transfer, tx_delete,
             voucher_options, voucher_detail, voucher_save, voucher_open_invoices,
             stock_view, undo_state, undo_run,
-            export_stock_xlsx, export_statement_xlsx, db_export, db_import,
+            export_stock_xlsx, export_statement_xlsx, export_account_statement_xlsx,
+            export_invoice_xlsx, db_export, db_import,
             matching_open, matching_commit, matching_commit_opening, matching_service_item,
             names_export, names_import, reset_state, db_reset, update_run,
             backup_status, export_account_xlsx, app_version,

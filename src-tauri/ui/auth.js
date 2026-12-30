@@ -20,6 +20,7 @@ const WRITE_COMMANDS = new Set([
   'tx_save_add', 'tx_save_transfer', 'tx_delete', 'voucher_save',
   'undo_run',
   'export_stock_xlsx', 'export_statement_xlsx', 'export_account_xlsx',
+  'export_account_statement_xlsx', 'export_invoice_xlsx',
   'db_export', 'db_import', 'db_reset', 'names_export', 'names_import',
   'matching_commit', 'matching_commit_opening', 'matching_service_item',
   'update_run',

@@ -734,6 +734,15 @@ el('inv-notes').addEventListener('keydown', (e) => {
   }
 });
 el('add-line').addEventListener('click', addLine);
+// تصدير الفاتورة اللي على الشاشة (سطورها وأعمدتها زي ما هي)
+el('inv-export').addEventListener('click', async () => {
+  try {
+    const msg = await invoke('export_invoice_xlsx');
+    setStatus(msg || '');
+  } catch (e) {
+    showError(e);
+  }
+});
 el('inv-save').addEventListener('click', invSave);
 el('inv-delete').addEventListener('click', invDelete);
 el('inv-clear').addEventListener('click', invClear);

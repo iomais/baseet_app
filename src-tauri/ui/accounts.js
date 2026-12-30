@@ -293,6 +293,21 @@ el('acc-main').addEventListener('change', () => {
   renderChips();
   acLoad();
 });
+// تصدير كشف الحساب اللي على الشاشة (نفس الأعمدة اللي بتتعرض)
+el('acc-export').addEventListener('click', async () => {
+  const cur = acState.cur || { acc: 0, sub: 0 };
+  try {
+    const msg = await invoke('export_account_statement_xlsx', {
+      acc: cur.acc || 0,
+      sub: cur.sub || 0,
+      from: getDateField('acc-from'),
+      to: getDateField('acc-to'),
+    });
+    setStatus(msg || '');
+  } catch (e) {
+    showError(e);
+  }
+});
 el('acc-pay').addEventListener('click', () => acSettle('pay'));
 el('acc-collect').addEventListener('click', () => acSettle('collect'));
 ['acc-from', 'acc-to'].forEach((id) =>

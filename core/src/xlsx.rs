@@ -988,3 +988,242 @@ fn write_account_xlsx(
     fit.apply(ws, &[7])?;
     wb.save(path)
 }
+
+// ====================== تصدير كشف الحساب (تبويب الحسابات) ======================
+
+// اسم الحساب زي ما بيتعرض في عنوان الكشف
+fn account_title(db: &Db, acc: u32, sub: u32) -> String {
+    if acc == 0 {
+        return "كل الحسابات".to_string();
+    }
+    match db.accounts.iter().find(|a| a.id == acc) {
+        Some(a) if sub == 0 => a.name.clone(),
+        Some(a) => a
+            .subs
+            .iter()
+            .find(|s| s.id == sub)
+            .map(|s| format!("{} / {}", a.name, s.name))
+            .unwrap_or_else(|| a.name.clone()),
+        None => String::new(),
+    }
+}
+
+pub fn account_statement_file_name(
+    db: &Db,
+    acc: u32,
+    sub: u32,
+    from: &str,
+    to: &str,
+) -> Result<String, String> {
+    let (f, t) = (parse_day(from)?, parse_day(to)?);
+    Ok(safe_name(&format!(
+        "كشف حساب - {} - {} إلى {}.xlsx",
+        account_title(db, acc, sub),
+        f.format("%Y-%m-%d"),
+        t.format("%Y-%m-%d")
+    )))
+}
+
+pub fn export_account_statement(
+    db: &Db,
+    acc: u32,
+    sub: u32,
+    from: &str,
+    to: &str,
+    path: &std::path::Path,
+) -> Result<(), String> {
+    let st = crate::accounts::account_statement(db, acc, sub, from, to)?;
+    write_account_statement_xlsx(path, &st).map_err(|e| format!("تعذّر حفظ الملف: {}", e))
+}
+
+// كشف الحساب: نفس أعمدة الشاشة بالترتيب (التاريخ، البيان، الحساب، الخزينة، الملاحظات،
+// مدين، دائن، الرصيد) + سطر إجمالي في الآخر
+fn write_account_statement_xlsx(
+    path: &std::path::Path,
+    st: &crate::accounts::AccountStmt,
+) -> Result<(), XlsxError> {
+    let mut wb = Workbook::new();
+    let ws = wb.add_worksheet();
+    setup_sheet(ws, "كشف حساب")?;
+
+    ws.set_row_height(0, 42.75)?;
+    ws.write_string_with_format(0, 0, "كشف حساب", &f_title())?;
+    ws.set_row_height(1, 12.0)?;
+    ws.write_string_with_format(1, 0, &st.title, &f_sub())?;
+    ws.set_row_height(2, 12.0)?;
+    let range = format!(
+        "التاريخ :  {} - {}",
+        date_ltr(&st.from),
+        date_ltr(&st.to)
+    );
+    ws.write_string_with_format(2, 0, &range, &f_sub())?;
+    ws.set_row_height(3, 12.0)?;
+
+    let heads = [
+        "التاريخ",
+        "البيان",
+        "الحساب",
+        "الخزينة",
+        "الملاحظات",
+        "مدين (عليه)",
+        "دائن (له)",
+        "الرصيد",
+    ];
+    for (c, h) in heads.iter().enumerate() {
+        ws.write_string_with_format(4, c as u16, *h, &f_head())?;
+    }
+
+    let num = |s: &str| crate::text::parse_num(s).unwrap_or(0.0);
+    let mut fit = ColFit::new();
+    for (c, h) in heads.iter().enumerate() {
+        fit.note_bold(c, h);
+    }
+
+    for (k, r) in st.rows.iter().enumerate() {
+        let row = (5 + k) as u32;
+        ws.set_row_height(row, 12.0)?;
+        write_date_cell(ws, row, 0, &r.date, &f_cell_date())?;
+        ws.write_string_with_format(row, 1, &r.movement, &f_cell_right())?;
+        ws.write_string_with_format(row, 2, &r.account, &f_cell_right())?;
+        ws.write_string_with_format(row, 3, &r.treasury, &f_cell_right())?;
+        ws.write_string_with_format(row, 4, &r.notes, &f_cell_right())?;
+        ws.write_number_with_format(row, 5, z(num(&r.debit)), &f_int())?;
+        ws.write_number_with_format(row, 6, z(num(&r.credit)), &f_int())?;
+        ws.write_number_with_format(row, 7, z(num(&r.balance)), &f_int())?;
+
+        fit.note_date(0);
+        fit.note(1, &r.movement);
+        fit.note(2, &r.account);
+        fit.note(3, &r.treasury);
+        fit.note(4, &r.notes);
+        fit.note_num(5, num(&r.debit), 0);
+        fit.note_num(6, num(&r.credit), 0);
+        fit.note_num(7, num(&r.balance), 0);
+    }
+
+    let tr = (5 + st.rows.len()) as u32;
+    ws.set_row_height(tr, 12.0)?;
+    ws.write_string_with_format(tr, 0, "", &f_total())?;
+    ws.write_string_with_format(tr, 1, "الإجمالي", &f_total())?;
+    ws.write_string_with_format(tr, 2, "", &f_total())?;
+    ws.write_string_with_format(tr, 3, "", &f_total())?;
+    ws.write_string_with_format(tr, 4, "", &f_total())?;
+    ws.write_number_with_format(tr, 5, z(st.debit_total), &f_total())?;
+    ws.write_number_with_format(tr, 6, z(st.credit_total), &f_total())?;
+    ws.write_number_with_format(tr, 7, z(st.balance), &f_total())?;
+    fit.note_num_bold(5, st.debit_total, 0);
+    fit.note_num_bold(6, st.credit_total, 0);
+    fit.note_num_bold(7, st.balance, 0);
+
+    fit.apply(ws, &[4])?;
+    wb.save(path)
+}
+
+// ====================== تصدير الفاتورة (شراء / بيع) ======================
+
+pub fn invoice_file_name(v: &crate::invoice::InvoiceView) -> String {
+    let kind = if v.kind == 1 { "بيع" } else { "شراء" };
+    safe_name(&format!(
+        "فاتورة {} رقم {} - {}.xlsx",
+        kind,
+        v.no,
+        date_ltr(&v.date)
+    ))
+}
+
+pub fn export_invoice(
+    db: &Db,
+    v: &crate::invoice::InvoiceView,
+    path: &std::path::Path,
+) -> Result<(), String> {
+    write_invoice_xlsx(path, db, v).map_err(|e| format!("تعذّر حفظ الملف: {}", e))
+}
+
+// كميات ممكن تبقى بكسر، والفلوس بتطلع من غير كسور زي باقي التقارير
+fn f_qty() -> Format {
+    seg(9.0).set_num_format("#,##0.###").set_align(FormatAlign::Right)
+}
+
+fn write_invoice_xlsx(
+    path: &std::path::Path,
+    db: &Db,
+    v: &crate::invoice::InvoiceView,
+) -> Result<(), XlsxError> {
+    let title = if v.kind == 1 { "فاتورة بيع" } else { "فاتورة شراء" };
+    let mut wb = Workbook::new();
+    let ws = wb.add_worksheet();
+    setup_sheet(ws, title)?;
+
+    ws.set_row_height(0, 42.75)?;
+    ws.write_string_with_format(0, 0, title, &f_title())?;
+    ws.set_row_height(1, 12.0)?;
+    let line1 = format!("رقم الفاتورة: {} - التاريخ: {}", v.no, date_ltr(&v.date));
+    ws.write_string_with_format(1, 0, &line1, &f_sub())?;
+    ws.set_row_height(2, 12.0)?;
+    let account = crate::lists::account_text(&db.accounts, v.account, v.sub);
+    let treasury = db
+        .treasuries
+        .iter()
+        .find(|t| Some(t.id) == v.treasury)
+        .map(|t| t.name.clone())
+        .unwrap_or_default();
+    let pay = if v.credit { "آجل" } else { "نقدي" };
+    let line2 = format!(
+        "الحساب: {} - الخزينة: {} - الدفع: {}",
+        if account.is_empty() { "—" } else { &account },
+        if treasury.is_empty() { "—" } else { &treasury },
+        pay
+    );
+    ws.write_string_with_format(2, 0, &line2, &f_sub())?;
+    ws.set_row_height(3, 12.0)?;
+
+    let heads = ["رقم الصنف", "اسم الصنف", "الكمية", "السعر", "الإجمالي", "المتاح"];
+    for (c, h) in heads.iter().enumerate() {
+        ws.write_string_with_format(4, c as u16, *h, &f_head())?;
+    }
+
+    let mut fit = ColFit::new();
+    for (c, h) in heads.iter().enumerate() {
+        fit.note_bold(c, h);
+    }
+    for (k, l) in v.lines.iter().enumerate() {
+        let row = (5 + k) as u32;
+        ws.set_row_height(row, 12.0)?;
+        ws.write_number_with_format(row, 0, (l.row + 1) as f64, &f_cell_center())?;
+        ws.write_string_with_format(row, 1, &l.name, &f_cell_right())?;
+        ws.write_number_with_format(row, 2, z(l.qty), &f_qty())?;
+        ws.write_number_with_format(row, 3, z(l.price), &f_int())?;
+        ws.write_number_with_format(row, 4, z(l.total), &f_int())?;
+        if l.service {
+            ws.write_string_with_format(row, 5, "—", &f_cell_center())?;
+        } else {
+            ws.write_number_with_format(row, 5, z(l.stock), &f_qty())?;
+        }
+        fit.note(0, &(l.row + 1).to_string());
+        fit.note(1, &l.name);
+        fit.note_num(2, l.qty, 0);
+        fit.note_num(3, l.price, 0);
+        fit.note_num(4, l.total, 0);
+        fit.note(5, if l.service { "—" } else { "" });
+    }
+
+    let tr = (5 + v.lines.len()) as u32;
+    ws.set_row_height(tr, 12.0)?;
+    ws.write_string_with_format(tr, 0, "", &f_total())?;
+    ws.write_string_with_format(tr, 1, "إجمالي الفاتورة", &f_total())?;
+    ws.write_string_with_format(tr, 2, "", &f_total())?;
+    ws.write_string_with_format(tr, 3, "", &f_total())?;
+    ws.write_number_with_format(tr, 4, z(v.total), &f_total())?;
+    ws.write_string_with_format(tr, 5, "", &f_total())?;
+    fit.note_num_bold(4, v.total, 0);
+
+    if !v.notes.trim().is_empty() {
+        let nr = tr + 1;
+        ws.set_row_height(nr, 12.0)?;
+        ws.write_string_with_format(nr, 0, &format!("ملاحظات: {}", v.notes), &f_cell_right())?;
+        fit.note(0, &v.notes);
+    }
+
+    fit.apply(ws, &[1])?;
+    wb.save(path)
+}
