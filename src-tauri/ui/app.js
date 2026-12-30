@@ -1029,8 +1029,10 @@ function openAccountDialog(item, index) {
 
 async function subOp(cmd, args) {
   try {
-    setLists(await invoke(cmd, args));
-    setStatus('تم التحديث');
+    const dto = await invoke(cmd, args);
+    setLists(dto);
+    // بعد نقل حركات الحساب الرئيسي للفرع الجديد البرنامج بيقول كام حركة اتنقلت
+    setStatus(dto && dto.notice ? dto.notice : 'تم التحديث');
     render();
   } catch (err) {
     showError(err);

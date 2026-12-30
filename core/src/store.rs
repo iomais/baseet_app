@@ -131,6 +131,36 @@ pub struct ListsDto {
     pub main_account: Option<u32>,
     // الحساب الرئيسي اللي البرنامج بيستخدمه فعلًا (المعلّم عليه أو fallback بالاسم)
     pub main_account_effective: Option<u32>,
+    // رسالة تظهر للمستخدم بعد العملية (فاضية = مفيش حاجة تقال)
+    pub notice: String,
+}
+
+// رسالة نقل الحركات للفرع الجديد (فصحى، زي باقي رسايل البرنامج)
+pub fn moved_notice(m: &crate::lists::SubMove, sub_name: &str) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    if m.entries > 0 {
+        let what = match m.entries {
+            1 => "حركة واحدة".to_string(),
+            2 => "حركتين".to_string(),
+            3..=10 => format!("{} حركات", m.entries),
+            _ => format!("{} حركة", m.entries),
+        };
+        parts.push(format!(
+            "تم نقل {} من الحساب الرئيسي إلى الحساب الفرعي «{}»",
+            what, sub_name
+        ));
+    }
+    if m.opening {
+        parts.push(format!(
+            "ونُقل الرصيد الافتتاحي إلى الحساب الفرعي «{}»",
+            sub_name
+        ));
+    }
+    if parts.is_empty() {
+        String::new()
+    } else {
+        format!("{}.", parts.join("، "))
+    }
 }
 
 // اسم الحركة بالعربي حسب نوع القائمة
@@ -765,6 +795,7 @@ impl Store {
             db_path: db_path().display().to_string(),
             main_account: self.db.main_account,
             main_account_effective: crate::invoice::default_account(&self.db),
+            notice: String::new(),
         }
     }
 
@@ -868,11 +899,13 @@ impl Store {
         person: Option<u32>,
     ) -> Result<ListsDto, String> {
         let label = format!("إضافة حساب فرعي: {}", name.trim());
-        self.undoable(label, |s| {
-            lists::add_sub(&mut s.db, account_index, name, person)?;
+        let (mut dto, moved) = self.undoable(label, |s| {
+            let moved = lists::add_sub(&mut s.db, account_index, name, person)?;
             s.persist()?;
-            Ok(s.lists())
-        })
+            Ok((s.lists(), moved))
+        })?;
+        dto.notice = moved_notice(&moved, name.trim());
+        Ok(dto)
     }
 
     pub fn set_sub_person(
