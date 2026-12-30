@@ -676,9 +676,9 @@ fn transfer_names_follow_direction() {
     assert_eq!(out.movement, "تحويل");
 }
 
-// بعد استيراد matching، سطر «رصيد سابق» بيتاريخ بيوم الاستيراد مش اليوم اللي قبله
+// سطر «رصيد سابق» بيتاريخ باليوم اللي قبل «من»، حتى لو الرصيد الافتتاحي اتسجل يوم تاني
 #[test]
-fn treasury_opening_row_takes_the_import_day() {
+fn treasury_opening_row_takes_the_day_before_from() {
     let mut db = Db::default();
     db.treasuries.push(item(1, "درج النقدية", false));
     db.treasuries[0].opening = 5000.0;
@@ -687,10 +687,27 @@ fn treasury_opening_row_takes_the_import_day() {
     let to = baseet_core::text::parse_date("2026-12-31").unwrap();
     let rows = baseet_core::treasury::statement_data(&db, 1, from, to);
     assert_eq!(rows[0].movement, "رصيد سابق");
-    assert_eq!(rows[0].date, "2026-12-15");
+    assert_eq!(rows[0].date, "2026-11-30", "تاريخ سطر الرصيد السابق");
     assert_eq!(rows[0].balance, Some(5000.0));
     assert_eq!(rows[0].income, None);
     assert_eq!(rows[0].outgo, None);
+}
+
+// «من» ٣٠/١٢ → الرصيد السابق ٢٩/١٢، و«من» ٢٥/١٢ → ٢٤/١٢
+#[test]
+fn treasury_opening_row_follows_the_from_date() {
+    let mut db = Db::default();
+    db.treasuries.push(item(1, "درج النقدية", false));
+    db.treasuries[0].opening = 700.0;
+    db.opening_date = Some("2026-12-22".to_string());
+
+    for (from, want) in [("2026-12-30", "2026-12-29"), ("2026-12-25", "2026-12-24")] {
+        let f = baseet_core::text::parse_date(from).unwrap();
+        let t = baseet_core::text::parse_date(from).unwrap();
+        let rows = baseet_core::treasury::statement_data(&db, 1, f, t);
+        assert_eq!(rows[0].movement, "رصيد سابق");
+        assert_eq!(rows[0].date, want, "من {}", from);
+    }
 }
 
 // تقسيم الذبح اليومي زي matching: الشهر اللي خلص بيتجمّع على السنوي، والشهر الحالي (أو أي شهر جاي) بيفضل لوحده

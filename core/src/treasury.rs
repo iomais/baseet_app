@@ -302,13 +302,9 @@ pub fn statement_data(db: &Db, tid: u32, from: NaiveDate, to: NaiveDate) -> Vec<
     let opening: f64 = base + before;
     let prev_day = from.pred_opt().unwrap_or(from);
 
-    // تاريخ سطر «رصيد سابق»: يوم تسجيل الرصيد الافتتاحي (يوم استيراد matching) لو موجود،
-    // وإلا اليوم اللي قبل بداية الكشف زي الأول
-    let opening_day = db
-        .opening_date
-        .clone()
-        .filter(|d| !d.trim().is_empty())
-        .unwrap_or_else(|| prev_day.format("%Y-%m-%d").to_string());
+    // تاريخ سطر «رصيد سابق»: اليوم اللي قبل بداية الكشف دايمًا، مهما كان تاريخ
+    // تسجيل الرصيد الافتتاحي — عشان السطر يبقى واضح إنه قبل الفترة المختارة.
+    let opening_day = prev_day.format("%Y-%m-%d").to_string();
 
     let mut rows = vec![Stmt {
         serial: 1,
