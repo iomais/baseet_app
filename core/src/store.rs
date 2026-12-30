@@ -1691,11 +1691,36 @@ impl Store {
                 all.push(k.clone());
             }
         }
-        let snaps = self
+        // صور الأيام بتتسجل هنا كمان، مش مع أول استيراد بعد كده: عشان لو أرقام يوم
+        // اتغيّرت في الملف بين الاستيرادين، الفرق يبان للمستخدم.
+        let mut snaps = self
             .matching
             .as_ref()
             .map(|m| m.days.clone())
             .unwrap_or_default();
+        for key in &days {
+            let Some((day_kind, day)) = key.split_once('|') else { continue };
+            let sale = day_kind == "sale";
+            let sums = if sale {
+                crate::matching::sale_day_sums(&file, day)
+            } else {
+                crate::matching::buy_day_sums(&file, day)
+            };
+            let snap = crate::settings::SeenDay {
+                key: key.clone(),
+                sheep: sums.sheep,
+                goats: sums.goats,
+                cows: sums.cows,
+                sheep_total: sums.sheep_total,
+                goats_total: sums.goats_total,
+                cows_total: sums.cows_total,
+                total: if sale { 0.0 } else { sums.total },
+            };
+            match snaps.iter_mut().find(|d| &d.key == key) {
+                Some(d) => *d = snap,
+                None => snaps.push(snap),
+            }
+        }
         self.matching = Some(crate::settings::MatchingImport {
             at: chrono::Local::now().format("%Y-%m-%d %H:%M").to_string(),
             file: name,
