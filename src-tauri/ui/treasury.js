@@ -603,7 +603,6 @@ function showItemMoves(dto) {
   el('view-invoice').hidden = true;
   el('view-treasury').hidden = false;
   el('view-stock').hidden = true;
-  el('view-recon').hidden = true;
   el('view-accounts').hidden = true;
   el('st-treasury').value = String(dto.tid);
   renderStatement(dto);

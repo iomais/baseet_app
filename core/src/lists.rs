@@ -248,6 +248,13 @@ pub fn add_sub(db: &mut Db, acc_pos: usize, name: &str, person: Option<u32>) -> 
         .get(acc_pos)
         .ok_or("الحساب غير موجود")?
         .id;
+    // هل الحساب كان له فروع قبل الإضافة؟ نقل حركات الرئيسي بيحصل في أول فرع بس،
+    // وإلا كان أي فرع جديد بيسحب فواتير الحساب المسجّلة على نفسه (زي فواتير الذبح المستوردة).
+    let had_subs = db
+        .accounts
+        .get(acc_pos)
+        .map(|a| !a.subs.is_empty())
+        .unwrap_or(false);
     // الفرع الجديد بياخد معرّف جديد جوه الحساب
     let mut opening_moved = false;
     let new_id = {
@@ -259,7 +266,7 @@ pub fn add_sub(db: &mut Db, acc_pos: usize, name: &str, person: Option<u32>) -> 
         if let Some(last) = acc.subs.last_mut() {
             last.person = person;
             // رصيد افتتاحي مسجّل على الرئيسي نفسه بيتنقل للفرع الأول
-            if main_opening.abs() > 0.005 {
+            if !had_subs && main_opening.abs() > 0.005 {
                 last.opening += main_opening;
                 opening_moved = true;
             }
@@ -269,7 +276,7 @@ pub fn add_sub(db: &mut Db, acc_pos: usize, name: &str, person: Option<u32>) -> 
     };
     // الحركات اللي كانت مسجّلة على الرئيسي نفسه بتتنقل للفرع الجديد: بعد ما بقى
     // للحساب فروع، الكشوف والتبويب بيتعاملوا مع الفروع بس، فالحركات دي كانت هتختفي.
-    let entries = move_main_moves_to_sub(db, acc_id, new_id);
+    let entries = if had_subs { 0 } else { move_main_moves_to_sub(db, acc_id, new_id) };
     Ok(SubMove { entries, opening: opening_moved })
 }
 
@@ -292,7 +299,8 @@ fn move_main_moves_to_sub(db: &mut Db, acc_id: u32, sub_id: u32) -> usize {
         }
     }
     for inv in db.invoices.iter_mut() {
-        if inv.account == Some(acc_id) && inv.sub.is_none() {
+        // المسودة الفاضية مش حركة: مالهاش لازمة تتنقل ولا تتعد
+        if inv.saved && inv.account == Some(acc_id) && inv.sub.is_none() {
             inv.sub = Some(sub_id);
             moved += 1;
         }

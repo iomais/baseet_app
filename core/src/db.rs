@@ -142,9 +142,6 @@ pub fn save_db_pending(
     if let Some(m) = db.main_account {
         tx.execute("INSERT INTO meta (key, value) VALUES ('main_account', ?1)", params![m.to_string()])?;
     }
-    if let Ok(j) = serde_json::to_string(&db.recon) {
-        tx.execute("INSERT INTO meta (key, value) VALUES ('recon', ?1)", params![j])?;
-    }
     tx.execute("INSERT INTO meta (key, value) VALUES ('next_item_id', ?1)", params![db.next_item_id.to_string()])?;
     tx.execute("INSERT INTO meta (key, value) VALUES ('next_account_id', ?1)", params![db.next_account_id.to_string()])?;
     tx.execute("INSERT INTO meta (key, value) VALUES ('next_treasury_id', ?1)", params![db.next_treasury_id.to_string()])?;
@@ -243,7 +240,6 @@ pub fn load_db(conn: &Connection) -> rusqlite::Result<Db> {
     };
     db.version = meta("version").and_then(|v| v.parse().ok()).unwrap_or(0);
     db.main_account = meta("main_account").and_then(|v| v.parse().ok());
-    db.recon = meta("recon").and_then(|v| serde_json::from_str(&v).ok()).unwrap_or_default();
     db.next_item_id = meta("next_item_id").and_then(|v| v.parse().ok()).unwrap_or(0);
     db.next_account_id = meta("next_account_id").and_then(|v| v.parse().ok()).unwrap_or(0);
     db.next_treasury_id = meta("next_treasury_id").and_then(|v| v.parse().ok()).unwrap_or(0);

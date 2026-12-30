@@ -11,7 +11,6 @@ pub mod matching;
 pub mod matching_db;
 pub mod model;
 pub mod paths;
-pub mod recon;
 pub mod render;
 pub mod settings;
 pub mod signing;
@@ -31,7 +30,6 @@ pub mod prelude {
     pub use crate::lists::*;
     pub use crate::model::*;
     pub use crate::paths::*;
-    pub use crate::recon::*;
     pub use crate::settings::*;
     pub use crate::stock::*;
     pub use crate::text::*;

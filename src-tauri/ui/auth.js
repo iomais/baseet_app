@@ -18,8 +18,7 @@ const WRITE_COMMANDS = new Set([
   'set_sub_opening', 'inv_add_line', 'inv_edit_line', 'inv_delete_line', 'inv_undo',
   'inv_save', 'inv_delete', 'inv_note_hint',
   'tx_save_add', 'tx_save_transfer', 'tx_delete', 'voucher_save',
-  'undo_run', 'recon_toggle', 'recon_set_name', 'recon_set_amount', 'recon_set_field',
-  'recon_add', 'recon_remove',
+  'undo_run',
   'export_stock_xlsx', 'export_statement_xlsx', 'export_account_xlsx',
   'db_export', 'db_import', 'db_reset', 'names_export', 'names_import',
   'matching_commit', 'matching_commit_opening', 'matching_service_item',
@@ -539,7 +538,7 @@ function watchLoginWindow() {
 
 // العناصر اللي بتفتح تعديل أو بتسحب وترتّب: بنمنعها في حساب العرض
 const VIEWER_BLOCKED =
-  '#columns .row, #inv-lines tr, #st-rows tr, #acc-stmt-rows tr, #view-recon input, .trash';
+  '#columns .row, #inv-lines tr, #st-rows tr, #acc-stmt-rows tr, .trash';
 
 function viewerBlock(e) {
   if (!VIEWER) return;

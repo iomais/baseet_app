@@ -138,30 +138,6 @@ impl PersonTx {
     }
 }
 
-// بند في المطابقة (بنك فعلي أو بند إضافي): اسم + مبلغ (ممكن يكون بالسالب)
-#[derive(Clone, Default, Serialize, Deserialize)]
-pub struct ReconItem {
-    pub name: String,
-    pub amount: f64,
-}
-
-// المطابقة: اللي معاك فعليًا + المستحقات = اللي البرنامج بيقول إنه موجود، والصافي لازم يكون صفر
-#[derive(Clone, Default, Serialize, Deserialize)]
-pub struct Recon {
-    #[serde(default)]
-    pub extras: Vec<ReconItem>, // بنود إضافية داخل المستحقات (مصاريف، توفير...)
-    #[serde(default)]
-    pub banks: Vec<ReconItem>, // البنوك الفعلية (تفصيل)
-    #[serde(default)]
-    pub cash: f64, // النقدية في اليد
-    #[serde(default)]
-    pub prog_bank: f64, // بنك البرنامج
-    #[serde(default)]
-    pub prog_cash: f64, // نقدية البرنامج
-    #[serde(default)]
-    pub off: Vec<(u32, u32)>, // حسابات فرعية (حساب، فرعي) مستبعدة من المطابقة. الأصل: كلها داخلة
-}
-
 #[derive(Default, Serialize, Deserialize)]
 pub struct Db {
     #[serde(default)]
@@ -178,8 +154,6 @@ pub struct Db {
     // بيتاريخ بيه بدل ما يتاخد اليوم اللي قبل بداية الكشف
     #[serde(default)]
     pub opening_date: Option<String>,
-    #[serde(default)]
-    pub recon: Recon,
     // عدادات تصاعدية لا يعاد استخدامها بعد حذف آخر عنصر، حتى لا تتصادم مع سجلات التراجع.
     #[serde(default)]
     pub next_item_id: u32,

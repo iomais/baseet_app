@@ -43,11 +43,19 @@ fn seeded(tag: &str) -> (Store, PathBuf) {
     let dir = tmp_app_dir(tag);
     std::env::set_var("BASEET_APP_DIR", &dir);
     let mut st = Store::open().expect("فتح البرنامج على مجلد مؤقت");
-    st.db.accounts.push(named(1, "الرئيس", false));
+    // مسار البرنامج بيتحدد مرة واحدة في العملية، فالاختبارين في الملف ده بيشاركوا
+    // نفس المجلد: بنضيف الأساسيات مرة واحدة بس.
+    if !st.db.accounts.iter().any(|a| a.id == 1) {
+        st.db.accounts.push(named(1, "الرئيس", false));
+    }
     st.db.main_account = Some(1);
-    st.db.treasuries.push(named(1, "الخزينة", false));
-    st.db.items.push(named(1, "خراف", false));
-    st.db.next_item_id = 2;
+    if !st.db.treasuries.iter().any(|t| t.id == 1) {
+        st.db.treasuries.push(named(1, "الخزينة", false));
+    }
+    if !st.db.items.iter().any(|i| i.id == 1) {
+        st.db.items.push(named(1, "خراف", false));
+    }
+    st.db.next_item_id = st.db.next_item_id.max(2);
     // اليوم اللي شوفناه قبل كده: ٤ خراف بـ٤٠٠
     st.matching = Some(MatchingImport {
         at: "2026-12-19 10:00".to_string(),
@@ -148,4 +156,36 @@ fn changed_day_snapshot_moves_only_when_selected() {
             .any(|i| i.kind == 0 && i.notes.contains("تعديل يوم")),
         "فاتورة التعديل مش موجودة"
     );
+}
+
+// يوم معروف من استيراد قديم (في seen) وملوش أرقام محفوظة: بيتحفظ له أرقام أول استيراد بعده
+#[test]
+fn known_day_without_figures_gets_them() {
+    let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let (mut st, path) = seeded("fill");
+    {
+        let m = st.matching.as_mut().expect("ذاكرة الاستيراد");
+        m.seen.push("buy|2026-12-21".to_string());
+    }
+    assert!(
+        st.matching.as_ref().unwrap().days.iter().all(|d| d.key != "buy|2026-12-21"),
+        "اليوم بدأ بأرقام محفوظة"
+    );
+
+    st.matching_commit(
+        "2026-12-20",
+        &[buy_line("2026-12-20", "5", "1000")],
+        &[],
+        &[],
+        "hesabat.json",
+        None,
+        Some(1),
+        &[],
+        &path,
+    )
+    .expect("استيراد");
+
+    let s = snap_of(&st, "buy|2026-12-21");
+    assert_eq!(s.sheep, 1.0, "اليوم المعروف من غير أرقام ما اتحفظش");
+    assert_eq!(s.sheep_total, 1000.0);
 }

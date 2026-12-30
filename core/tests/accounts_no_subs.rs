@@ -112,3 +112,55 @@ fn adding_a_branch_to_a_clean_account_works() {
     add_sub(&mut db, 0, "فرع", None).expect("التفريع على حساب نضيف");
     assert_eq!(db.accounts[0].subs.len(), 1);
 }
+
+// حساب عنده فروع أصلًا: إضافة فرع تاني ما بتسحبش فواتير الرئيسي (فواتير الذبح المستوردة)
+#[test]
+fn adding_a_second_branch_keeps_main_invoices_in_place() {
+    let mut db = Db::default();
+    db.items.push(named(1, "صنف"));
+    let mut acc = named(1, "الرئيس");
+    acc.subs.push(named(11, "فرع أول"));
+    db.accounts.push(acc);
+    db.treasuries.push(named(1, "درج النقدية"));
+    db.invoices.push(Invoice {
+        kind: 1,
+        no: 7,
+        date: "2026-12-01".to_string(),
+        account: Some(1),
+        sub: None,
+        treasury: None,
+        notes: String::new(),
+        credit: false,
+        lines: vec![Line { item: 1, qty: 1.0, price: 100.0 }],
+        saved: true,
+        draft: false,
+    });
+    let mv = add_sub(&mut db, 0, "فرع تاني", None).expect("إضافة فرع تاني");
+    assert_eq!(mv.entries, 0, "مفيش حركة المفروض تتنقل على حساب له فروع");
+    assert_eq!(db.invoices[0].sub, None, "فاتورة الرئيسي اتنقلت لفرع تاني");
+    assert_eq!(db.accounts[0].subs.len(), 2);
+}
+
+// المسودة الفاضية مش حركة: ما بتتنقلش وما بتتحسبش في رسالة النقل
+#[test]
+fn empty_draft_is_not_a_moved_entry() {
+    let mut db = db_branchless(0.0);
+    db.invoices.push(Invoice {
+        kind: 0,
+        no: 9,
+        date: "2026-12-10".to_string(),
+        account: Some(1),
+        sub: None,
+        treasury: None,
+        notes: String::new(),
+        credit: false,
+        lines: vec![],
+        saved: false,
+        draft: true,
+    });
+    let mv = add_sub(&mut db, 0, "فرع", None).expect("إضافة فرع");
+    assert_eq!(mv.entries, 1, "المسودة اتحسبت حركة");
+    let sid = db.accounts[0].subs[0].id;
+    assert_eq!(db.invoices[0].sub, Some(sid), "الفاتورة المحفوظة ما اتنقلتش");
+    assert_eq!(db.invoices[1].sub, None, "المسودة اتنقلت");
+}

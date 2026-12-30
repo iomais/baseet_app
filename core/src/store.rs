@@ -1152,7 +1152,11 @@ impl Store {
         self.undo.push(&self.db, &self.matching);
         // الحفظ المرفوض ما بيسيبش الفاتورة معدّلة في الذاكرة: قبل كده أي حفظ بعد
         // كده (إضافة صنف مثلًا) كان بيكتبها على القرص وهي ناقصة الحساب.
-        let before = self.db.invoices.get(self.sess.cur).cloned();
+        // وبنرجّع مكان الفاتورة الأصلي بالظبط: الحفظ بينقل cur لمسودة جديدة،
+        // فلو الكتابة على القرص نفسها فشلت كنا بنكتب الفاتورة فوق المسودة.
+        let cur_before = self.sess.cur;
+        let len_before = self.db.invoices.len();
+        let before = self.db.invoices.get(cur_before).cloned();
         let saved = self
             .sess
             .apply_save_payload(&mut self.db, &p)
@@ -1160,14 +1164,25 @@ impl Store {
             .and_then(|_| self.persist());
         if let Err(e) = saved {
             self.undo.drop_last();
-            if let (Some(b), Some(slot)) = (before, self.db.invoices.get_mut(self.sess.cur)) {
-                *slot = b;
-            }
+            self.restore_after_failed_save(cur_before, len_before, before);
             return Err(e);
         }
         let v = self.sess.view(&self.db);
         self.undo.name_last(label);
         Ok(v)
+    }
+
+    // فشل الحفظ (فحص مرفوض أو كتابة على القرص فشلت): الفاتورة ترجع زي ما كانت في
+    // مكانها الأصلي بالظبط، والمسودة اللي الحفظ ضافها بتتشال، والمؤشر يرجع للفاتورة.
+    // من غير كده الفاتورة كانت بتفضل «محفوظة» في الذاكرة ومسودة تانية بنفس الرقم.
+    pub fn restore_after_failed_save(&mut self, cur: usize, len_before: usize, before: Option<crate::model::Invoice>) {
+        if self.db.invoices.len() > len_before {
+            self.db.invoices.truncate(len_before);
+        }
+        if let (Some(b), Some(slot)) = (before, self.db.invoices.get_mut(cur)) {
+            *slot = b;
+        }
+        self.sess.cur = cur;
     }
 
     pub fn inv_delete(&mut self) -> Result<InvoiceView, String> {
@@ -1493,45 +1508,6 @@ impl Store {
         crate::accounts::account_statement(&self.db, acc, sub, from, to)
     }
 
-    pub fn recon_view(&self) -> crate::recon::ReconView {
-        crate::recon::recon_view(&self.db)
-    }
-
-    pub fn recon_toggle(&mut self, index: usize) -> Result<crate::recon::ReconView, String> {
-        crate::recon::toggle(&mut self.db, index)?;
-        self.persist()?;
-        Ok(crate::recon::recon_view(&self.db))
-    }
-
-    pub fn recon_set_name(&mut self, grp: u8, index: usize, name: &str) -> Result<crate::recon::ReconView, String> {
-        crate::recon::set_name(&mut self.db, grp, index, name)?;
-        self.persist()?;
-        Ok(crate::recon::recon_view(&self.db))
-    }
-
-    pub fn recon_set_amount(&mut self, grp: u8, index: usize, amount: &str) -> Result<crate::recon::ReconView, String> {
-        crate::recon::set_amount(&mut self.db, grp, index, amount)?;
-        self.persist()?;
-        Ok(crate::recon::recon_view(&self.db))
-    }
-
-    pub fn recon_set_field(&mut self, which: u8, value: &str) -> Result<crate::recon::ReconView, String> {
-        crate::recon::set_field(&mut self.db, which, value)?;
-        self.persist()?;
-        Ok(crate::recon::recon_view(&self.db))
-    }
-
-    pub fn recon_add(&mut self, grp: u8) -> Result<crate::recon::ReconView, String> {
-        crate::recon::add_item(&mut self.db, grp)?;
-        self.persist()?;
-        Ok(crate::recon::recon_view(&self.db))
-    }
-
-    pub fn recon_remove(&mut self, grp: u8, index: usize) -> Result<crate::recon::ReconView, String> {
-        crate::recon::remove_item(&mut self.db, grp, index);
-        self.persist()?;
-        Ok(crate::recon::recon_view(&self.db))
-    }
 }
 
 // ====================== الاستيراد من matching ======================
@@ -2133,8 +2109,14 @@ impl Store {
                     // عشان الفرق يظهر له تاني. اللي بيتحدّث: الأيام اللي اتستوردت
                     // النهارده + الأيام المتغيّرة اللي اختارها.
                     let picked_days = crate::matching::seen_keys(lines, slaughter, opening);
+                    // الأيام اللي ليها أرقام محفوظة أصلًا: دي بس اللي ممكن نتخطاها لو
+                    // اليوم متغيّر ومااتختارش. اليوم المعروف اللي ملوش أرقام (زي أيام
+                    // الرصيد الافتتاحي) بيتحفظ له أرقام أول مرة.
+                    let known: Vec<String> = snaps.iter().map(|d| d.key.clone()).collect();
                     for key in &all {
-                        if !picked_days.iter().any(|k| k == key) && !changed.iter().any(|k| k == key) {
+                        let touched = picked_days.iter().any(|k| k == key)
+                            || changed.iter().any(|k| k == key);
+                        if known.iter().any(|k| k == key) && !touched {
                             continue;
                         }
                         if !crate::matching::has_day(&parsed, key) {

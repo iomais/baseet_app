@@ -540,7 +540,6 @@ async function openInvoiceAt(pos) {
     el('view-invoice').hidden = false;
     el('view-treasury').hidden = true;
     el('view-stock').hidden = true;
-    el('view-recon').hidden = true;
     el('view-accounts').hidden = true;
     setStatus('تم فتح الفاتورة رقم ' + v.no);
   } catch (e) {
@@ -559,7 +558,6 @@ async function showTab(n) {
   el('view-invoice').hidden = !isInvoice;
   el('view-treasury').hidden = n !== 2;
   el('view-stock').hidden = n !== 3;
-  el('view-recon').hidden = n !== 5;
   el('view-accounts').hidden = n !== 6;
   setStatus('');
   if (isInvoice) {
@@ -573,7 +571,6 @@ async function showTab(n) {
   }
   if (n === 2) await openTreasury();
   if (n === 3) await openStock();
-  if (n === 5) await openRecon();
   if (n === 6) await openAccounts();
 }
 

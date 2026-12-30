@@ -7,7 +7,6 @@ use std::sync::Mutex;
 
 use baseet_core::auth::Role;
 use baseet_core::invoice::InvoiceView;
-use baseet_core::recon::ReconView;
 use baseet_core::accounts::{AccountStmt, AccountView};
 use baseet_core::store::{ItemInfoDto, ListsDto, StatementDto, StockViewDto, Store, TxDefaults};
 use baseet_core::treasury::{EpOption, TxDto, VoucherDto, VoucherOptions};
@@ -416,49 +415,6 @@ fn undo_state(state: State<AppState>) -> Result<baseet_core::undo::UndoState, St
 fn undo_run(state: State<AppState>) -> Result<baseet_core::undo::UndoDone, String> {
     require_admin(&state)?;
     lock(&state)?.undo_run()
-}
-
-// ---------- المركز المالي ----------
-
-#[tauri::command]
-fn recon_view(state: State<AppState>) -> Result<ReconView, String> {
-    Ok(lock(&state)?.recon_view())
-}
-
-#[tauri::command]
-fn recon_toggle(state: State<AppState>, index: usize) -> Result<ReconView, String> {
-    require_admin(&state)?;
-    lock(&state)?.recon_toggle(index)
-}
-
-#[tauri::command]
-fn recon_set_name(state: State<AppState>, grp: u8, index: usize, name: String) -> Result<ReconView, String> {
-    require_admin(&state)?;
-    lock(&state)?.recon_set_name(grp, index, &name)
-}
-
-#[tauri::command]
-fn recon_set_amount(state: State<AppState>, grp: u8, index: usize, amount: String) -> Result<ReconView, String> {
-    require_admin(&state)?;
-    lock(&state)?.recon_set_amount(grp, index, &amount)
-}
-
-#[tauri::command]
-fn recon_set_field(state: State<AppState>, which: u8, value: String) -> Result<ReconView, String> {
-    require_admin(&state)?;
-    lock(&state)?.recon_set_field(which, &value)
-}
-
-#[tauri::command]
-fn recon_add(state: State<AppState>, grp: u8) -> Result<ReconView, String> {
-    require_admin(&state)?;
-    lock(&state)?.recon_add(grp)
-}
-
-#[tauri::command]
-fn recon_remove(state: State<AppState>, grp: u8, index: usize) -> Result<ReconView, String> {
-    require_admin(&state)?;
-    lock(&state)?.recon_remove(grp, index)
 }
 
 // ---------- الاستيراد من matching ----------
@@ -1226,8 +1182,7 @@ fn main() {
             accounts_view, account_statement, set_sub_opening,
             statement, item_statement, tx_options, tx_detail, tx_defaults, tx_save_add, tx_save_transfer, tx_delete,
             voucher_options, voucher_detail, voucher_save, voucher_open_invoices,
-            stock_view, undo_state, undo_run, recon_view, recon_toggle, recon_set_name, recon_set_amount,
-            recon_set_field, recon_add, recon_remove,
+            stock_view, undo_state, undo_run,
             export_stock_xlsx, export_statement_xlsx, db_export, db_import,
             matching_open, matching_commit, matching_commit_opening, matching_service_item,
             names_export, names_import, reset_state, db_reset, update_run,
